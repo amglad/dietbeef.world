@@ -6,6 +6,10 @@
   <title>diet beef</title>
   <meta name="description" content="diet beef">
   <style>
+    :root {
+      --cloud: #e0e6ef;
+      --grass: #6e9b3d;
+    }
     html {
       height: 100%;
       /* Blue shows while the image loads */
@@ -27,7 +31,7 @@
       top: -8lvh;
       height: 116vh;
       height: 116lvh;
-      z-index: -1;
+      z-index: 0;
       /* Zoom in and slide the image so the grass fills only the bottom 1/8 of
          the screen. The grass starts 64.3% of the way down the image. --screen
          is the visible height; the extra 8vh is how far the layer sticks out
@@ -44,17 +48,39 @@
     @supports (height: 100svh) {
       .background { --screen: 100svh; }
     }
-    /* Hidden behind the image. iPhone Safari can use these colors to tint its
-       top and bottom bars: sky above, grass below. */
-    .edge {
-      position: fixed;
-      left: 0;
-      right: 0;
-      height: 12px;
-      z-index: -2;
+    /* iPhone Safari paints the areas behind its top and bottom bars in solid
+       colors, taken from thin strips fixed to the screen edges. So on touch
+       devices: a cloud-white strip on top, a grass-green one at the bottom,
+       and the image fades into each. */
+    .edge, .fade { display: none; }
+    @media (hover: none) and (pointer: coarse) {
+      html { background: var(--cloud); }
+      .edge, .fade {
+        display: block;
+        position: fixed;
+        left: 0;
+        right: 0;
+      }
+      .edge { height: 8px; z-index: 10; }
+      .edge-top { top: 0; background-color: var(--cloud); }
+      .edge-bottom { bottom: 0; background-color: var(--grass); }
+      .fade { z-index: 0; pointer-events: none; }
+      .fade-top {
+        top: 8px;
+        height: 16vh;
+        background: linear-gradient(var(--cloud), transparent);
+      }
+      .fade-bottom {
+        bottom: 8px;
+        height: 8vh;
+        background: linear-gradient(transparent, var(--grass));
+      }
     }
-    .edge-top { top: 0; background-color: #3969e1; }
-    .edge-bottom { bottom: 0; background-color: #496f2a; }
+    /* Everything on the page sits above the background */
+    .content {
+      position: relative;
+      z-index: 1;
+    }
     header {
       padding: calc(env(safe-area-inset-top, 0px) + clamp(1.5rem, 6vh, 4rem)) 1rem 0;
     }
@@ -70,11 +96,16 @@
   </style>
 </head>
 <body>
+  <div class="background"></div>
+  <div class="fade fade-top"></div>
+  <div class="fade fade-bottom"></div>
   <div class="edge edge-top"></div>
   <div class="edge edge-bottom"></div>
-  <div class="background"></div>
+
+  <div class="content">
   <header>
     <h1><img class="logo" src="images/logo.webp" width="1600" height="843" alt="diet beef"></h1>
   </header>
+  </div>
 </body>
 </html>
