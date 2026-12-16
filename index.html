@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>diet beef</title>
   <meta name="description" content="diet beef">
   <style>
@@ -15,15 +15,48 @@
       margin: 0;
       min-height: 100%;
     }
-    /* Fixed layer that always fills the screen, behind everything else */
+    /* Stays still while the page scrolls over it. It is taller than the screen
+       on purpose, so the image runs behind a phone browser's toolbars and its
+       edges never show. (lvh = screen height with the toolbars hidden; the vh
+       lines are for older browsers.) */
     .background {
       position: fixed;
-      inset: 0 0 -1vh; /* hides the pale strip at the image's bottom edge */
+      left: 0;
+      right: 0;
+      top: -8vh;
+      top: -8lvh;
+      height: 116vh;
+      height: 116lvh;
       z-index: -1;
-      background: url("images/background.webp") center / cover no-repeat;
+      /* Zoom in and slide the image so the grass fills only the bottom 1/8 of
+         the screen. The grass starts 64.3% of the way down the image. --screen
+         is the visible height; the extra 8vh is how far the layer sticks out
+         above the screen. */
+      --screen: 100vh;
+      --size: max(112vw, 150vh);
+      background-image: url("images/background.webp");
+      background-repeat: no-repeat;
+      background-size: var(--size) var(--size);
+      background-position: center top calc(0.875 * var(--screen) + 8vh - 0.643 * var(--size));
     }
+    /* On phones, measure the part of the screen above the browser's toolbar,
+       so the toolbar doesn't cover the grass. */
+    @supports (height: 100svh) {
+      .background { --screen: 100svh; }
+    }
+    /* Hidden behind the image. iPhone Safari can use these colors to tint its
+       top and bottom bars: sky above, grass below. */
+    .edge {
+      position: fixed;
+      left: 0;
+      right: 0;
+      height: 12px;
+      z-index: -2;
+    }
+    .edge-top { top: 0; background-color: #3969e1; }
+    .edge-bottom { bottom: 0; background-color: #496f2a; }
     header {
-      padding: clamp(1.5rem, 6vh, 4rem) 1rem 0;
+      padding: calc(env(safe-area-inset-top, 0px) + clamp(1.5rem, 6vh, 4rem)) 1rem 0;
     }
     h1 {
       margin: 0;
@@ -37,6 +70,8 @@
   </style>
 </head>
 <body>
+  <div class="edge edge-top"></div>
+  <div class="edge edge-bottom"></div>
   <div class="background"></div>
   <header>
     <h1><img class="logo" src="images/logo.webp" width="1600" height="843" alt="diet beef"></h1>
