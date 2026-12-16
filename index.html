@@ -3,12 +3,23 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <!-- Tell dark-mode tools the page handles dark mode itself, so they don't recolor it -->
+  <meta name="color-scheme" content="light dark">
+  <meta name="darkreader-lock">
   <title>diet beef</title>
   <meta name="description" content="diet beef">
   <style>
     :root {
       --cloud: #e0e6ef;
       --grass: #6e9b3d;
+      color-scheme: light dark;
+    }
+    /* Same colors in dark mode, on purpose */
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --cloud: #e0e6ef;
+        --grass: #6e9b3d;
+      }
     }
     html {
       height: 100%;
