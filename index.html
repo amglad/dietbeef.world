@@ -92,6 +92,12 @@
       position: relative;
       z-index: 1;
     }
+    .content {
+      display: flex;
+      flex-direction: column;
+      height: 84vh;
+      height: 84svh; /* ends just above the grass */
+    }
     header {
       padding: calc(env(safe-area-inset-top, 0px) + clamp(1.5rem, 6vh, 4rem)) 1rem 0;
     }
@@ -104,6 +110,81 @@
       height: auto;
       margin: 0 auto;
     }
+
+    /* Floating objects. Sizes are relative to the sky area: cqw = 1% of its
+       width, cqh = 1% of its height. */
+    .sky {
+      position: relative;
+      flex: 1;
+      min-height: 200px;
+      container-type: size;
+    }
+    .object {
+      position: absolute;
+      padding: 0;
+      border: 0;
+      background: none;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+      transition: scale 0.2s;
+    }
+    .object:hover, .object:focus-visible { scale: 1.08; }
+    .object:focus-visible { outline: 3px solid #fff; outline-offset: 6px; border-radius: 12px; }
+    .object img {
+      display: block;
+      width: 100%;
+      height: auto;
+      animation: float 6s ease-in-out infinite alternate;
+    }
+    .cow { left: 4%; top: 2%; width: min(42cqw, 56cqh); }
+    .dishwasher { right: 8%; top: 10%; width: min(27cqw, 36cqh); }
+    .beer { left: 42%; bottom: 0; width: min(17cqw, 23cqh); }
+    .beer img { animation-duration: 5s; animation-delay: -2s; }
+    .dishwasher img { animation-duration: 7s; animation-delay: -4s; }
+    @media (orientation: landscape) {
+      .cow { left: 6%; top: -10%; width: 105cqh; }
+      .dishwasher { right: 10%; top: -10%; width: 68cqh; }
+      .beer { left: calc(50% - 21cqh); width: 42cqh; }
+    }
+    @keyframes float {
+      from { transform: translateY(-5%) rotate(-3deg); }
+      to { transform: translateY(5%) rotate(3deg); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .object img { animation: none; }
+    }
+
+    /* The "where do you want to listen" box */
+    dialog {
+      box-sizing: border-box;
+      width: min(300px, 86vw);
+      padding: 20px;
+      border: 0;
+      border-radius: 20px;
+      background: #f4f7fb;
+      color: #111;
+      font: 600 1.05rem -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+      text-align: center;
+      box-shadow: 0 12px 40px rgb(0 0 0 / 0.35);
+    }
+    dialog::backdrop { background: rgb(0 0 0 / 0.3); }
+    dialog h2 { margin: 0 0 14px; font-size: 1.15rem; }
+    dialog a, dialog button {
+      display: block;
+      box-sizing: border-box;
+      width: 100%;
+      margin-top: 10px;
+      padding: 13px;
+      border: 0;
+      border-radius: 12px;
+      font: inherit;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    .apple { background: #d5122b; color: #fff; }
+    .spotify { background: #1ed760; color: #111; }
+    dialog a:not([href]) { background: #d9dee6; color: #5a6270; cursor: default; }
+    dialog button { margin-bottom: -8px; background: none; color: #444; }
   </style>
 </head>
 <body>
@@ -117,6 +198,53 @@
   <header>
     <h1><img class="logo" src="images/logo.webp" width="1600" height="843" alt="diet beef"></h1>
   </header>
+    <!-- Paste each song's links between the quotes: data-title is the heading
+         in the box, data-apple and data-spotify are the links. -->
+    <div class="sky">
+      <button class="object cow" type="button" aria-label="Cow: choose where to listen"
+        data-title="" data-apple="" data-spotify="">
+        <img src="images/cow.webp" width="700" height="548" alt="">
+      </button>
+      <button class="object beer" type="button" aria-label="Beer: choose where to listen"
+        data-title="" data-apple="" data-spotify="">
+        <img src="images/beer.webp" width="357" height="700" alt="">
+      </button>
+      <button class="object dishwasher" type="button" aria-label="Dishwasher: choose where to listen"
+        data-title="" data-apple="" data-spotify="">
+        <img src="images/dishwasher.webp" width="568" height="700" alt="">
+      </button>
+    </div>
   </div>
+
+  <dialog id="listen" aria-labelledby="listen-title">
+    <h2 id="listen-title"></h2>
+    <a class="apple" target="_blank" rel="noopener"></a>
+    <a class="spotify" target="_blank" rel="noopener"></a>
+    <button type="button">Cancel</button>
+  </dialog>
+
+  <script>
+    const box = document.getElementById('listen');
+    const setLink = (selector, name, url) => {
+      const link = box.querySelector(selector);
+      if (url) link.href = url; else link.removeAttribute('href');
+      link.textContent = url ? name : name + ' (coming soon)';
+    };
+    for (const object of document.querySelectorAll('.object')) {
+      object.addEventListener('click', () => {
+        box.querySelector('h2').textContent = object.dataset.title || 'Listen on';
+        setLink('.apple', 'Apple Music', object.dataset.apple);
+        setLink('.spotify', 'Spotify', object.dataset.spotify);
+        box.showModal();
+      });
+    }
+    // Close on Cancel, after picking a service, or on a tap outside the box
+    box.addEventListener('click', (event) => {
+      const r = box.getBoundingClientRect();
+      const outside = event.clientX < r.left || event.clientX > r.right ||
+                      event.clientY < r.top || event.clientY > r.bottom;
+      if (event.target.closest('button, a[href]') || (event.target === box && outside)) box.close();
+    });
+  </script>
 </body>
 </html>
