@@ -1,0 +1,6 @@
+# macOS folder settings
+.DS_Store
+
+# Full-size original artwork: kept on this computer only.
+# The site uses the small web copies in images/.
+/Assets/

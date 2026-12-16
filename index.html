@@ -6,27 +6,40 @@
   <title>diet beef</title>
   <meta name="description" content="diet beef">
   <style>
-    html, body {
-      margin: 0;
+    html {
       height: 100%;
-      background: #000;
-      color: #fff;
+      /* Blue shows while the image loads */
+      background: #1b7cf0;
     }
     body {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+      margin: 0;
+      min-height: 100%;
+    }
+    /* Fixed layer that always fills the screen, behind everything else */
+    .background {
+      position: fixed;
+      inset: 0 0 -1vh; /* hides the pale strip at the image's bottom edge */
+      z-index: -1;
+      background: url("images/background.webp") center / cover no-repeat;
+    }
+    header {
+      padding: clamp(1.5rem, 6vh, 4rem) 1rem 0;
     }
     h1 {
-      font-size: clamp(2.5rem, 10vw, 6rem);
-      font-weight: 700;
-      letter-spacing: -0.02em;
       margin: 0;
+    }
+    .logo {
+      display: block;
+      width: min(100%, 720px, 90vh);
+      height: auto;
+      margin: 0 auto;
     }
   </style>
 </head>
 <body>
-  <h1>diet beef</h1>
+  <div class="background"></div>
+  <header>
+    <h1><img class="logo" src="images/logo.webp" width="1600" height="843" alt="diet beef"></h1>
+  </header>
 </body>
 </html>
