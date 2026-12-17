@@ -121,25 +121,35 @@
       margin: 0 auto;
     }
 
-    /* Floating objects. One rule for every window shape: --u (the cow's width)
-       is a third of the logo, or less if the sky area is too short to fit that.
-       --d is how far the cow and dishwasher sit from the center.
+    /* The carousel of floating objects. The script at the bottom slides the items
+       sideways; here each one only gets its width and height on the page.
+       One rule for every window shape: --u (the cow's width) is a third of the
+       logo, or less if the sky area is too short to fit that.
        cqw and cqh = 1% of the sky area's width and height. */
     .sky {
       position: relative;
       flex: 1;
       min-height: 100px;
       container-type: size;
+      overflow-x: clip;
+      touch-action: pan-y; /* sideways swipes go to the carousel */
+      -webkit-user-select: none;
+      user-select: none;
     }
-    .object {
+    .item {
       --u: min(var(--logo) / 3, max(40cqh, min(76cqh, 17cqw)));
-      --d: min(29cqw, 560px);
       position: absolute;
+      left: 0;
+      will-change: translate;
+    }
+    .item > * { will-change: transform; } /* the script makes it bob and tilt */
+    .object {
       padding: 0;
       border: 0;
       background: none;
       cursor: pointer;
       -webkit-tap-highlight-color: transparent;
+      -webkit-touch-callout: none;
       transition: scale 0.2s;
     }
     .object:focus-visible { scale: 1.08; }
@@ -151,11 +161,26 @@
       display: block;
       width: 100%;
       height: auto;
-      will-change: transform; /* the script at the bottom makes it float */
     }
-    .cow { left: calc(50% - var(--d) - var(--u) * 0.5); top: 5%; width: var(--u); }
-    .dishwasher { left: calc(50% + var(--d) - var(--u) * 0.32); top: 16%; width: calc(var(--u) * 0.64); }
-    .beer { left: calc(50% - var(--u) * 0.2); bottom: 10%; width: calc(var(--u) * 0.4); }
+    .cow { top: 5%; width: var(--u); }
+    .beer { bottom: 10%; width: calc(var(--u) * 0.4); }
+    .bigmono { top: 24%; width: calc(var(--u) * 0.66); }
+    .bigmono img { aspect-ratio: 1; }
+    .dishwasher { top: 16%; width: calc(var(--u) * 0.64); }
+    /* Blank stand-ins for objects still to come */
+    .placeholder span {
+      display: block;
+      box-sizing: border-box;
+      height: 100%;
+      border: 2px dashed rgb(255 255 255 / 0.85);
+      border-radius: 18px;
+      background: rgb(255 255 255 / 0.22);
+    }
+    .blank-1 { top: 38%; width: calc(var(--u) * 0.55); height: calc(var(--u) * 0.55); }
+    .blank-1 span { border-radius: 50%; }
+    .blank-2 { top: 8%; width: calc(var(--u) * 0.6); height: calc(var(--u) * 0.5); }
+    .blank-3 { bottom: 12%; width: calc(var(--u) * 0.75); height: calc(var(--u) * 0.45); }
+    .blank-4 { top: 26%; width: calc(var(--u) * 0.45); height: calc(var(--u) * 0.65); }
     @media (prefers-reduced-motion: reduce) {
       .callout { animation: none; }
     }
@@ -229,27 +254,38 @@
   <header>
     <h1><img class="logo" src="images/logo.webp" width="1600" height="843" alt="diet beef"></h1>
   </header>
-    <!-- Paste each song's links between the quotes: data-title is the heading
+    <!-- The carousel shows these in order, left to right, then loops around.
+         To add an object, replace a placeholder. data-swing is how many seconds
+         one bob takes.
+         Paste each song's links between the quotes: data-title is the heading
          in the box, data-apple and data-spotify are the links. -->
     <div class="sky">
-      <button aria-expanded="false" class="object cow" type="button" aria-label="beef tape vol. 1: choose where to listen"
+      <button aria-expanded="false" class="item object cow" data-swing="6" type="button" aria-label="beef tape vol. 1: choose where to listen"
         data-title="beef tape vol. 1"
         data-apple="https://music.apple.com/us/album/beef-tape-vol-1/1896460951"
         data-spotify="https://open.spotify.com/album/0NbQYJS6NzekZ7aVEpvZIt">
         <img src="images/cow.webp" width="700" height="548" alt="">
       </button>
-      <button aria-expanded="false" class="object beer" type="button" aria-label="Another Beer, How Beautifully Modern: choose where to listen"
+      <div class="item placeholder blank-1" data-swing="6.5" aria-hidden="true"><span></span></div>
+      <button aria-expanded="false" class="item object beer" data-swing="5" type="button" aria-label="Another Beer, How Beautifully Modern: choose where to listen"
         data-title="Another Beer, How Beautifully Modern"
         data-apple="https://music.apple.com/us/album/another-beer-how-beautifully-modern-single/6837787643"
         data-spotify="https://open.spotify.com/album/6KgS4SjPg5OR1V1PIDiBEN">
         <img src="images/beer.webp" width="357" height="700" alt="">
       </button>
-      <button aria-expanded="false" class="object dishwasher" type="button" aria-label="this might just be two hours of my dishwasher running but you'll have to listen to the whole thing to find out: choose where to listen"
+      <div class="item placeholder blank-2" data-swing="5.5" aria-hidden="true"><span></span></div>
+      <!-- No link yet: a click shows the next style. The script picks the image. -->
+      <button class="item object bigmono" data-swing="6" type="button" aria-label="BIGMONO">
+        <img width="480" height="480" alt="">
+      </button>
+      <div class="item placeholder blank-3" data-swing="7" aria-hidden="true"><span></span></div>
+      <button aria-expanded="false" class="item object dishwasher" data-swing="7" type="button" aria-label="this might just be two hours of my dishwasher running but you'll have to listen to the whole thing to find out: choose where to listen"
         data-title="this might just be two hours of my dishwasher running but you'll have to listen to the whole thing to find out"
         data-apple="https://music.apple.com/us/album/this-might-just-be-two-hours-of-my-dishwasher/1611928009"
         data-spotify="https://open.spotify.com/album/7AELWfW2O2BPfKXKaJ3A8y">
         <img src="images/dishwasher.webp" width="568" height="700" alt="">
       </button>
+      <div class="item placeholder blank-4" data-swing="6" aria-hidden="true"><span></span></div>
     </div>
   </div>
 
@@ -269,26 +305,142 @@
     const callout = document.getElementById('listen');
     let current = null; // the object whose callout is open
 
-    // Floating. Done here rather than as a CSS animation because pausing those can
-    // make the object jump. An object with its callout open just isn't moved.
-    const floaters = [
-      { name: 'cow', seconds: 6, time: 0 }, // seconds = one swing, time = head start
-      { name: 'beer', seconds: 5, time: 2 },
-      { name: 'dishwasher', seconds: 7, time: 4 },
-    ].map((f) => ({ ...f, object: document.querySelector('.' + f.name) }));
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    // ---- Carousel ----
+    const sky = document.querySelector('.sky');
+    const items = [...sky.querySelectorAll('.item')].map((el, i) => ({
+      el, swing: Number(el.dataset.swing), time: i * 2.3, // time = head start, so they bob out of step
+    }));
+    const wrap = (x, size) => ((x % size) + size) % size;
+    let offset = 0;    // how far the carousel has moved, in pixels
+    let loop = 0;      // length of one full trip around
+    let margin = 0;    // hidden space past the left edge, where items come back in
+    let cruise = 0;    // normal speed, pixels per second, left to right
+    let speed = 0;     // speed right now: a swipe changes it, then it eases back to cruise
+    let nudge = 0;     // distance left to slide a half-hidden object into view
+
+    const layout = () => {
+      const first = !loop, before = loop, screenWidth = sky.clientWidth;
+      for (const item of items) item.width = item.el.offsetWidth;
+      const widest = Math.max(...items.map((item) => item.width));
+      const sum = items.reduce((total, item) => total + item.width, 0);
+      margin = widest * 1.25;
+      // Space the items out enough that the loop is always wider than the screen
+      const gap = Math.max(widest * 0.4, (screenWidth + margin * 1.2 - sum) / items.length);
+      let x = 0;
+      for (const item of items) { item.start = x; x += item.width + gap; }
+      loop = x;
+      cruise = calm ? 0 : widest / 6;
+      if (first) { // begin with the beer in the middle
+        const beer = items.find((item) => item.el.matches('.beer'));
+        offset = margin + (screenWidth - beer.width) / 2 - beer.start;
+        speed = cruise;
+      } else offset *= loop / before;
+      show();
+    };
+    const show = () => {
+      for (const item of items) {
+        item.x = wrap(item.start + offset, loop) - margin;
+        item.el.style.translate = item.x + 'px';
+      }
+    };
+    // Slide an object fully onto the screen if it is partly or wholly off it
+    const bringIn = (el) => {
+      const item = items.find((i) => i.el === el);
+      const edge = item.width * 0.15;
+      nudge = Math.max(0, edge - item.x) - Math.max(0, item.x + item.width + edge - sky.clientWidth);
+    };
+
+    // Runs on every screen refresh. While a callout is open the carousel waits and
+    // that object holds still. (A CSS animation can jump when paused; this can't.)
     let lastFrame = performance.now();
-    const float = (now) => {
+    const frame = (now) => {
       const passed = Math.min(Math.max(now - lastFrame, 0), 50) / 1000;
       lastFrame = now;
-      for (const f of floaters) {
-        if (f.object === current) continue;
-        f.time += passed;
-        const swing = -Math.cos(Math.PI * f.time / f.seconds); // -1 to 1 and back
-        f.object.querySelector('img').style.transform = `translateY(${swing * 5}%) rotate(${swing * 6}deg)`;
+      if (nudge) {
+        const step = Math.abs(nudge) < 0.5 ? nudge : nudge * (1 - Math.exp(-passed * 10));
+        nudge -= step;
+        offset += step;
+        speed = cruise;
+      } else if (!finger && !current) {
+        speed += (cruise - speed) * (1 - Math.exp(-passed / 0.9));
+        offset += speed * passed;
       }
-      requestAnimationFrame(float);
+      show();
+      if (!calm) for (const item of items) {
+        if (item.el === current) continue;
+        item.time += passed;
+        const swing = -Math.cos(Math.PI * item.time / item.swing); // -1 to 1 and back
+        item.el.firstElementChild.style.transform = `translateY(${swing * 5}%) rotate(${swing * 6}deg)`;
+      }
+      if (current) place();
+      requestAnimationFrame(frame);
     };
-    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) requestAnimationFrame(float);
+
+    // Swipe (or drag with a mouse): the carousel follows, then keeps the speed it
+    // was let go with and slowly returns to normal
+    let finger = null, swiped = false;
+    sky.addEventListener('pointerdown', (event) => {
+      swiped = false;
+      if (!event.isPrimary || event.button !== 0) return;
+      finger = { id: event.pointerId, startX: event.clientX, trail: [[event.timeStamp, event.clientX]] };
+    });
+    addEventListener('pointermove', (event) => {
+      if (event.pointerId !== finger?.id) return;
+      const x = event.clientX;
+      if (!swiped) {
+        if (Math.abs(x - finger.startX) < 8) return;
+        swiped = true;
+        close();
+        nudge = 0;
+        sky.setPointerCapture(finger.id);
+        finger.trail = [[event.timeStamp, x]];
+        return;
+      }
+      offset += x - finger.trail.at(-1)[1];
+      finger.trail.push([event.timeStamp, x]);
+      finger.trail = finger.trail.filter(([time]) => event.timeStamp - time < 100);
+    });
+    const letGo = (event) => {
+      if (event.pointerId !== finger?.id) return;
+      if (swiped) {
+        const [time, x] = finger.trail[0];
+        const seconds = Math.max(event.timeStamp - time, 16) / 1000;
+        speed = Math.max(-3000, Math.min(3000, (finger.trail.at(-1)[1] - x) / seconds));
+      }
+      finger = null;
+    };
+    addEventListener('pointerup', letGo);
+    addEventListener('pointercancel', letGo);
+    sky.addEventListener('dragstart', (event) => event.preventDefault());
+    // Sideways scrolling on a trackpad
+    sky.addEventListener('wheel', (event) => {
+      if (Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return;
+      event.preventDefault();
+      close();
+      nudge = 0;
+      offset -= event.deltaX;
+    }, { passive: false });
+    // Tabbing to an object with the keyboard brings it on screen
+    sky.addEventListener('focusin', (event) => {
+      if (event.target.matches(':focus-visible')) bringIn(event.target);
+    });
+
+    // ---- BIGMONO button: starts on a random style, then changes every 10 seconds ----
+    const styles = ['red', 'pendulum', 'radar', 'stereo-mono-switch', 'blueprint', 'retro-computer',
+      'tachometer', 'red-filled', 'oscilloscope', 'dark-green'];
+    const bigmono = document.querySelector('.bigmono');
+    const styleUrl = (i) => `images/bigmono-${styles[i % styles.length]}.webp`;
+    let style = Math.floor(Math.random() * styles.length), styleTimer;
+    const showStyle = () => {
+      bigmono.firstElementChild.src = styleUrl(style);
+      new Image().src = styleUrl(style + 1); // load the next one ahead of time
+      clearTimeout(styleTimer);
+      styleTimer = setTimeout(nextStyle, 10000);
+    };
+    const nextStyle = () => { style++; showStyle(); };
+    showStyle();
 
     const place = () => {
       if (!current) return;
@@ -349,13 +501,18 @@
       setLink('.apple', object.dataset.apple);
       setLink('.spotify', object.dataset.spotify);
       callout.hidden = false;
+      bringIn(object);
       place();
     };
 
     // Click an object to open its callout; click it again or anywhere else to close
     document.addEventListener('click', (event) => {
+      if (swiped && event.detail) { swiped = false; return; } // the end of a swipe, not a click
       const object = event.target.closest('.object');
-      if (object && object !== current) {
+      if (object === bigmono) {
+        close();
+        nextStyle();
+      } else if (object && object !== current) {
         open(object);
         if (event.detail === 0) callout.querySelector('a[href]')?.focus(); // opened by keyboard
       } else if (!event.target.closest('.callout') || event.target.closest('a')) {
@@ -365,7 +522,10 @@
     document.addEventListener('keydown', (event) => {
       if (event.key === 'Escape' && current) { const object = current; close(); object.focus(); }
     });
-    addEventListener('resize', place);
+    addEventListener('resize', () => { layout(); place(); });
+
+    layout();
+    requestAnimationFrame(frame);
   </script>
 </body>
 </html>
