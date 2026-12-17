@@ -8,14 +8,14 @@
   <title>BIGMONO - diet beef</title>
   <meta name="description" content="The biggest mono button you've ever seen. Available in AU and VST3. Coming soon">
   <style>
-    :root { --cloud: #e0e6ef; --grass: #6e9b3d; color-scheme: light dark; }
+    :root { --sky-top: #235edc; --sky-bottom: #188aec; color-scheme: light dark; }
     html { height: 100%; background: #1b7cf0; overscroll-behavior: none; }
     body {
       margin: 0;
       min-height: 100vh;
       min-height: 100svh;
       box-sizing: border-box;
-      padding: 2rem 1rem 14vh; /* keeps everything above the grass */
+      padding: 2rem 1rem 6vh;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -25,11 +25,9 @@
       font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
       text-align: center;
     }
-    /* Background and edge blends: copied from the homepage, keep the two the same */
-    /* Stays still while the page scrolls over it. It is taller than the screen
-       on purpose, so the image runs behind a phone browser's toolbars and its
-       edges never show. (lvh = screen height with the toolbars hidden; the vh
-       lines are for older browsers.) */
+    /* The homepage's background, zoomed in to show only sky. Taller than the
+       screen so it runs behind a phone browser's toolbars. (lvh = screen height
+       with the toolbars hidden; the vh lines are for older browsers.) */
     .background {
       position: fixed;
       left: 0;
@@ -39,29 +37,19 @@
       height: 116vh;
       height: 116lvh;
       z-index: 0;
-      /* Zoom in and slide the image so the grass fills only the bottom 1/8 of
-         the screen. The grass starts 64.3% of the way down the image. --screen
-         is the visible height; the extra 8vh is how far the layer sticks out
-         above the screen. */
-      --screen: 100vh;
-      --size: max(112vw, 150vh);
-      background-image: url("../images/background.webp");
-      background-repeat: no-repeat;
-      background-size: var(--size) var(--size);
-      background-position: center top calc(0.875 * var(--screen) + 8vh - 0.643 * var(--size));
-    }
-    /* On phones, measure the part of the screen above the browser's toolbar,
-       so the toolbar doesn't cover the grass. */
-    @supports (height: 100svh) {
-      .background { --screen: 100svh; }
+      /* The grass starts 64% of the way down the image, so at this size it stays
+         below the screen. Smaller numbers zoom out. */
+      background: url("../images/background.webp") no-repeat center top;
+      background-size: max(112vw, 210vh) auto;
+      background-size: max(112vw, 210lvh) auto;
     }
     /* iPhone Safari paints the areas behind its top and bottom bars in solid
        colors, taken from thin strips fixed to the screen edges. So on touch
-       devices: a cloud-white strip on top, a grass-green one at the bottom,
+       devices: a strip of the sky's darker blue on top, its lighter blue at the bottom,
        and the image fades into each. */
     .edge, .fade { display: none; }
     @media (hover: none) and (pointer: coarse) {
-      html { background: var(--cloud); }
+      html { background: var(--sky-top); }
       .edge, .fade {
         display: block;
         position: fixed;
@@ -69,18 +57,18 @@
         right: 0;
       }
       .edge { height: 8px; z-index: 10; }
-      .edge-top { top: 0; background-color: var(--cloud); }
-      .edge-bottom { bottom: 0; background-color: var(--grass); }
+      .edge-top { top: 0; background-color: var(--sky-top); }
+      .edge-bottom { bottom: 0; background-color: var(--sky-bottom); }
       .fade { z-index: 0; pointer-events: none; }
       .fade-top {
         top: 8px;
         height: 16vh;
-        background: linear-gradient(var(--cloud), transparent);
+        background: linear-gradient(var(--sky-top), transparent);
       }
       .fade-bottom {
         bottom: 8px;
         height: 8vh;
-        background: linear-gradient(transparent, var(--grass));
+        background: linear-gradient(transparent, var(--sky-bottom));
       }
     }
     .button, .panel { position: relative; z-index: 1; }
