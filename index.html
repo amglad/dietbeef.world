@@ -365,7 +365,7 @@
         offset += step;
         speed = cruise;
       } else if (!finger && !current) {
-        speed += (cruise - speed) * (1 - Math.exp(-passed / 0.7));
+        speed += (cruise - speed) * (1 - Math.exp(-passed / 0.5));
         offset += speed * passed;
       }
       show();
@@ -380,8 +380,13 @@
     };
 
     // Swipe (or drag with a mouse): the carousel follows, then keeps the speed it
-    // was let go with and slowly returns to normal
+    // was let go with and eases back to normal. Touching the screen stops it.
     let finger = null, swiped = false;
+    let caught = false; // this touch stopped a moving carousel, so it isn't a tap on an object
+    document.addEventListener('pointerdown', () => {
+      caught = Math.abs(speed) > cruise + 60;
+      speed = 0;
+    });
     sky.addEventListener('pointerdown', (event) => {
       swiped = false;
       if (!event.isPrimary || event.button !== 0) return;
@@ -408,8 +413,8 @@
       if (swiped) {
         const [time, x] = finger.trail[0];
         const seconds = Math.max(event.timeStamp - time, 16) / 1000;
-        // Swipe strength: lower the 0.45 for gentler, raise it for stronger. 900 = top speed.
-        speed = Math.max(-900, Math.min(900, 0.45 * (finger.trail.at(-1)[1] - x) / seconds));
+        // Swipe strength: lower the 0.8 for gentler, raise it for stronger. 1600 = top speed.
+        speed = Math.max(-1600, Math.min(1600, 0.8 * (finger.trail.at(-1)[1] - x) / seconds));
       }
       finger = null;
     };
@@ -518,7 +523,7 @@
 
     // Click an object to open its callout; click it again or anywhere else to close
     document.addEventListener('click', (event) => {
-      if (swiped && event.detail) { swiped = false; return; } // the end of a swipe, not a click
+      if ((swiped || caught) && event.detail) { swiped = caught = false; return; } // a swipe or a stop, not a click
       const object = event.target.closest('.object');
       if (object === bigmono) {
         close();
