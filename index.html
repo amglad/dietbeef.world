@@ -153,7 +153,7 @@
       to { transform: translateY(5%) rotate(6deg); }
     }
     @media (prefers-reduced-motion: reduce) {
-      .object img { animation: none; }
+      .object img, .callout { animation: none; }
     }
 
     /* Frosted callout that opens next to the clicked object. .panel is the box,
@@ -168,7 +168,9 @@
       animation: pop 0.18s ease-out;
     }
     .callout[hidden] { display: none; }
-    @keyframes pop { from { opacity: 0; scale: 0.85; } }
+    /* Grows out of the object. Don't fade .callout with opacity: browsers drop
+       the frosted blur until the fade ends, so things behind it flicker. */
+    @keyframes pop { from { scale: 0; } }
     .panel, .tail {
       background: rgb(20 45 90 / 0.5);
       -webkit-backdrop-filter: blur(18px);
