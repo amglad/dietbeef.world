@@ -33,6 +33,7 @@
     }
     html {
       height: 100%;
+      overscroll-behavior: none; /* no bounce or pull-to-refresh */
       /* Blue shows while the image loads */
       background: #1b7cf0;
     }
@@ -415,6 +416,15 @@
     addEventListener('pointerup', letGo);
     addEventListener('pointercancel', letGo);
     sky.addEventListener('dragstart', (event) => event.preventDefault());
+    // Keep the page still when a finger moves up or down (no bounce, no
+    // pull-to-refresh). Left alone: pinching, moving around while zoomed in, and
+    // any screen too short to fit the page.
+    const content = document.querySelector('.content');
+    document.addEventListener('touchmove', (event) => {
+      const zoomed = (window.visualViewport?.scale ?? 1) > 1.01;
+      if (event.touches.length > 1 || zoomed || content.scrollHeight > innerHeight) return;
+      if (event.cancelable) event.preventDefault();
+    }, { passive: false });
     // Sideways scrolling on a trackpad
     sky.addEventListener('wheel', (event) => {
       if (Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return;
