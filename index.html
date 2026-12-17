@@ -460,7 +460,7 @@
       if (event.target.matches(':focus-visible')) bringIn(event.target);
     });
 
-    // ---- BIGMONO button: starts on a random style, then changes every 5 seconds ----
+    // ---- BIGMONO button: starts on a random style, then changes every 3 seconds ----
     const styles = ['pendulum', 'radar', 'stereo-mono-switch', 'blueprint', 'retro-computer',
       'tachometer', 'red-filled', 'oscilloscope', 'dark-green'];
     const bigmono = document.querySelector('.bigmono');
@@ -470,7 +470,7 @@
       bigmono.firstElementChild.src = styleUrl(style);
       new Image().src = styleUrl(style + 1); // load the next one ahead of time
       clearTimeout(styleTimer);
-      styleTimer = setTimeout(nextStyle, 5000);
+      styleTimer = setTimeout(nextStyle, 3000);
     };
     const nextStyle = () => { style++; showStyle(); };
     showStyle();
