@@ -165,7 +165,8 @@
     }
     .cow { top: 5%; width: var(--u); }
     .beer { bottom: 10%; width: calc(var(--u) * 0.4); }
-    .bigmono { top: 24%; width: calc(var(--u) * 0.66); }
+    /* The images keep their original margins, so some styles look bigger than others */
+    .bigmono { top: 22%; width: calc(var(--u) * 0.72); }
     .bigmono img { aspect-ratio: 1; }
     .dishwasher { top: 16%; width: calc(var(--u) * 0.64); }
     /* Blank stand-ins for objects still to come */
@@ -292,7 +293,7 @@
       <button aria-expanded="false" class="item object bigmono" data-swing="6" type="button" aria-label="BIGMONO: download free"
         data-title="BIGMONO"
         data-download="/bigmono/">
-        <img width="480" height="480" alt="">
+        <img width="600" height="600" alt="">
       </button>
       <div class="item placeholder blank-3" data-swing="7" aria-hidden="true"><span></span></div>
       <button aria-expanded="false" class="item object dishwasher" data-swing="7" type="button" aria-label="this might just be two hours of my dishwasher running but you'll have to listen to the whole thing to find out: choose where to listen"
