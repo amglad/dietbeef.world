@@ -136,6 +136,8 @@
       height: auto;
       animation: float 6s ease-in-out infinite alternate;
     }
+    /* Hold still while its callout is open, so their angles match */
+    .object[aria-expanded="true"] img { animation-play-state: paused; }
     .cow { left: 8%; top: 8%; width: min(29cqw, 40cqh); }
     .dishwasher { right: 12%; top: 22%; width: min(18cqw, 25cqh); }
     .beer { left: 44%; bottom: 10%; width: min(12cqw, 16cqh); }
@@ -147,41 +149,55 @@
       .beer { left: calc(50% - 15cqh); bottom: 10%; width: 30cqh; }
     }
     @keyframes float {
-      from { transform: translateY(-5%) rotate(-3deg); }
-      to { transform: translateY(5%) rotate(3deg); }
+      from { transform: translateY(-5%) rotate(-6deg); }
+      to { transform: translateY(5%) rotate(6deg); }
     }
     @media (prefers-reduced-motion: reduce) {
       .object img { animation: none; }
     }
 
-    /* The "where do you want to listen" box: frosted glass */
-    dialog {
-      box-sizing: border-box;
-      width: min(440px, 92vw);
-      padding: 28px 20px 20px;
-      border: 0;
-      border-radius: 24px;
-      background: rgb(20 45 90 / 0.4);
-      -webkit-backdrop-filter: blur(18px);
-      backdrop-filter: blur(18px);
+    /* Frosted callout that opens next to the clicked object. .panel is the box,
+       .tail the pointer. The script sets its position, tilt and --tail. */
+    .callout {
+      position: absolute;
+      z-index: 5;
+      width: max-content;
+      max-width: calc(100vw - 24px);
       color: #fff;
       font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
-      text-align: center;
+      animation: pop 0.18s ease-out;
     }
-    dialog::backdrop { background: rgb(0 0 0 / 0.15); }
-    dialog h2 {
-      margin: 0 28px 16px;
-      font-size: 1rem;
+    .callout[hidden] { display: none; }
+    @keyframes pop { from { opacity: 0; scale: 0.85; } }
+    .panel, .tail {
+      background: rgb(20 45 90 / 0.5);
+      -webkit-backdrop-filter: blur(18px);
+      backdrop-filter: blur(18px);
+    }
+    .panel { padding: 14px 18px 8px; border-radius: 18px; }
+    .tail {
+      position: absolute;
+      left: calc(var(--tail) - 11px);
+      top: -11px;
+      width: 22px;
+      height: 11px;
+      clip-path: polygon(50% 0, 100% 100%, 0 100%);
+    }
+    .above .tail { top: auto; bottom: -11px; clip-path: polygon(0 0, 100% 0, 50% 100%); }
+    .callout h2 {
+      max-width: 230px;
+      margin: 0 auto 6px;
+      font-size: 0.9rem;
       font-weight: 600;
-      line-height: 1.35;
-      outline: none;
+      line-height: 1.3;
+      text-align: center;
     }
     /* Side by side. Everything in here scales with this one font size. */
     .links {
       display: flex;
       justify-content: center;
       gap: 1.1em;
-      font-size: clamp(17px, 5.4vw, 25px);
+      font-size: 17px;
     }
     .listen {
       padding: 8px 0; /* bigger tap area */
@@ -200,20 +216,6 @@
       line-height: 1.06;
       letter-spacing: 0.04em;
     }
-    .close {
-      position: absolute;
-      top: 6px;
-      right: 6px;
-      width: 40px;
-      height: 40px;
-      padding: 0;
-      border: 0;
-      background: none;
-      color: rgb(255 255 255 / 0.75);
-      font-size: 1.5rem;
-      line-height: 1;
-      cursor: pointer;
-    }
   </style>
 </head>
 <body>
@@ -230,19 +232,19 @@
     <!-- Paste each song's links between the quotes: data-title is the heading
          in the box, data-apple and data-spotify are the links. -->
     <div class="sky">
-      <button class="object cow" type="button" aria-label="beef tape vol. 1: choose where to listen"
+      <button aria-expanded="false" class="object cow" type="button" aria-label="beef tape vol. 1: choose where to listen"
         data-title="beef tape vol. 1"
         data-apple="https://music.apple.com/us/album/beef-tape-vol-1/1896460951"
         data-spotify="https://open.spotify.com/album/0NbQYJS6NzekZ7aVEpvZIt">
         <img src="images/cow.webp" width="700" height="548" alt="">
       </button>
-      <button class="object beer" type="button" aria-label="Another Beer, How Beautifully Modern: choose where to listen"
+      <button aria-expanded="false" class="object beer" type="button" aria-label="Another Beer, How Beautifully Modern: choose where to listen"
         data-title="Another Beer, How Beautifully Modern"
         data-apple="https://music.apple.com/us/album/another-beer-how-beautifully-modern-single/6837787643"
         data-spotify="https://open.spotify.com/album/6KgS4SjPg5OR1V1PIDiBEN">
         <img src="images/beer.webp" width="357" height="700" alt="">
       </button>
-      <button class="object dishwasher" type="button" aria-label="this might just be two hours of my dishwasher running but you'll have to listen to the whole thing to find out: choose where to listen"
+      <button aria-expanded="false" class="object dishwasher" type="button" aria-label="this might just be two hours of my dishwasher running but you'll have to listen to the whole thing to find out: choose where to listen"
         data-title="this might just be two hours of my dishwasher running but you'll have to listen to the whole thing to find out"
         data-apple="https://music.apple.com/us/album/this-might-just-be-two-hours-of-my-dishwasher/1611928009"
         data-spotify="https://open.spotify.com/album/7AELWfW2O2BPfKXKaJ3A8y">
@@ -251,37 +253,90 @@
     </div>
   </div>
 
-  <dialog id="listen" aria-labelledby="listen-title">
-    <h2 id="listen-title" tabindex="-1" autofocus></h2>
-    <div class="links">
-    <!-- Apple's official artwork: don't recolor or redraw it -->
-    <a class="listen apple" target="_blank" rel="noopener"><img src="images/apple-music-mono-white.svg" alt="Listen on Apple Music"></a>
-    <a class="listen spotify" target="_blank" rel="noopener"><img src="images/spotify-logo-white.png" width="36" height="36" alt=""><span><small>Listen on</small> Spotify</span></a>
+  <div class="callout" id="listen" role="dialog" aria-labelledby="listen-title" hidden>
+    <div class="tail"></div>
+    <div class="panel">
+      <h2 id="listen-title"></h2>
+      <div class="links">
+        <!-- Apple's official artwork: don't recolor or redraw it -->
+        <a class="listen apple" target="_blank" rel="noopener"><img src="images/apple-music-mono-white.svg" alt="Listen on Apple Music"></a>
+        <a class="listen spotify" target="_blank" rel="noopener"><img src="images/spotify-logo-white.png" width="36" height="36" alt=""><span><small>Listen on</small> Spotify</span></a>
+      </div>
     </div>
-    <button class="close" type="button" aria-label="Close">&times;</button>
-  </dialog>
+  </div>
 
   <script>
-    const box = document.getElementById('listen');
+    const callout = document.getElementById('listen');
+    let current = null; // the object whose callout is open
+
+    const place = () => {
+      if (!current) return;
+      const img = current.querySelector('img');
+      const gap = 18, edge = 10;
+
+      // The object's center on screen, and its tilt at this moment
+      const r = img.getBoundingClientRect();
+      const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      const m = new DOMMatrix(getComputedStyle(img).transform);
+      const angle = Math.atan2(m.b, m.a);
+
+      // Below the object if there's room, otherwise above
+      const w = callout.offsetWidth, h = callout.offsetHeight;
+      const half = img.offsetHeight / 2;
+      const screenWidth = document.documentElement.clientWidth;
+      const above = cy + half + gap + h > innerHeight * 0.9;
+      const top = above ? cy - half - gap - h : cy + half + gap;
+
+      // Nudge sideways so the tilted corners stay on screen
+      let left = cx - w / 2;
+      const xs = [];
+      for (const x of [left, left + w]) for (const y of [top, top + h])
+        xs.push(cx + (x - cx) * Math.cos(angle) - (y - cy) * Math.sin(angle));
+      left += Math.max(0, edge - Math.min(...xs)) - Math.max(0, Math.max(...xs) - (screenWidth - edge));
+
+      // Turn it around the object's center, so the two move as one piece
+      callout.classList.toggle('above', above);
+      callout.style.left = left + scrollX + 'px';
+      callout.style.top = top + scrollY + 'px';
+      callout.style.transformOrigin = (cx - left) + 'px ' + (cy - top) + 'px';
+      callout.style.rotate = angle + 'rad';
+      callout.style.setProperty('--tail', Math.max(28, Math.min(cx - left, w - 28)) + 'px');
+    };
+
     const setLink = (selector, url) => {
-      const link = box.querySelector(selector);
+      const link = callout.querySelector(selector);
       if (url) link.href = url; else link.removeAttribute('href');
     };
-    for (const object of document.querySelectorAll('.object')) {
-      object.addEventListener('click', () => {
-        box.querySelector('h2').textContent = object.dataset.title || 'Listen on';
-        setLink('.apple', object.dataset.apple);
-        setLink('.spotify', object.dataset.spotify);
-        box.showModal();
-      });
-    }
-    // Close on the X, after picking a service, or on a tap outside the box
-    box.addEventListener('click', (event) => {
-      const r = box.getBoundingClientRect();
-      const outside = event.clientX < r.left || event.clientX > r.right ||
-                      event.clientY < r.top || event.clientY > r.bottom;
-      if (event.target.closest('button, a[href]') || (event.target === box && outside)) box.close();
+    const close = () => {
+      if (current) current.setAttribute('aria-expanded', 'false');
+      current = null;
+      callout.hidden = true;
+    };
+    const open = (object) => {
+      close();
+      current = object;
+      object.setAttribute('aria-expanded', 'true');
+      callout.querySelector('h2').textContent = object.dataset.title || 'Listen on';
+      setLink('.apple', object.dataset.apple);
+      setLink('.spotify', object.dataset.spotify);
+      callout.hidden = false;
+      place();
+    };
+
+    // Click an object to open its callout; click it again or anywhere else to close
+    document.addEventListener('click', (event) => {
+      const object = event.target.closest('.object');
+      if (object && object !== current) {
+        open(object);
+        if (event.detail === 0) callout.querySelector('a[href]')?.focus(); // opened by keyboard
+      } else if (!event.target.closest('.callout') || event.target.closest('a')) {
+        close();
+      }
     });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && current) { const object = current; close(); object.focus(); }
+    });
+    addEventListener('resize', place);
   </script>
 </body>
 </html>
