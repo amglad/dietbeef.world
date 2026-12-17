@@ -136,15 +136,15 @@
       height: auto;
       animation: float 6s ease-in-out infinite alternate;
     }
-    .cow { left: 4%; top: 2%; width: min(42cqw, 56cqh); }
-    .dishwasher { right: 8%; top: 10%; width: min(27cqw, 36cqh); }
-    .beer { left: 42%; bottom: 0; width: min(17cqw, 23cqh); }
+    .cow { left: 8%; top: 8%; width: min(29cqw, 40cqh); }
+    .dishwasher { right: 12%; top: 22%; width: min(18cqw, 25cqh); }
+    .beer { left: 44%; bottom: 10%; width: min(12cqw, 16cqh); }
     .beer img { animation-duration: 5s; animation-delay: -2s; }
     .dishwasher img { animation-duration: 7s; animation-delay: -4s; }
     @media (orientation: landscape) {
-      .cow { left: 6%; top: -10%; width: 105cqh; }
-      .dishwasher { right: 10%; top: -10%; width: 68cqh; }
-      .beer { left: calc(50% - 21cqh); width: 42cqh; }
+      .cow { left: 10%; top: 0; width: 76cqh; }
+      .dishwasher { right: 14%; top: 2%; width: 50cqh; }
+      .beer { left: calc(50% - 15cqh); bottom: 10%; width: 30cqh; }
     }
     @keyframes float {
       from { transform: translateY(-5%) rotate(-3deg); }
@@ -201,16 +201,22 @@
     <!-- Paste each song's links between the quotes: data-title is the heading
          in the box, data-apple and data-spotify are the links. -->
     <div class="sky">
-      <button class="object cow" type="button" aria-label="Cow: choose where to listen"
-        data-title="" data-apple="" data-spotify="">
+      <button class="object cow" type="button" aria-label="beef tape vol. 1: choose where to listen"
+        data-title="beef tape vol. 1"
+        data-apple="https://music.apple.com/us/album/beef-tape-vol-1/1896460951"
+        data-spotify="https://open.spotify.com/album/0NbQYJS6NzekZ7aVEpvZIt">
         <img src="images/cow.webp" width="700" height="548" alt="">
       </button>
-      <button class="object beer" type="button" aria-label="Beer: choose where to listen"
-        data-title="" data-apple="" data-spotify="">
+      <button class="object beer" type="button" aria-label="Another Beer, How Beautifully Modern: choose where to listen"
+        data-title="Another Beer, How Beautifully Modern"
+        data-apple="https://music.apple.com/us/album/another-beer-how-beautifully-modern-single/6837787643"
+        data-spotify="https://open.spotify.com/album/6KgS4SjPg5OR1V1PIDiBEN">
         <img src="images/beer.webp" width="357" height="700" alt="">
       </button>
-      <button class="object dishwasher" type="button" aria-label="Dishwasher: choose where to listen"
-        data-title="" data-apple="" data-spotify="">
+      <button class="object dishwasher" type="button" aria-label="this might just be two hours of my dishwasher running but you'll have to listen to the whole thing to find out: choose where to listen"
+        data-title="this might just be two hours of my dishwasher running but you'll have to listen to the whole thing to find out"
+        data-apple="https://music.apple.com/us/album/this-might-just-be-two-hours-of-my-dishwasher/1611928009"
+        data-spotify="https://open.spotify.com/album/7AELWfW2O2BPfKXKaJ3A8y">
         <img src="images/dishwasher.webp" width="568" height="700" alt="">
       </button>
     </div>
