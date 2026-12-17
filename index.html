@@ -21,6 +21,7 @@
     :root {
       --cloud: #e0e6ef;
       --grass: #6e9b3d;
+      --logo: min(100vw - 2rem, 720px, 90vh); /* logo width */
       color-scheme: light dark;
     }
     /* Same colors in dark mode, on purpose */
@@ -115,20 +116,24 @@
     }
     .logo {
       display: block;
-      width: min(100%, 720px, 90vh);
+      width: var(--logo);
       height: auto;
       margin: 0 auto;
     }
 
-    /* Floating objects. Sizes are relative to the sky area: cqw = 1% of its
-       width, cqh = 1% of its height. */
+    /* Floating objects. One rule for every window shape: --u (the cow's width)
+       is a third of the logo, or less if the sky area is too short to fit that.
+       --d is how far the cow and dishwasher sit from the center.
+       cqw and cqh = 1% of the sky area's width and height. */
     .sky {
       position: relative;
       flex: 1;
-      min-height: 200px;
+      min-height: 100px;
       container-type: size;
     }
     .object {
+      --u: min(var(--logo) / 3, max(40cqh, min(76cqh, 17cqw)));
+      --d: min(29cqw, 560px);
       position: absolute;
       padding: 0;
       border: 0;
@@ -148,14 +153,9 @@
       height: auto;
       will-change: transform; /* the script at the bottom makes it float */
     }
-    .cow { left: 8%; top: 8%; width: min(29cqw, 40cqh); }
-    .dishwasher { right: 12%; top: 22%; width: min(18cqw, 25cqh); }
-    .beer { left: 44%; bottom: 10%; width: min(12cqw, 16cqh); }
-    @media (orientation: landscape) {
-      .cow { left: 10%; top: 0; width: 76cqh; }
-      .dishwasher { right: 14%; top: 2%; width: 50cqh; }
-      .beer { left: calc(50% - 15cqh); bottom: 10%; width: 30cqh; }
-    }
+    .cow { left: calc(50% - var(--d) - var(--u) * 0.5); top: 5%; width: var(--u); }
+    .dishwasher { left: calc(50% + var(--d) - var(--u) * 0.32); top: 16%; width: calc(var(--u) * 0.64); }
+    .beer { left: calc(50% - var(--u) * 0.2); bottom: 10%; width: calc(var(--u) * 0.4); }
     @media (prefers-reduced-motion: reduce) {
       .callout { animation: none; }
     }
