@@ -242,6 +242,19 @@
       line-height: 1.06;
       letter-spacing: 0.04em;
     }
+    .download {
+      display: flex;
+      align-items: center;
+      gap: 0.5em;
+      margin: 2px 0 8px;
+      padding: 0.6em 1.1em;
+      border-radius: 99px;
+      background: #fff;
+      color: #142d5a;
+      font-weight: 600;
+      line-height: 1;
+    }
+    .download svg { width: 0.8em; height: 0.8em; }
   </style>
 </head>
 <body>
@@ -275,8 +288,10 @@
         <img src="images/beer.webp" width="357" height="700" alt="">
       </button>
       <div class="item placeholder blank-2" data-swing="5.5" aria-hidden="true"><span></span></div>
-      <!-- No link yet: a click shows the next style. The script picks the image. -->
-      <button class="item object bigmono" data-swing="6" type="button" aria-label="BIGMONO">
+      <!-- data-download is the page its "download free" button opens. The script picks the image. -->
+      <button aria-expanded="false" class="item object bigmono" data-swing="6" type="button" aria-label="BIGMONO: download free"
+        data-title="BIGMONO"
+        data-download="/bigmono/">
         <img width="480" height="480" alt="">
       </button>
       <div class="item placeholder blank-3" data-swing="7" aria-hidden="true"><span></span></div>
@@ -298,6 +313,7 @@
         <!-- Apple's official artwork: don't recolor or redraw it -->
         <a class="listen apple" target="_blank" rel="noopener"><img src="images/apple-music-mono-white.svg" alt="Listen on Apple Music"></a>
         <a class="listen spotify" target="_blank" rel="noopener"><img src="images/spotify-logo-white.png" width="36" height="36" alt=""><span><small>Listen on</small> Spotify</span></a>
+        <a class="listen download">download free <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 10 10 2M3.5 2H10v6.5"/></svg></a>
       </div>
     </div>
   </div>
@@ -516,6 +532,7 @@
       callout.querySelector('h2').textContent = object.dataset.title || 'Listen on';
       setLink('.apple', object.dataset.apple);
       setLink('.spotify', object.dataset.spotify);
+      setLink('.download', object.dataset.download);
       callout.hidden = false;
       bringIn(object);
       place();
@@ -525,10 +542,7 @@
     document.addEventListener('click', (event) => {
       if ((swiped || caught) && event.detail) { swiped = caught = false; return; } // a swipe or a stop, not a click
       const object = event.target.closest('.object');
-      if (object === bigmono) {
-        close();
-        nextStyle();
-      } else if (object && object !== current) {
+      if (object && object !== current) {
         open(object);
         if (event.detail === 0) callout.querySelector('a[href]')?.focus(); // opened by keyboard
       } else if (!event.target.closest('.callout') || event.target.closest('a')) {

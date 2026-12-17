@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="darkreader-lock">
+  <title>BIGMONO - diet beef</title>
+  <meta name="description" content="BIGMONO, a free audio plugin by diet beef. Coming soon.">
+  <style>
+    html { height: 100%; background: #1b7cf0; color-scheme: light dark; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      min-height: 100svh;
+      box-sizing: border-box;
+      padding: 2rem 1rem 14vh; /* keeps everything above the grass */
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1rem;
+      color: #fff;
+      font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+      text-align: center;
+    }
+    /* Same sky and grass as the homepage */
+    .background {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      --size: max(112vw, 150vh);
+      background: url("../images/background.webp") no-repeat center top calc(87.5vh - 0.643 * var(--size)) / var(--size) var(--size);
+    }
+    .button { width: min(52vw, 34vh, 300px); height: auto; }
+    .panel {
+      padding: 20px 28px;
+      border-radius: 18px;
+      background: rgb(20 45 90 / 0.5);
+      -webkit-backdrop-filter: blur(18px);
+      backdrop-filter: blur(18px);
+    }
+    h1 { margin: 0 0 6px; font-size: 1.8rem; }
+    p { margin: 0 0 14px; line-height: 1.4; }
+    a { color: #fff; }
+  </style>
+</head>
+<body>
+  <div class="background"></div>
+  <img class="button" src="../images/bigmono-red-filled.webp" width="480" height="480" alt="">
+  <main class="panel">
+    <h1>BIGMONO</h1>
+    <!-- When the installer is ready, the download button goes here -->
+    <p>A free audio plugin by diet beef.<br>Download coming soon.</p>
+    <a href="/">Back to diet beef</a>
+  </main>
+</body>
+</html>
