@@ -159,7 +159,7 @@
       box-sizing: border-box;
       width: min(280px, 86vw);
       padding: 28px 24px;
-      border: 1px solid rgb(255 255 255 / 0.3);
+      border: 0;
       border-radius: 24px;
       background: rgb(20 45 90 / 0.4);
       -webkit-backdrop-filter: blur(18px);
@@ -178,29 +178,24 @@
     }
     .listen {
       display: block;
-      width: 165px;
-      height: 48px;
-      margin: 14px auto 0;
-      border-radius: 8px;
+      width: 180px;
+      height: 40px;
+      margin: 22px auto 0;
+      color: #fff;
+      text-align: left;
       text-decoration: none;
     }
     .listen:not([href]) { display: none; }
     .apple img { display: block; width: 100%; height: 100%; }
-    .spotify {
-      box-sizing: border-box;
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      padding: 0 12px;
-      border: 1px solid #a6a6a6;
-      background: #000;
-      color: #fff;
-      font-size: 1.15rem;
-      font-weight: 500;
-      line-height: 1.1;
-      text-align: left;
+    /* Sized to line up with Apple's artwork */
+    .spotify { display: flex; gap: 8px; font-size: 25px; line-height: 25px; }
+    .spotify img { width: 36px; height: 36px; }
+    .spotify small {
+      display: block;
+      font-size: 12.3px;
+      line-height: 13px;
+      letter-spacing: 0.04em;
     }
-    .spotify small { display: block; font-size: 0.62rem; font-weight: 400; }
     .close {
       position: absolute;
       top: 6px;
@@ -254,9 +249,9 @@
 
   <dialog id="listen" aria-labelledby="listen-title">
     <h2 id="listen-title" tabindex="-1" autofocus></h2>
-    <!-- Apple's official badge: don't recolor or redraw it -->
-    <a class="listen apple" target="_blank" rel="noopener"><img src="images/apple-music-badge.svg" alt="Listen on Apple Music"></a>
-    <a class="listen spotify" target="_blank" rel="noopener"><img src="images/spotify-logo.png" width="24" height="24" alt=""><span><small>Listen on</small> Spotify</span></a>
+    <!-- Apple's official artwork: don't recolor or redraw it -->
+    <a class="listen apple" target="_blank" rel="noopener"><img src="images/apple-music-white.svg" alt="Listen on Apple Music"></a>
+    <a class="listen spotify" target="_blank" rel="noopener"><img src="images/spotify-logo-white.png" width="36" height="36" alt=""><span><small>Listen on</small> Spotify</span></a>
     <button class="close" type="button" aria-label="Close">&times;</button>
   </dialog>
 
