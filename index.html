@@ -364,7 +364,7 @@
         offset += step;
         speed = cruise;
       } else if (!finger && !current) {
-        speed += (cruise - speed) * (1 - Math.exp(-passed / 0.9));
+        speed += (cruise - speed) * (1 - Math.exp(-passed / 0.7));
         offset += speed * passed;
       }
       show();
@@ -390,7 +390,7 @@
       if (event.pointerId !== finger?.id) return;
       const x = event.clientX;
       if (!swiped) {
-        if (Math.abs(x - finger.startX) < 8) return;
+        if (Math.abs(x - finger.startX) < 12) return;
         swiped = true;
         close();
         nudge = 0;
@@ -407,7 +407,8 @@
       if (swiped) {
         const [time, x] = finger.trail[0];
         const seconds = Math.max(event.timeStamp - time, 16) / 1000;
-        speed = Math.max(-3000, Math.min(3000, (finger.trail.at(-1)[1] - x) / seconds));
+        // Swipe strength: lower the 0.45 for gentler, raise it for stronger. 900 = top speed.
+        speed = Math.max(-900, Math.min(900, 0.45 * (finger.trail.at(-1)[1] - x) / seconds));
       }
       finger = null;
     };
@@ -427,8 +428,8 @@
       if (event.target.matches(':focus-visible')) bringIn(event.target);
     });
 
-    // ---- BIGMONO button: starts on a random style, then changes every 10 seconds ----
-    const styles = ['red', 'pendulum', 'radar', 'stereo-mono-switch', 'blueprint', 'retro-computer',
+    // ---- BIGMONO button: starts on a random style, then changes every 5 seconds ----
+    const styles = ['pendulum', 'radar', 'stereo-mono-switch', 'blueprint', 'retro-computer',
       'tachometer', 'red-filled', 'oscilloscope', 'dark-green'];
     const bigmono = document.querySelector('.bigmono');
     const styleUrl = (i) => `images/bigmono-${styles[i % styles.length]}.webp`;
@@ -437,7 +438,7 @@
       bigmono.firstElementChild.src = styleUrl(style);
       new Image().src = styleUrl(style + 1); // load the next one ahead of time
       clearTimeout(styleTimer);
-      styleTimer = setTimeout(nextStyle, 10000);
+      styleTimer = setTimeout(nextStyle, 5000);
     };
     const nextStyle = () => { style++; showStyle(); };
     showStyle();
