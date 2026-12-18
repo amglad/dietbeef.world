@@ -187,7 +187,17 @@
     .blank-1 span { border-radius: 50%; }
     .blank-2 { top: 8%; width: calc(var(--u) * 0.6); height: calc(var(--u) * 0.5); }
     .blank-3 { bottom: 12%; width: calc(var(--u) * 0.75); height: calc(var(--u) * 0.45); }
-    .blank-4 { top: 26%; width: calc(var(--u) * 0.45); height: calc(var(--u) * 0.65); }
+    .contact { top: 30%; width: calc(var(--u) * 0.85); }
+    .contact span {
+      display: block;
+      padding: 0.85em 0;
+      border-radius: 0.9em;
+      background: #f4f1ea;
+      box-shadow: 0 0.25em 0.6em rgb(0 0 0 / 0.18);
+      color: #2a2a2a;
+      font: 600 calc(var(--u) * 0.115) -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+      white-space: nowrap;
+    }
     @media (prefers-reduced-motion: reduce) {
       .callout { animation: none; }
     }
@@ -248,7 +258,7 @@
       line-height: 1.06;
       letter-spacing: 0.04em;
     }
-    .download {
+    .go {
       display: flex;
       align-items: center;
       gap: 0.5em;
@@ -260,7 +270,7 @@
       font-weight: 600;
       line-height: 1;
     }
-    .download svg { width: 0.8em; height: 0.8em; }
+    .go svg { width: 0.8em; height: 0.8em; }
   </style>
 </head>
 <body>
@@ -294,10 +304,10 @@
         <img src="images/beer.webp" width="357" height="700" alt="">
       </button>
       <div class="item placeholder blank-2" data-swing="5.5" aria-hidden="true"><span></span></div>
-      <!-- data-download is the page its "download free" button opens. The script picks the image. -->
+      <!-- data-go is where the callout's button leads, data-go-label is its text. The script picks the image. -->
       <button aria-expanded="false" class="item object bigmono" data-swing="6" type="button" aria-label="BIGMONO: download free"
         data-title="BIGMONO"
-        data-download="/bigmono/">
+        data-go="/bigmono/" data-go-label="download free">
         <img width="600" height="600" alt="">
       </button>
       <div class="item placeholder blank-3" data-swing="7" aria-hidden="true"><span></span></div>
@@ -307,7 +317,11 @@
         data-spotify="https://open.spotify.com/album/7AELWfW2O2BPfKXKaJ3A8y">
         <img src="images/dishwasher.webp" width="568" height="700" alt="">
       </button>
-      <div class="item placeholder blank-4" data-swing="6" aria-hidden="true"><span></span></div>
+      <!-- No data-title, so the callout shows only its button -->
+      <button aria-expanded="false" class="item object contact" data-swing="5.5" type="button" aria-label="i'm on email: send me one"
+        data-go="mailto:email@dietbeef.world" data-go-label="send me one">
+        <span>i'm on email</span>
+      </button>
     </div>
   </div>
 
@@ -319,7 +333,7 @@
         <!-- Apple's official artwork: don't recolor or redraw it -->
         <a class="listen apple" target="_blank" rel="noopener"><img src="images/apple-music-mono-white.svg" alt="Listen on Apple Music"></a>
         <a class="listen spotify" target="_blank" rel="noopener"><img src="images/spotify-logo-white.png" width="36" height="36" alt=""><span><small>Listen on</small> Spotify</span></a>
-        <a class="listen download">download free <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 10 10 2M3.5 2H10v6.5"/></svg></a>
+        <a class="listen go"><span></span> <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 10 10 2M3.5 2H10v6.5"/></svg></a>
       </div>
     </div>
   </div>
@@ -482,7 +496,7 @@
 
     const place = () => {
       if (!current) return;
-      const img = current.querySelector('img');
+      const img = current.firstElementChild; // the picture, or the contact button's face
       const gap = 18, edge = 10;
 
       // The object's center on screen, and its tilt at this moment
@@ -535,10 +549,13 @@
       close();
       current = object;
       object.setAttribute('aria-expanded', 'true');
-      callout.querySelector('h2').textContent = object.dataset.title || 'Listen on';
+      const title = callout.querySelector('h2');
+      title.textContent = object.dataset.title || '';
+      title.hidden = !object.dataset.title;
+      callout.querySelector('.go span').textContent = object.dataset.goLabel || '';
       setLink('.apple', object.dataset.apple);
       setLink('.spotify', object.dataset.spotify);
-      setLink('.download', object.dataset.download);
+      setLink('.go', object.dataset.go);
       callout.hidden = false;
       bringIn(object);
       place();
