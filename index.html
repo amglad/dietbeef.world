@@ -708,6 +708,20 @@
       root.style.setProperty('--zoom', size / skyPic.offsetWidth);
       root.style.setProperty('--shift', -skyPic.offsetTop + 'px');
     };
+    // iPhone Safari picks its bar colors from the edge strips, but only notices a
+    // change when the strips are new. So once their colors have faded over, swap
+    // in fresh copies (and update theme-color, which some browsers use instead).
+    let barsTimer;
+    const repaintBars = () => {
+      clearTimeout(barsTimer);
+      barsTimer = setTimeout(() => {
+        for (const edge of document.querySelectorAll('.edge')) edge.replaceWith(edge.cloneNode());
+        const look = getComputedStyle(document.querySelector('.edge-top'));
+        let meta = document.querySelector('meta[name="theme-color"]');
+        if (!meta) document.head.append(meta = Object.assign(document.createElement('meta'), { name: 'theme-color' }));
+        meta.content = look.display === 'none' ? '' : look.backgroundColor;
+      }, root.classList.contains('instant') ? 0 : 1050);
+    };
     const showProduct = (product) => {
       close();
       root.classList.toggle('zoomed', !!product);
@@ -717,6 +731,7 @@
       }
       content.inert = !!product;
       document.title = product ? product.dataset.title : 'diet beef';
+      repaintBars();
       if (!product) return;
       for (const img of product.querySelectorAll('img[data-src]')) img.src = img.dataset.src;
       product.querySelector('h1').focus({ preventScroll: true });
