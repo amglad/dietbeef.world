@@ -170,9 +170,7 @@
     }
     .cow { top: 5%; width: var(--u); }
     .beer { bottom: 10%; width: calc(var(--u) * 0.4); }
-    /* The images keep their original margins, so some styles look bigger than others */
-    .bigmono { top: 22%; width: calc(var(--u) * 0.72); }
-    .bigmono img { aspect-ratio: 1; }
+    .bigmono { top: 22%; width: calc(var(--u) * 0.82); }
     .dishwasher { top: 16%; width: calc(var(--u) * 0.64); }
     /* Blank stand-ins for objects still to come */
     .placeholder span {
@@ -304,11 +302,11 @@
         <img src="images/beer.webp" width="357" height="700" alt="">
       </button>
       <div class="item placeholder blank-2" data-swing="5.5" aria-hidden="true"><span></span></div>
-      <!-- data-go is where the callout's button leads, data-go-label is its text. The script picks the image. -->
+      <!-- data-go is where the callout's button leads, data-go-label is its text -->
       <button aria-expanded="false" class="item object bigmono" data-swing="6" type="button" aria-label="BIGMONO: download free"
         data-title="BIGMONO"
         data-go="/bigmono/" data-go-label="download free">
-        <img width="600" height="600" alt="">
+        <img src="images/bigmono-red-filled.webp" width="600" height="600" alt="">
       </button>
       <div class="item placeholder blank-3" data-swing="7" aria-hidden="true"><span></span></div>
       <button aria-expanded="false" class="item object dishwasher" data-swing="7" type="button" aria-label="this might just be two hours of my dishwasher running but you'll have to listen to the whole thing to find out: choose where to listen"
@@ -478,21 +476,6 @@
     sky.addEventListener('focusin', (event) => {
       if (event.target.matches(':focus-visible')) bringIn(event.target);
     });
-
-    // ---- BIGMONO button: starts on a random style, then changes every 3 seconds ----
-    const styles = ['pendulum', 'radar', 'stereo-mono-switch', 'blueprint', 'retro-computer',
-      'tachometer', 'red-filled', 'oscilloscope', 'dark-green'];
-    const bigmono = document.querySelector('.bigmono');
-    const styleUrl = (i) => `images/bigmono-${styles[i % styles.length]}.webp`;
-    let style = Math.floor(Math.random() * styles.length), styleTimer;
-    const showStyle = () => {
-      bigmono.firstElementChild.src = styleUrl(style);
-      new Image().src = styleUrl(style + 1); // load the next one ahead of time
-      clearTimeout(styleTimer);
-      styleTimer = setTimeout(nextStyle, 3000);
-    };
-    const nextStyle = () => { style++; showStyle(); };
-    showStyle();
 
     const place = () => {
       if (!current) return;

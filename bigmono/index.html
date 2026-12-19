@@ -76,8 +76,28 @@
         background: linear-gradient(transparent, var(--sky-bottom));
       }
     }
-    .button, .panel { position: relative; z-index: 1; }
-    .button { width: min(52vw, 34vh, 300px); height: auto; }
+    .panel { position: relative; z-index: 1; }
+    /* All 12 styles slide left to right in a loop. The set appears twice so the
+       loop has no gap: the strip moves one set's width, then starts over.
+       Each image keeps its original margins, so the buttons keep their sizes. */
+    .strip {
+      position: relative;
+      z-index: 1;
+      align-self: stretch;
+      margin: 0 -1rem;
+      overflow: hidden;
+    }
+    .track {
+      display: flex;
+      width: max-content;
+      animation: slide 70s linear infinite; /* bigger number = slower */
+    }
+    .track img { width: min(44vw, 30vh, 260px); height: auto; margin-right: min(4vw, 32px); }
+    @keyframes slide { from { translate: -50%; } }
+    @media (prefers-reduced-motion: reduce) {
+      .strip { overflow-x: auto; }
+      .track { animation: none; }
+    }
     .panel {
       padding: 20px min(28px, 5vw);
       border-radius: 18px;
@@ -96,7 +116,12 @@
   <div class="fade fade-bottom"></div>
   <div class="edge edge-top"></div>
   <div class="edge edge-bottom"></div>
-  <img class="button" src="../images/bigmono-red-filled.webp" width="600" height="600" alt="">
+  <div class="strip" aria-hidden="true">
+    <div class="track">
+      <img src="../images/bigmono-red-filled.webp" width="600" height="600" alt=""><img src="../images/bigmono-pendulum.webp" width="600" height="600" alt=""><img src="../images/bigmono-radar.webp" width="600" height="600" alt=""><img src="../images/bigmono-crayon.webp" width="600" height="600" alt=""><img src="../images/bigmono-stereo-mono-switch.webp" width="600" height="600" alt=""><img src="../images/bigmono-blueprint.webp" width="600" height="600" alt=""><img src="../images/bigmono-clock.webp" width="600" height="600" alt=""><img src="../images/bigmono-retro-computer.webp" width="600" height="600" alt=""><img src="../images/bigmono-tachometer.webp" width="600" height="600" alt=""><img src="../images/bigmono-neon.webp" width="600" height="600" alt=""><img src="../images/bigmono-oscilloscope.webp" width="600" height="600" alt=""><img src="../images/bigmono-dark-green.webp" width="600" height="600" alt="">
+      <img src="../images/bigmono-red-filled.webp" width="600" height="600" alt=""><img src="../images/bigmono-pendulum.webp" width="600" height="600" alt=""><img src="../images/bigmono-radar.webp" width="600" height="600" alt=""><img src="../images/bigmono-crayon.webp" width="600" height="600" alt=""><img src="../images/bigmono-stereo-mono-switch.webp" width="600" height="600" alt=""><img src="../images/bigmono-blueprint.webp" width="600" height="600" alt=""><img src="../images/bigmono-clock.webp" width="600" height="600" alt=""><img src="../images/bigmono-retro-computer.webp" width="600" height="600" alt=""><img src="../images/bigmono-tachometer.webp" width="600" height="600" alt=""><img src="../images/bigmono-neon.webp" width="600" height="600" alt=""><img src="../images/bigmono-oscilloscope.webp" width="600" height="600" alt=""><img src="../images/bigmono-dark-green.webp" width="600" height="600" alt="">
+    </div>
+  </div>
   <main class="panel">
     <h1>BIGMONO</h1>
     <!-- When the installer is ready, the download button goes here -->
