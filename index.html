@@ -351,7 +351,7 @@
     let offset = 0;    // how far the carousel has moved, in pixels
     let loop = 0;      // length of one full trip around
     let margin = 0;    // hidden space past the left edge, where items come back in
-    let cruise = 0;    // normal speed, pixels per second, left to right
+    let cruise = 0;    // normal speed, pixels per second (minus = right to left)
     let speed = 0;     // speed right now: a swipe changes it, then it eases back to cruise
     let nudge = 0;     // distance left to slide a half-hidden object into view
 
@@ -366,7 +366,7 @@
       let x = 0;
       for (const item of items) { item.start = x; x += item.width + gap; }
       loop = x;
-      cruise = calm ? 0 : widest / 6;
+      cruise = calm ? 0 : -widest / 6;
       if (first) { // begin with the beer in the middle
         const beer = items.find((item) => item.el.matches('.beer'));
         offset = margin + (screenWidth - beer.width) / 2 - beer.start;
