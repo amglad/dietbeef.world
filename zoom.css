@@ -1,0 +1,61 @@
+/* Page transition between the homepage and product pages (like /bigmono/).
+   Going to a product page: the sky zooms in, the homepage's objects fade away
+   toward you, and the product page fades in. Going back plays it in reverse.
+   Browsers without page transitions (such as Firefox) just open the page.
+   zoom.js works out how far to zoom. Used by every page that links here. */
+@view-transition { navigation: auto; }
+@media (prefers-reduced-motion: reduce) {
+  @view-transition { navigation: none; }
+}
+
+.background { view-transition-name: sky; }
+.content { view-transition-name: home; }          /* homepage logo and objects */
+.callout { view-transition-name: home-callout; }
+.strip { view-transition-name: product-top; }     /* product page parts */
+.panel { view-transition-name: product-panel; }
+
+::view-transition-group(*) { animation-duration: 1s; }
+/* Frosted glass doesn't show properly mid-transition, so it's off until the end */
+html[data-zoom] .panel, html[data-zoom] .glass { -webkit-backdrop-filter: none; backdrop-filter: none; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.6s; }
+
+/* The sky: the same picture on both pages, framed closer on product pages */
+::view-transition-group(sky) { animation: none; }
+::view-transition-old(sky), ::view-transition-new(sky) {
+  transform-origin: 50% var(--zoom-y, 0px);
+  animation: 1s cubic-bezier(0.65, 0, 0.25, 1) both;
+  mix-blend-mode: normal;
+}
+html[data-zoom="in"]::view-transition-old(sky) { animation-name: sky-in-old; }
+html[data-zoom="in"]::view-transition-new(sky) { animation-name: sky-in-new; }
+html[data-zoom="out"]::view-transition-old(sky) { animation-name: sky-out-old; }
+html[data-zoom="out"]::view-transition-new(sky) { animation-name: sky-out-new; }
+@keyframes sky-in-old { to { transform: scale(var(--zoom, 1.4)); } }
+@keyframes sky-in-new { 0%, 85% { opacity: 0; transform: scale(1); } }
+@keyframes sky-out-old { from { opacity: 1; } to { opacity: 1; } }
+@keyframes sky-out-new { from { transform: scale(var(--zoom, 1.4)); } }
+
+/* Leaving: grow, blur and fade, as if flying past. Arriving: settle in from small. */
+::view-transition-old(home), ::view-transition-old(home-callout),
+::view-transition-old(product-top), ::view-transition-old(product-panel) {
+  animation: 0.5s ease-in both fly-out;
+}
+::view-transition-new(home), ::view-transition-new(home-callout),
+::view-transition-new(product-top), ::view-transition-new(product-panel) {
+  animation: 0.6s 0.45s ease-out both fly-in;
+}
+::view-transition-new(product-panel) { animation-delay: 0.55s; }
+/* The row of buttons is cut off at the screen edges, so it only fades, without growing or shrinking */
+::view-transition-old(product-top) { animation-name: fade-out !important; }
+::view-transition-new(product-top) { animation-name: fade-in !important; }
+@keyframes fade-out { to { opacity: 0; filter: blur(8px); } }
+@keyframes fade-in { from { opacity: 0; filter: blur(8px); } }
+@keyframes fly-out { to { opacity: 0; transform: scale(1.25); filter: blur(8px); } }
+@keyframes fly-in { from { opacity: 0; transform: scale(0.8); filter: blur(8px); } }
+/* Going back, everything moves the other way */
+html[data-zoom="out"]::view-transition-old(*) { animation-name: fly-away; }
+html[data-zoom="out"]::view-transition-new(*) { animation-name: fly-back; }
+html[data-zoom="out"]::view-transition-old(sky) { animation-name: sky-out-old; }
+html[data-zoom="out"]::view-transition-new(sky) { animation-name: sky-out-new; }
+@keyframes fly-away { to { opacity: 0; transform: scale(0.8); filter: blur(8px); } }
+@keyframes fly-back { from { opacity: 0; transform: scale(1.25); filter: blur(8px); } }

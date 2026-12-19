@@ -12,6 +12,8 @@
   <link rel="icon" type="image/png" sizes="192x192" href="/images/icon-round-192.png">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3">
   <link rel="manifest" href="/site.webmanifest">
+  <link rel="stylesheet" href="/zoom.css">
+  <script src="/zoom.js"></script>
   <style>
     :root { --sky-top: #235edc; --sky-bottom: #188aec; color-scheme: light dark; }
     html { height: 100%; background: #1b7cf0; overscroll-behavior: none; }
@@ -37,14 +39,15 @@
       position: fixed;
       left: 0;
       right: 0;
-      top: -8vh;
-      top: -8lvh;
-      height: 116vh;
-      height: 116lvh;
+      top: -60vh; /* reaches far above the screen so the page transition (zoom.css) has sky to zoom into */
+      top: -60lvh;
+      height: 168vh;
+      height: 168lvh;
       z-index: 0;
       /* The grass starts 64% of the way down the image, so at this size it stays
          below the screen. Smaller numbers zoom out. */
-      background: url("../images/background.webp") no-repeat center top;
+      background: url("../images/background.webp") no-repeat center top 52vh;
+      background-position-y: 52lvh; /* the picture starts 8lvh above the screen */
       background-size: max(112vw, 210vh) auto;
       background-size: max(112vw, 210lvh) auto;
     }
