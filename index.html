@@ -215,7 +215,8 @@
     .blank-1 { top: 38%; width: calc(var(--u) * 0.55); height: calc(var(--u) * 0.55); }
     .blank-1 span { border-radius: 50%; }
     .blank-2 { top: 8%; width: calc(var(--u) * 0.6); height: calc(var(--u) * 0.5); }
-    .blank-3 { bottom: 12%; width: calc(var(--u) * 0.75); height: calc(var(--u) * 0.45); }
+    .glass-object { bottom: 12%; width: calc(var(--u) * 0.75); }
+    .glass-object img { display: block; width: 100%; height: auto; -webkit-user-drag: none; }
     .contact { top: 30%; width: calc(var(--u) * 0.85); }
     .contact span {
       display: block;
@@ -406,7 +407,8 @@
         data-go="/bigmono/" data-go-label="download free">
         <img src="/images/bigmono-red-filled.webp" width="600" height="600" alt="">
       </button>
-      <div class="item placeholder blank-3" data-swing="7" aria-hidden="true"><span></span></div>
+      <!-- No click behavior yet: a plain picture, not a button -->
+      <div class="item glass-object" data-swing="7" aria-hidden="true"><img src="/images/glass.png" width="1280" height="840" alt=""></div>
       <button aria-expanded="false" class="item object dishwasher" data-swing="7" type="button" aria-label="this might just be two hours of my dishwasher running but you'll have to listen to the whole thing to find out: choose where to listen"
         data-title="this might just be two hours of my dishwasher running but you'll have to listen to the whole thing to find out"
         data-apple="https://music.apple.com/us/album/this-might-just-be-two-hours-of-my-dishwasher/1611928009"
