@@ -362,9 +362,7 @@
     .card {
       padding: 20px min(28px, 5vw);
       border-radius: 18px;
-      background: rgb(20 45 90 / 0.4);
-      -webkit-backdrop-filter: blur(18px);
-      backdrop-filter: blur(18px);
+      background: rgb(20 45 90 / 0.5); /* no frosted blur: it can't fade in with the rest, so it popped in at the end */
     }
     .card h1 { margin: 0 0 6px; font-size: 1.8rem; outline: none; }
     .card p { margin: 0 0 0.7em; font-size: min(1rem, 3.9vw); line-height: 1.4; } /* shrinks so each line fits on a phone */
