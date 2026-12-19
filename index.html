@@ -216,7 +216,6 @@
     .blank-1 span { border-radius: 50%; }
     .blank-2 { top: 8%; width: calc(var(--u) * 0.6); height: calc(var(--u) * 0.5); }
     .glass-object { bottom: 12%; width: calc(var(--u) * 0.75); }
-    .glass-object img { display: block; width: 100%; height: auto; -webkit-user-drag: none; }
     .contact { top: 30%; width: calc(var(--u) * 0.85); }
     .contact span {
       display: block;
@@ -358,6 +357,14 @@
     @media (prefers-reduced-motion: reduce) {
       .track { animation: none; }
     }
+    /* A single picture in place of a sliding row */
+    .hero {
+      width: min(86vw, 52vh * 1.43, 560px);
+      height: auto;
+      -webkit-user-select: none;
+      user-select: none;
+      pointer-events: none;
+    }
     .card {
       padding: 20px min(28px, 5vw);
       border-radius: 18px;
@@ -407,8 +414,11 @@
         data-go="/bigmono/" data-go-label="download free">
         <img src="/images/bigmono-red-filled.webp" width="600" height="600" alt="">
       </button>
-      <!-- No click behavior yet: a plain picture, not a button -->
-      <div class="item glass-object" data-swing="7" aria-hidden="true"><img src="/images/glass-header.png" width="1280" height="896" alt=""></div>
+      <button aria-expanded="false" class="item object glass-object" data-swing="7" type="button" aria-label="sheet of glass: download free"
+        data-title="sheet of glass"
+        data-go="/sheet-of-glass/" data-go-label="download free">
+        <img src="/images/glass-border.png" width="1280" height="896" alt="">
+      </button>
       <button aria-expanded="false" class="item object dishwasher" data-swing="7" type="button" aria-label="this might just be two hours of my dishwasher running but you'll have to listen to the whole thing to find out: choose where to listen"
         data-title="this might just be two hours of my dishwasher running but you'll have to listen to the whole thing to find out"
         data-apple="https://music.apple.com/us/album/this-might-just-be-two-hours-of-my-dishwasher/1611928009"
@@ -449,6 +459,18 @@
       <h1 tabindex="-1">BIGMONO</h1>
       <!-- When the installer is ready, the download button goes here -->
       <p>All of the music you make. Now in MONO.<br>Available in AU and VST3.</p>
+      <p>Coming soon</p>
+      <a href="/">back to diet beef</a>
+    </div>
+  </section>
+
+  <section class="product" id="glass" data-path="/sheet-of-glass/" data-title="sheet of glass - diet beef" inert>
+    <!-- data-src instead of src: loads only when the page is first opened -->
+    <img class="hero" draggable="false" data-src="/images/glass-border.png" width="1280" height="896" alt="">
+    <div class="card">
+      <h1 tabindex="-1">sheet of glass</h1>
+      <!-- When the installer is ready, the download button goes here -->
+      <p>Add clarity and transparency to your mix.<br>Available in AU only for Ableton.</p>
       <p>Coming soon</p>
       <a href="/">back to diet beef</a>
     </div>
