@@ -418,7 +418,7 @@
     let finger = null, swiped = false;
     let caught = false; // this touch stopped a moving carousel, so it isn't a tap on an object
     document.addEventListener('pointerdown', () => {
-      caught = Math.abs(speed) > cruise + 60;
+      caught = Math.abs(speed - cruise) > 60; // moving faster than the normal drift, either way
       speed = 0;
     });
     sky.addEventListener('pointerdown', (event) => {
