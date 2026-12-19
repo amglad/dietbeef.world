@@ -56,21 +56,21 @@
       position: fixed;
       left: 0;
       right: 0;
-      top: -60vh; /* reaches far above the screen so the page transition (zoom.css) has sky to zoom into */
-      top: -60lvh;
-      height: 168vh;
-      height: 168lvh;
+      top: -120vh; /* reaches far above the screen so the page transition (zoom.css) has sky to zoom into */
+      top: -120lvh;
+      height: 228vh;
+      height: 228lvh;
       z-index: 0;
       /* Zoom in and slide the image so the grass fills only the bottom 1/8 of
          the screen. The grass starts 64.3% of the way down the image. --screen
-         is the visible height; the extra 60vh is how far the layer sticks out
+         is the visible height; the extra 120vh is how far the layer sticks out
          above the screen. */
       --screen: 100vh;
       --size: max(112vw, 150vh);
       background-image: url("images/background.webp");
       background-repeat: no-repeat;
       background-size: var(--size) var(--size);
-      background-position: center top calc(0.875 * var(--screen) + 60vh - 0.643 * var(--size));
+      background-position: center top calc(0.875 * var(--screen) + 120vh - 0.643 * var(--size));
     }
     /* On phones, measure the part of the screen above the browser's toolbar,
        so the toolbar doesn't cover the grass. */

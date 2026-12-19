@@ -22,7 +22,7 @@ html[data-zoom] .panel, html[data-zoom] .glass { -webkit-backdrop-filter: none; 
 /* The sky: the same picture on both pages, framed closer on product pages */
 ::view-transition-group(sky) { animation: none; }
 ::view-transition-old(sky), ::view-transition-new(sky) {
-  transform-origin: 50% var(--zoom-y, 0px);
+  transform-origin: 50% 0;
   animation: 1s cubic-bezier(0.65, 0, 0.25, 1) both;
   mix-blend-mode: normal;
 }
@@ -30,10 +30,10 @@ html[data-zoom="in"]::view-transition-old(sky) { animation-name: sky-in-old; }
 html[data-zoom="in"]::view-transition-new(sky) { animation-name: sky-in-new; }
 html[data-zoom="out"]::view-transition-old(sky) { animation-name: sky-out-old; }
 html[data-zoom="out"]::view-transition-new(sky) { animation-name: sky-out-new; }
-@keyframes sky-in-old { to { transform: scale(var(--zoom, 1.4)); } }
+@keyframes sky-in-old { to { transform: translateY(var(--zoom-shift, 0px)) scale(var(--zoom, 1)); } }
 @keyframes sky-in-new { 0%, 85% { opacity: 0; transform: scale(1); } }
 @keyframes sky-out-old { from { opacity: 1; } to { opacity: 1; } }
-@keyframes sky-out-new { from { transform: scale(var(--zoom, 1.4)); } }
+@keyframes sky-out-new { from { transform: translateY(var(--zoom-shift, 0px)) scale(var(--zoom, 1)); } }
 
 /* Leaving: grow, blur and fade, as if flying past. Arriving: settle in from small. */
 ::view-transition-old(home), ::view-transition-old(home-callout),
