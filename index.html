@@ -721,6 +721,11 @@
       for (const img of product.querySelectorAll('img[data-src]')) img.src = img.dataset.src;
       product.querySelector('h1').focus({ preventScroll: true });
     };
+    // A product page fits on the screen, so a mouse wheel or trackpad has nothing
+    // to scroll there. Ignore it, so the browser doesn't bounce the page and pause the strip.
+    addEventListener('wheel', (event) => {
+      if (root.classList.contains('zoomed')) event.preventDefault();
+    }, { passive: false });
     // The browser's back and forward buttons
     addEventListener('popstate', () => showProduct(productAt(location.pathname)));
 
