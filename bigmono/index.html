@@ -85,7 +85,10 @@
       z-index: 1;
       align-self: stretch;
       margin: 0 -1rem;
-      overflow: hidden;
+      overflow: clip;
+      -webkit-user-select: none;
+      user-select: none;
+      pointer-events: none; /* the buttons can't be dragged or selected */
     }
     .track {
       display: flex;
@@ -93,9 +96,10 @@
       animation: slide 70s linear infinite; /* bigger number = slower */
     }
     .track img { width: min(44vw, 30vh, 260px); height: auto; margin-right: min(4vw, 32px); }
-    @keyframes slide { to { translate: -50%; } } /* "from" instead of "to" flips the direction */
+    /* Moved with transform so the browser keeps it running while you scroll */
+    @keyframes slide { to { transform: translateX(-50%); } } /* "from" instead of "to" flips the direction */
     @media (prefers-reduced-motion: reduce) {
-      .strip { overflow-x: auto; }
+      .strip { overflow-x: auto; pointer-events: auto; }
       .track { animation: none; }
     }
     .panel {
@@ -118,8 +122,8 @@
   <div class="edge edge-bottom"></div>
   <div class="strip" aria-hidden="true">
     <div class="track">
-      <img src="../images/bigmono-red-filled.webp" width="600" height="600" alt=""><img src="../images/bigmono-pendulum.webp" width="600" height="600" alt=""><img src="../images/bigmono-radar.webp" width="600" height="600" alt=""><img src="../images/bigmono-crayon.webp" width="600" height="600" alt=""><img src="../images/bigmono-stereo-mono-switch.webp" width="600" height="600" alt=""><img src="../images/bigmono-blueprint.webp" width="600" height="600" alt=""><img src="../images/bigmono-clock.webp" width="600" height="600" alt=""><img src="../images/bigmono-retro-computer.webp" width="600" height="600" alt=""><img src="../images/bigmono-tachometer.webp" width="600" height="600" alt=""><img src="../images/bigmono-neon.webp" width="600" height="600" alt=""><img src="../images/bigmono-oscilloscope.webp" width="600" height="600" alt=""><img src="../images/bigmono-dark-green.webp" width="600" height="600" alt="">
-      <img src="../images/bigmono-red-filled.webp" width="600" height="600" alt=""><img src="../images/bigmono-pendulum.webp" width="600" height="600" alt=""><img src="../images/bigmono-radar.webp" width="600" height="600" alt=""><img src="../images/bigmono-crayon.webp" width="600" height="600" alt=""><img src="../images/bigmono-stereo-mono-switch.webp" width="600" height="600" alt=""><img src="../images/bigmono-blueprint.webp" width="600" height="600" alt=""><img src="../images/bigmono-clock.webp" width="600" height="600" alt=""><img src="../images/bigmono-retro-computer.webp" width="600" height="600" alt=""><img src="../images/bigmono-tachometer.webp" width="600" height="600" alt=""><img src="../images/bigmono-neon.webp" width="600" height="600" alt=""><img src="../images/bigmono-oscilloscope.webp" width="600" height="600" alt=""><img src="../images/bigmono-dark-green.webp" width="600" height="600" alt="">
+      <img draggable="false" src="../images/bigmono-red-filled.webp" width="600" height="600" alt=""><img draggable="false" src="../images/bigmono-pendulum.webp" width="600" height="600" alt=""><img draggable="false" src="../images/bigmono-radar.webp" width="600" height="600" alt=""><img draggable="false" src="../images/bigmono-crayon.webp" width="600" height="600" alt=""><img draggable="false" src="../images/bigmono-stereo-mono-switch.webp" width="600" height="600" alt=""><img draggable="false" src="../images/bigmono-blueprint.webp" width="600" height="600" alt=""><img draggable="false" src="../images/bigmono-clock.webp" width="600" height="600" alt=""><img draggable="false" src="../images/bigmono-retro-computer.webp" width="600" height="600" alt=""><img draggable="false" src="../images/bigmono-tachometer.webp" width="600" height="600" alt=""><img draggable="false" src="../images/bigmono-neon.webp" width="600" height="600" alt=""><img draggable="false" src="../images/bigmono-oscilloscope.webp" width="600" height="600" alt=""><img draggable="false" src="../images/bigmono-dark-green.webp" width="600" height="600" alt="">
+      <img draggable="false" src="../images/bigmono-red-filled.webp" width="600" height="600" alt=""><img draggable="false" src="../images/bigmono-pendulum.webp" width="600" height="600" alt=""><img draggable="false" src="../images/bigmono-radar.webp" width="600" height="600" alt=""><img draggable="false" src="../images/bigmono-crayon.webp" width="600" height="600" alt=""><img draggable="false" src="../images/bigmono-stereo-mono-switch.webp" width="600" height="600" alt=""><img draggable="false" src="../images/bigmono-blueprint.webp" width="600" height="600" alt=""><img draggable="false" src="../images/bigmono-clock.webp" width="600" height="600" alt=""><img draggable="false" src="../images/bigmono-retro-computer.webp" width="600" height="600" alt=""><img draggable="false" src="../images/bigmono-tachometer.webp" width="600" height="600" alt=""><img draggable="false" src="../images/bigmono-neon.webp" width="600" height="600" alt=""><img draggable="false" src="../images/bigmono-oscilloscope.webp" width="600" height="600" alt=""><img draggable="false" src="../images/bigmono-dark-green.webp" width="600" height="600" alt="">
     </div>
   </div>
   <main class="panel">
@@ -129,5 +133,12 @@
     <p>Coming soon</p>
     <a href="/">back to diet beef</a>
   </main>
+  <script>
+    // The page fits on the screen, so a mouse wheel or trackpad has nothing to
+    // scroll. Ignore it, so the browser doesn't bounce the page and pause the strip.
+    addEventListener('wheel', (event) => {
+      if (document.documentElement.scrollHeight <= innerHeight) event.preventDefault();
+    }, { passive: false });
+  </script>
 </body>
 </html>
