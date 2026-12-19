@@ -745,7 +745,7 @@
     // Where the picture sits: now (with the zoom in progress), or with no zoom or
     // the full zoom
     const picBox = (zoom) => {
-      if (zoom === undefined) return skyPic.getBoundingClientRect();
+      if (typeof zoom === 'object') return zoom; // already a box
       const back = background.getBoundingClientRect();
       const width = skyPic.offsetWidth, scale = zoom ? parseFloat(root.style.getPropertyValue('--zoom')) || 1 : 1;
       const shift = zoom ? parseFloat(root.style.getPropertyValue('--shift')) || 0 : 0;
@@ -769,14 +769,21 @@
       const start = performance.now();
       const startPic = edgeColors(!zoomed), endPic = edgeColors(zoomed);
       const run = ++barsRun;
-      let last = -1;
+      let last = -1, prevBox = null, prevAt = 0;
       const step = (now) => {
         if (run !== barsRun) return; // a newer zoom took over
         const t = quick ? 1 : Math.min((now - start) / 1000, 1);
         if (t < 1 && now - last < 33) return requestAnimationFrame(step); // about 30 steps a second
         last = now;
         let colors;
-        const pic = edgeColors();
+        // Read the picture where it will be a tenth of a second from now, going by
+        // how fast it's moving, since the phone shows each new color a moment late
+        const box = skyPic.getBoundingClientRect();
+        const ahead = prevBox ? 100 / Math.max(now - prevAt, 1) : 0;
+        const lead = prevBox ? { left: box.left + (box.left - prevBox.left) * ahead, top: box.top + (box.top - prevBox.top) * ahead,
+          width: box.width + (box.width - prevBox.width) * ahead, height: box.height + (box.height - prevBox.height) * ahead } : box;
+        prevBox = box; prevAt = now;
+        const pic = edgeColors(lead);
         if (t < 1 && pic && startPic && endPic) {
           // How far the picture's edge colors have moved from start to end
           colors = [0, 1].map((n) => {
@@ -784,6 +791,9 @@
             const total = Math.hypot(...span) || 1;
             const moved = pic[n].map((v, k) => v - startPic[n][k]);
             let e = Math.min(1, Math.max(0, moved.reduce((a, v, k) => a + v * span[k], 0) / (total * total)));
+            // Lean toward the new color: the eye sees the change as soon as some
+            // grass (or sky) arrives, and the phone shows each step a moment late
+            e = 1 - (1 - e) ** 3;
             // the clouds keep this from landing exactly, so close the last gap
             // gently over the zoom's final moments
             const close = Math.min(1, Math.max(0, (t - 0.6) / 0.4)) ** 2;
