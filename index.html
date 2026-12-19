@@ -13,8 +13,6 @@
   <link rel="icon" type="image/png" sizes="192x192" href="/images/icon-round-192.png">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3">
   <link rel="manifest" href="/site.webmanifest">
-  <link rel="stylesheet" href="/zoom.css">
-  <script src="/zoom.js"></script>
   <!-- Preview card when the link is shared (iMessage, social apps) -->
   <meta property="og:type" content="website">
   <meta property="og:title" content="diet beef">
@@ -28,6 +26,8 @@
     :root {
       --cloud: #e0e6ef;
       --grass: #6e9b3d;
+      --sky-top: #235edc;    /* product pages' edge colors */
+      --sky-bottom: #188aec;
       --logo: min(100vw - 2rem, 720px, 90vh); /* logo width */
       color-scheme: light dark;
     }
@@ -49,51 +49,68 @@
       min-height: 100%;
     }
     /* Stays still while the page scrolls over it. It is taller than the screen
-       on purpose, so the image runs behind a phone browser's toolbars and its
+       on purpose, so the picture runs behind a phone browser's toolbars and its
        edges never show. (lvh = screen height with the toolbars hidden; the vh
        lines are for older browsers.) */
     .background {
       position: fixed;
       left: 0;
       right: 0;
-      top: -120vh; /* reaches far above the screen so the page transition (zoom.css) has sky to zoom into */
-      top: -120lvh;
-      height: 228vh;
-      height: 228lvh;
+      top: -8vh;
+      top: -8lvh;
+      height: 116vh;
+      height: 116lvh;
       z-index: 0;
-      /* Zoom in and slide the image so the grass fills only the bottom 1/8 of
-         the screen. The grass starts 64.3% of the way down the image. --screen
-         is the visible height; the extra 120vh is how far the layer sticks out
-         above the screen. */
+      overflow: hidden;
       --screen: 100vh;
       --size: max(112vw, 150vh);
-      background-image: url("images/background.webp");
-      background-repeat: no-repeat;
-      background-size: var(--size) var(--size);
-      background-position: center top calc(0.875 * var(--screen) + 120vh - 0.643 * var(--size));
     }
     /* On phones, measure the part of the screen above the browser's toolbar,
        so the toolbar doesn't cover the grass. */
     @supports (height: 100svh) {
       .background { --screen: 100svh; }
     }
+    /* The sky picture, sized and placed so the grass fills only the bottom 1/8
+       of the screen (the grass starts 64.3% of the way down the picture; the
+       8vh is how far the layer sticks out above the screen). On a product page
+       the script zooms it in until only sky shows. */
+    .sky-pic {
+      position: absolute;
+      left: 50%;
+      top: calc(0.875 * var(--screen) + 8vh - 0.643 * var(--size));
+      width: var(--size);
+      height: var(--size);
+      max-width: none;
+      margin-left: calc(var(--size) / -2);
+      transform-origin: 50% 0;
+      transition: transform 1s cubic-bezier(0.65, 0, 0.25, 1);
+      will-change: transform;
+    }
+    html.zoomed .sky-pic { transform: translateY(var(--shift, 0px)) scale(var(--zoom, 1)); }
     /* iPhone Safari paints the areas behind its top and bottom bars in solid
        colors, taken from thin strips fixed to the screen edges. So on touch
        devices: a cloud-white strip on top, a grass-green one at the bottom,
-       and the image fades into each. */
+       and the image fades into each. Product pages swap these for two blues. */
     .edge, .fade { display: none; }
     @media (hover: none) and (pointer: coarse) {
-      html { background: var(--cloud); }
+      html { background: var(--cloud); transition: background-color 1s; }
+      html.zoomed { background: var(--sky-top); }
       .edge, .fade {
         display: block;
         position: fixed;
         left: 0;
         right: 0;
       }
-      .edge { height: 8px; z-index: 10; }
+      .edge { height: 8px; z-index: 10; transition: background-color 1s; }
       .edge-top { top: 0; background-color: var(--cloud); }
       .edge-bottom { bottom: 0; background-color: var(--grass); }
-      .fade { z-index: 0; pointer-events: none; }
+      html.zoomed .edge-top { background-color: var(--sky-top); }
+      html.zoomed .edge-bottom { background-color: var(--sky-bottom); }
+      .fade { z-index: 0; pointer-events: none; transition: opacity 1s; }
+      html.zoomed .fade, .fade.blue { opacity: 0; }
+      html.zoomed .fade.blue { opacity: 1; }
+      .fade-top.blue { background: linear-gradient(var(--sky-top), transparent); }
+      .fade-bottom.blue { background: linear-gradient(transparent, var(--sky-bottom)); }
       .fade-top {
         top: 8px;
         height: 16vh;
@@ -113,6 +130,18 @@
     .content {
       display: flex;
       flex-direction: column;
+      /* Coming back from a product page: settles in from slightly too big */
+      transition: opacity 0.6s 0.45s, transform 0.6s 0.45s ease-out, filter 0.6s 0.45s, visibility 0s 0.45s;
+    }
+    html.zoomed .content, html.zoomed .callout {
+      /* Going to a product page: grows, blurs and fades, as if flying past */
+      visibility: hidden;
+      opacity: 0;
+      transform: scale(1.2);
+      filter: blur(8px);
+      transition: opacity 0.5s ease-in, transform 0.5s ease-in, filter 0.5s ease-in, visibility 0s 0.5s;
+    }
+    .content {
       height: 84vh;
       height: 84svh; /* ends just above the grass */
     }
@@ -271,18 +300,90 @@
       line-height: 1;
     }
     .go svg { width: 0.8em; height: 0.8em; }
+
+    /* ---- Product pages ----
+       Each one is a <section class="product"> further down, shown in place of
+       the homepage while the sky zooms in. Its address (data-path) has a small
+       page of its own that sends visitors here (see bigmono/index.html). */
+    .product {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      box-sizing: border-box;
+      padding: 2rem 1rem 6vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1rem;
+      overflow: hidden;
+      color: #fff;
+      font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+      text-align: center;
+      /* Hidden: shrunk, blurred and see-through */
+      visibility: hidden;
+      opacity: 0;
+      transform: scale(0.85);
+      filter: blur(8px);
+      transition: opacity 0.5s ease-in, transform 0.5s ease-in, filter 0.5s ease-in, visibility 0s 0.5s;
+    }
+    .product.shown {
+      visibility: visible;
+      opacity: 1;
+      transform: none;
+      filter: none;
+      transition: opacity 0.6s 0.45s, transform 0.6s 0.45s ease-out, filter 0.6s 0.45s, visibility 0s 0.45s;
+    }
+    /* Skip all the animation when arriving straight at a product page's address,
+       or for people who've asked their device for less motion */
+    html.instant *, html.instant *::before { transition: none !important; }
+    @media (prefers-reduced-motion: reduce) {
+      .sky-pic, .content, .callout, .product, .fade, .edge, html { transition: none !important; }
+    }
+    /* A row of pictures sliding right to left in a loop. The set appears twice
+       so the loop has no gap: the row moves one set's width, then starts over. */
+    .strip {
+      align-self: stretch;
+      margin: 0 calc(-1rem - 10vw); /* wider than the screen, so its ends stay hidden while it zooms */
+      overflow: clip;
+      -webkit-user-select: none;
+      user-select: none;
+      pointer-events: none; /* the pictures can't be dragged or selected */
+    }
+    .track {
+      display: flex;
+      width: max-content;
+      animation: slide 70s linear infinite; /* bigger number = slower */
+    }
+    .track img { width: min(44vw, 30vh, 260px); height: auto; margin-right: min(4vw, 32px); }
+    @keyframes slide { to { transform: translateX(-50%); } } /* "from" instead of "to" flips the direction */
+    @media (prefers-reduced-motion: reduce) {
+      .track { animation: none; }
+    }
+    .card {
+      padding: 20px min(28px, 5vw);
+      border-radius: 18px;
+      background: rgb(20 45 90 / 0.4);
+      -webkit-backdrop-filter: blur(18px);
+      backdrop-filter: blur(18px);
+    }
+    .card h1 { margin: 0 0 6px; font-size: 1.8rem; outline: none; }
+    .card p { margin: 0 0 0.7em; font-size: min(1rem, 3.9vw); line-height: 1.4; } /* shrinks so each line fits on a phone */
+    .card a { color: #fff; }
   </style>
 </head>
 <body>
-  <div class="background"></div>
+  <div class="background"><img class="sky-pic" src="/images/background.webp" width="2000" height="2000" alt=""></div>
   <div class="fade fade-top"></div>
   <div class="fade fade-bottom"></div>
+  <div class="fade fade-top blue"></div>
+  <div class="fade fade-bottom blue"></div>
   <div class="edge edge-top"></div>
   <div class="edge edge-bottom"></div>
 
   <div class="content">
   <header>
-    <h1><img class="logo" src="images/logo.webp" width="1600" height="843" alt="diet beef"></h1>
+    <h1><img class="logo" src="/images/logo.webp" width="1600" height="843" alt="diet beef"></h1>
   </header>
     <!-- The carousel shows these in order, left to right, then loops around.
          To add an object, replace a placeholder. data-swing is how many seconds
@@ -294,28 +395,28 @@
         data-title="beef tape vol. 1"
         data-apple="https://music.apple.com/us/album/beef-tape-vol-1/1896460951"
         data-spotify="https://open.spotify.com/album/0NbQYJS6NzekZ7aVEpvZIt">
-        <img src="images/cow.webp" width="700" height="548" alt="">
+        <img src="/images/cow.webp" width="700" height="548" alt="">
       </button>
       <div class="item placeholder blank-1" data-swing="6.5" aria-hidden="true"><span></span></div>
       <button aria-expanded="false" class="item object beer" data-swing="5" type="button" aria-label="Another Beer, How Beautifully Modern: choose where to listen"
         data-title="Another Beer, How Beautifully Modern"
         data-apple="https://music.apple.com/us/album/another-beer-how-beautifully-modern-single/6837787643"
         data-spotify="https://open.spotify.com/album/6KgS4SjPg5OR1V1PIDiBEN">
-        <img src="images/beer.webp" width="357" height="700" alt="">
+        <img src="/images/beer.webp" width="357" height="700" alt="">
       </button>
       <div class="item placeholder blank-2" data-swing="5.5" aria-hidden="true"><span></span></div>
       <!-- data-go is where the callout's button leads, data-go-label is its text -->
       <button aria-expanded="false" class="item object bigmono" data-swing="6" type="button" aria-label="BIGMONO: download free"
         data-title="BIGMONO"
         data-go="/bigmono/" data-go-label="download free">
-        <img src="images/bigmono-red-filled.webp" width="600" height="600" alt="">
+        <img src="/images/bigmono-red-filled.webp" width="600" height="600" alt="">
       </button>
       <div class="item placeholder blank-3" data-swing="7" aria-hidden="true"><span></span></div>
       <button aria-expanded="false" class="item object dishwasher" data-swing="7" type="button" aria-label="this might just be two hours of my dishwasher running but you'll have to listen to the whole thing to find out: choose where to listen"
         data-title="this might just be two hours of my dishwasher running but you'll have to listen to the whole thing to find out"
         data-apple="https://music.apple.com/us/album/this-might-just-be-two-hours-of-my-dishwasher/1611928009"
         data-spotify="https://open.spotify.com/album/7AELWfW2O2BPfKXKaJ3A8y">
-        <img src="images/dishwasher.webp" width="568" height="700" alt="">
+        <img src="/images/dishwasher.webp" width="568" height="700" alt="">
       </button>
       <!-- No data-title, so the callout shows only its button -->
       <button aria-expanded="false" class="item object contact" data-swing="5.5" type="button" aria-label="i'm on email: send me one"
@@ -331,18 +432,37 @@
       <h2 id="listen-title"></h2>
       <div class="links">
         <!-- Apple's official artwork: don't recolor or redraw it -->
-        <a class="listen apple" target="_blank" rel="noopener"><img src="images/apple-music-mono-white.svg" alt="Listen on Apple Music"></a>
-        <a class="listen spotify" target="_blank" rel="noopener"><img src="images/spotify-logo-white.png" width="36" height="36" alt=""><span><small>Listen on</small> Spotify</span></a>
+        <a class="listen apple" target="_blank" rel="noopener"><img src="/images/apple-music-mono-white.svg" alt="Listen on Apple Music"></a>
+        <a class="listen spotify" target="_blank" rel="noopener"><img src="/images/spotify-logo-white.png" width="36" height="36" alt=""><span><small>Listen on</small> Spotify</span></a>
         <a class="listen go"><span></span> <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 10 10 2M3.5 2H10v6.5"/></svg></a>
       </div>
     </div>
   </div>
+
+  <!-- Product pages. data-path is the page's address, data-title its tab title. -->
+  <section class="product" id="bigmono" data-path="/bigmono/" data-title="BIGMONO - diet beef" inert>
+    <div class="strip" aria-hidden="true">
+      <!-- data-src instead of src: these load only when the page is first opened -->
+      <div class="track">
+        <img draggable="false" data-src="/images/bigmono-red-filled.webp" width="600" height="600" alt=""><img draggable="false" data-src="/images/bigmono-pendulum.webp" width="600" height="600" alt=""><img draggable="false" data-src="/images/bigmono-radar.webp" width="600" height="600" alt=""><img draggable="false" data-src="/images/bigmono-crayon.webp" width="600" height="600" alt=""><img draggable="false" data-src="/images/bigmono-stereo-mono-switch.webp" width="600" height="600" alt=""><img draggable="false" data-src="/images/bigmono-blueprint.webp" width="600" height="600" alt=""><img draggable="false" data-src="/images/bigmono-clock.webp" width="600" height="600" alt=""><img draggable="false" data-src="/images/bigmono-retro-computer.webp" width="600" height="600" alt=""><img draggable="false" data-src="/images/bigmono-tachometer.webp" width="600" height="600" alt=""><img draggable="false" data-src="/images/bigmono-neon.webp" width="600" height="600" alt=""><img draggable="false" data-src="/images/bigmono-oscilloscope.webp" width="600" height="600" alt=""><img draggable="false" data-src="/images/bigmono-dark-green.webp" width="600" height="600" alt="">
+        <img draggable="false" data-src="/images/bigmono-red-filled.webp" width="600" height="600" alt=""><img draggable="false" data-src="/images/bigmono-pendulum.webp" width="600" height="600" alt=""><img draggable="false" data-src="/images/bigmono-radar.webp" width="600" height="600" alt=""><img draggable="false" data-src="/images/bigmono-crayon.webp" width="600" height="600" alt=""><img draggable="false" data-src="/images/bigmono-stereo-mono-switch.webp" width="600" height="600" alt=""><img draggable="false" data-src="/images/bigmono-blueprint.webp" width="600" height="600" alt=""><img draggable="false" data-src="/images/bigmono-clock.webp" width="600" height="600" alt=""><img draggable="false" data-src="/images/bigmono-retro-computer.webp" width="600" height="600" alt=""><img draggable="false" data-src="/images/bigmono-tachometer.webp" width="600" height="600" alt=""><img draggable="false" data-src="/images/bigmono-neon.webp" width="600" height="600" alt=""><img draggable="false" data-src="/images/bigmono-oscilloscope.webp" width="600" height="600" alt=""><img draggable="false" data-src="/images/bigmono-dark-green.webp" width="600" height="600" alt="">
+      </div>
+    </div>
+    <div class="card">
+      <h1 tabindex="-1">BIGMONO</h1>
+      <!-- When the installer is ready, the download button goes here -->
+      <p>All of the music you make. Now in mono.<br>Available in AU and VST3.</p>
+      <p>Coming soon</p>
+      <a href="/">back to diet beef</a>
+    </div>
+  </section>
 
   <script>
     const callout = document.getElementById('listen');
     let current = null; // the object whose callout is open
 
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const root = document.documentElement;
 
     // ---- Carousel ----
     const sky = document.querySelector('.sky');
@@ -395,6 +515,10 @@
     const frame = (now) => {
       const passed = Math.min(Math.max(now - lastFrame, 0), 50) / 1000;
       lastFrame = now;
+      if (root.classList.contains('zoomed')) { // a product page is showing
+        requestAnimationFrame(frame);
+        return;
+      }
       if (nudge) {
         const step = Math.abs(nudge) < 0.5 ? nudge : nudge * (1 - Math.exp(-passed * 10));
         nudge -= step;
@@ -549,6 +673,20 @@
     // Click an object to open its callout; click it again or anywhere else to close
     document.addEventListener('click', (event) => {
       if ((swiped || caught) && event.detail) { swiped = caught = false; return; } // a swipe or a stop, not a click
+      // A link to a product page or back home: zoom there instead of loading a page
+      const link = event.target.closest('a[href]');
+      if (link && link.origin === location.origin && !event.metaKey && !event.ctrlKey && !event.shiftKey) {
+        const product = productAt(link.pathname);
+        if (product || link.pathname === '/') {
+          event.preventDefault();
+          if (!product && history.state?.fromHome) history.back(); // back to the homepage it came from
+          else {
+            history.pushState({ fromHome: !!product }, '', link.pathname);
+            showProduct(product);
+          }
+          return;
+        }
+      }
       const object = event.target.closest('.object');
       if (object && object !== current) {
         open(object);
@@ -560,9 +698,49 @@
     document.addEventListener('keydown', (event) => {
       if (event.key === 'Escape' && current) { const object = current; close(); object.focus(); }
     });
-    addEventListener('resize', () => { layout(); place(); });
+    addEventListener('resize', () => { layout(); place(); frameSky(); });
+
+    // ---- Product pages: zoom the sky in and swap the homepage for the product ----
+    const products = [...document.querySelectorAll('.product')];
+    const productAt = (path) => products.find((p) => p.dataset.path === path);
+    const background = document.querySelector('.background');
+    const skyPic = document.querySelector('.sky-pic');
+    // How much to grow and move the sky so that only sky shows: on a product page
+    // the picture is max(112vw, 210lvh) wide, its top at the top of its box
+    const frameSky = () => {
+      const lvh = background.offsetHeight / 116; // the box is 116lvh tall
+      const size = Math.max(1.12 * innerWidth, 210 * lvh);
+      root.style.setProperty('--zoom', size / skyPic.offsetWidth);
+      root.style.setProperty('--shift', -skyPic.offsetTop + 'px');
+    };
+    const showProduct = (product) => {
+      close();
+      root.classList.toggle('zoomed', !!product);
+      for (const p of products) {
+        p.classList.toggle('shown', p === product);
+        p.inert = p !== product;
+      }
+      content.inert = !!product;
+      document.title = product ? product.dataset.title : 'diet beef';
+      if (!product) return;
+      for (const img of product.querySelectorAll('img[data-src]')) img.src = img.dataset.src;
+      product.querySelector('h1').focus({ preventScroll: true });
+    };
+    // The browser's back and forward buttons
+    addEventListener('popstate', () => showProduct(productAt(location.pathname)));
 
     layout();
+    frameSky();
+    // Arriving from a product page's own address (it sends visitors to /?p=name):
+    // show that product straight away and put its address back
+    const start = products.find((p) => p.id === new URLSearchParams(location.search).get('p'))
+      || productAt(location.pathname);
+    if (start) {
+      root.classList.add('instant');
+      history.replaceState(null, '', start.dataset.path);
+      showProduct(start);
+      requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove('instant')));
+    }
     requestAnimationFrame(frame);
   </script>
 </body>

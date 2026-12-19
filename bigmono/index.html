@@ -3,145 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="color-scheme" content="light dark">
-  <meta name="darkreader-lock">
   <title>BIGMONO - diet beef</title>
   <meta name="description" content="All of the music you make. Now in mono. Available in AU and VST3. Coming soon">
   <link rel="icon" href="/favicon.ico?v=3" sizes="16x16 32x32 48x48">
-  <link rel="icon" type="image/png" sizes="32x32" href="/images/icon-round-32.png">
-  <link rel="icon" type="image/png" sizes="192x192" href="/images/icon-round-192.png">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3">
-  <link rel="manifest" href="/site.webmanifest">
-  <link rel="stylesheet" href="/zoom.css">
-  <script src="/zoom.js"></script>
-  <style>
-    :root { --sky-top: #235edc; --sky-bottom: #188aec; color-scheme: light dark; }
-    html { height: 100%; background: #1b7cf0; overscroll-behavior: none; }
-    body {
-      margin: 0;
-      min-height: 100vh;
-      min-height: 100svh;
-      box-sizing: border-box;
-      padding: 2rem 1rem 6vh;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 1rem;
-      color: #fff;
-      font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
-      text-align: center;
-    }
-    /* The homepage's background, zoomed in to show only sky. Taller than the
-       screen so it runs behind a phone browser's toolbars. (lvh = screen height
-       with the toolbars hidden; the vh lines are for older browsers.) */
-    .background {
-      position: fixed;
-      left: 0;
-      right: 0;
-      top: -120vh; /* reaches far above the screen so the page transition (zoom.css) has sky to zoom into */
-      top: -120lvh;
-      height: 228vh;
-      height: 228lvh;
-      z-index: 0;
-      /* The grass starts 64% of the way down the image, so at this size it stays
-         below the screen. Smaller numbers zoom out. */
-      background: url("../images/background.webp") no-repeat center top 112vh;
-      background-position-y: 112lvh; /* the picture starts 8lvh above the screen */
-      background-size: max(112vw, 210vh) auto;
-      background-size: max(112vw, 210lvh) auto;
-    }
-    /* iPhone Safari paints the areas behind its top and bottom bars in solid
-       colors, taken from thin strips fixed to the screen edges. So on touch
-       devices: a strip of the sky's darker blue on top, its lighter blue at the bottom,
-       and the image fades into each. */
-    .edge, .fade { display: none; }
-    @media (hover: none) and (pointer: coarse) {
-      html { background: var(--sky-top); }
-      .edge, .fade {
-        display: block;
-        position: fixed;
-        left: 0;
-        right: 0;
-      }
-      .edge { height: 8px; z-index: 10; }
-      .edge-top { top: 0; background-color: var(--sky-top); }
-      .edge-bottom { bottom: 0; background-color: var(--sky-bottom); }
-      .fade { z-index: 0; pointer-events: none; }
-      .fade-top {
-        top: 8px;
-        height: 16vh;
-        background: linear-gradient(var(--sky-top), transparent);
-      }
-      .fade-bottom {
-        bottom: 8px;
-        height: 8vh;
-        background: linear-gradient(transparent, var(--sky-bottom));
-      }
-    }
-    .panel { position: relative; z-index: 1; }
-    /* All 12 styles slide right to left in a loop. The set appears twice so the
-       loop has no gap: the strip moves one set's width, then starts over.
-       Each image keeps its original margins, so the buttons keep their sizes. */
-    .strip {
-      position: relative;
-      z-index: 1;
-      align-self: stretch;
-      margin: 0 -1rem;
-      overflow: clip;
-      -webkit-user-select: none;
-      user-select: none;
-      pointer-events: none; /* the buttons can't be dragged or selected */
-    }
-    .track {
-      display: flex;
-      width: max-content;
-      animation: slide 70s linear infinite; /* bigger number = slower */
-    }
-    .track img { width: min(44vw, 30vh, 260px); height: auto; margin-right: min(4vw, 32px); }
-    /* Moved with transform so the browser keeps it running while you scroll */
-    @keyframes slide { to { transform: translateX(-50%); } } /* "from" instead of "to" flips the direction */
-    @media (prefers-reduced-motion: reduce) {
-      .strip { overflow-x: auto; pointer-events: auto; }
-      .track { animation: none; }
-    }
-    .panel {
-      padding: 20px min(28px, 5vw);
-      border-radius: 18px;
-      background: rgb(20 45 90 / 0.4);
-      -webkit-backdrop-filter: blur(18px);
-      backdrop-filter: blur(18px);
-    }
-    h1 { margin: 0 0 6px; font-size: 1.8rem; }
-    p { margin: 0 0 0.7em; font-size: min(1rem, 3.9vw); line-height: 1.4; } /* shrinks so each line fits on a phone */
-    a { color: #fff; }
-  </style>
+  <!-- The BIGMONO page lives inside the homepage (index.html, id="bigmono").
+       This address just sends visitors there; it shows the page straight away
+       and puts /bigmono/ back in the address bar. -->
+  <script>location.replace('/?p=bigmono');</script>
+  <style>html { background: #235edc; }</style>
 </head>
 <body>
-  <div class="background"></div>
-  <div class="fade fade-top"></div>
-  <div class="fade fade-bottom"></div>
-  <div class="edge edge-top"></div>
-  <div class="edge edge-bottom"></div>
-  <div class="strip" aria-hidden="true">
-    <div class="track">
-      <img draggable="false" src="../images/bigmono-red-filled.webp" width="600" height="600" alt=""><img draggable="false" src="../images/bigmono-pendulum.webp" width="600" height="600" alt=""><img draggable="false" src="../images/bigmono-radar.webp" width="600" height="600" alt=""><img draggable="false" src="../images/bigmono-crayon.webp" width="600" height="600" alt=""><img draggable="false" src="../images/bigmono-stereo-mono-switch.webp" width="600" height="600" alt=""><img draggable="false" src="../images/bigmono-blueprint.webp" width="600" height="600" alt=""><img draggable="false" src="../images/bigmono-clock.webp" width="600" height="600" alt=""><img draggable="false" src="../images/bigmono-retro-computer.webp" width="600" height="600" alt=""><img draggable="false" src="../images/bigmono-tachometer.webp" width="600" height="600" alt=""><img draggable="false" src="../images/bigmono-neon.webp" width="600" height="600" alt=""><img draggable="false" src="../images/bigmono-oscilloscope.webp" width="600" height="600" alt=""><img draggable="false" src="../images/bigmono-dark-green.webp" width="600" height="600" alt="">
-      <img draggable="false" src="../images/bigmono-red-filled.webp" width="600" height="600" alt=""><img draggable="false" src="../images/bigmono-pendulum.webp" width="600" height="600" alt=""><img draggable="false" src="../images/bigmono-radar.webp" width="600" height="600" alt=""><img draggable="false" src="../images/bigmono-crayon.webp" width="600" height="600" alt=""><img draggable="false" src="../images/bigmono-stereo-mono-switch.webp" width="600" height="600" alt=""><img draggable="false" src="../images/bigmono-blueprint.webp" width="600" height="600" alt=""><img draggable="false" src="../images/bigmono-clock.webp" width="600" height="600" alt=""><img draggable="false" src="../images/bigmono-retro-computer.webp" width="600" height="600" alt=""><img draggable="false" src="../images/bigmono-tachometer.webp" width="600" height="600" alt=""><img draggable="false" src="../images/bigmono-neon.webp" width="600" height="600" alt=""><img draggable="false" src="../images/bigmono-oscilloscope.webp" width="600" height="600" alt=""><img draggable="false" src="../images/bigmono-dark-green.webp" width="600" height="600" alt="">
-    </div>
-  </div>
-  <main class="panel">
-    <h1>BIGMONO</h1>
-    <!-- When the installer is ready, the download button goes here -->
-    <p>All of the music you make. Now in mono.<br>Available in AU and VST3.</p>
-    <p>Coming soon</p>
-    <a href="/">back to diet beef</a>
-  </main>
-  <script>
-    // The page fits on the screen, so a mouse wheel or trackpad has nothing to
-    // scroll. Ignore it, so the browser doesn't bounce the page and pause the strip.
-    addEventListener('wheel', (event) => {
-      if (document.documentElement.scrollHeight <= innerHeight) event.preventDefault();
-    }, { passive: false });
-  </script>
+  <noscript><a href="/" style="color:#fff">diet beef</a></noscript>
 </body>
 </html>
