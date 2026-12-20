@@ -515,7 +515,7 @@
   <!-- Drag sideways to spin the cow. Its 23 pictures make one full turn. -->
   <section class="product spin-page" id="metalcow" data-path="/metal-cow/" data-title="metal cow - diet beef" inert>
     <h1 class="hidden-title" tabindex="-1">metal cow</h1>
-    <div class="spinner" data-frames="/images/metalcow/metalcow-NN.webp" data-count="23" data-first="23" aria-label="metal cow: drag to spin" role="img"></div>
+    <div class="spinner" data-frames="/images/metalcow/metalcow-NN.webp" data-count="23" data-first="23" data-mirror=".metalcow img" aria-label="metal cow: drag to spin" role="img"></div>
     <a class="back" href="/">back to diet beef</a>
   </section>
 
@@ -911,9 +911,12 @@
       const count = +spinner.dataset.count;
       const frames = [];
       let at = +spinner.dataset.first - 1; // which picture shows, counting from 0
+      // data-mirror: the homepage picture that shows the same turn as the spinner
+      const mirror = document.querySelector(spinner.dataset.mirror);
       const draw = () => {
         const n = ((Math.round(at) % count) + count) % count;
         frames.forEach((img, k) => img.classList.toggle('on', k === n));
+        if (mirror && frames[n] && mirror.getAttribute('src') !== frames[n].getAttribute('src')) mirror.src = frames[n].getAttribute('src');
       };
       // Load the pictures the first time the page opens
       spinner.closest('.product').addEventListener('open', () => {
