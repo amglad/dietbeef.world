@@ -214,7 +214,7 @@
     }
     .blank-1 { top: 38%; width: calc(var(--u) * 0.55); height: calc(var(--u) * 0.55); }
     .blank-1 span { border-radius: 50%; }
-    .blank-2 { top: 8%; width: calc(var(--u) * 0.6); height: calc(var(--u) * 0.5); }
+    .metalcow { top: 8%; width: calc(var(--u) * 1.1); }
     .glass-object { bottom: 12%; width: calc(var(--u) * 0.75); }
     .contact { top: 30%; width: calc(var(--u) * 0.85); }
     .contact span {
@@ -357,6 +357,38 @@
     @media (prefers-reduced-motion: reduce) {
       .track { animation: none; }
     }
+    /* The spinning cow's page: the cow fills the middle, the link sits at the bottom */
+    .hidden-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .spinner {
+      position: relative;
+      width: min(94vw, 64vh * 1.695, 1100px);
+      aspect-ratio: 1100 / 649;
+      cursor: grab;
+      touch-action: none; /* dragging spins the cow instead of moving the page */
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    .spinner:active { cursor: grabbing; }
+    .spinner img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .spinner img.on { visibility: visible; }
+    .spin-page .back {
+      position: absolute;
+      left: 50%;
+      bottom: calc(env(safe-area-inset-bottom, 0px) + 9vh);
+      translate: -50% 0;
+      padding: 12px 16px; /* bigger tap area */
+      color: #fff;
+      font-size: 1rem;
+      text-shadow: 0 1px 6px rgb(0 0 0 / 0.35);
+    }
+
     /* A single picture in place of a sliding row */
     .hero {
       width: min(86vw, 52vh * 1.43, 560px);
@@ -407,7 +439,11 @@
         data-spotify="https://open.spotify.com/album/6KgS4SjPg5OR1V1PIDiBEN">
         <img src="/images/beer.webp" width="357" height="700" alt="">
       </button>
-      <div class="item placeholder blank-2" data-swing="5.5" aria-hidden="true"><span></span></div>
+      <!-- data-open: goes straight to its page, with no callout -->
+      <button aria-expanded="false" class="item object metalcow" data-swing="5.5" type="button" aria-label="metal cow"
+        data-open="/metal-cow/">
+        <img src="/images/metalcow/metalcow-23.webp" width="1100" height="649" alt="">
+      </button>
       <!-- data-go is where the callout's button leads, data-go-label is its text -->
       <button aria-expanded="false" class="item object bigmono" data-swing="6" type="button" aria-label="BIGMONO: download free"
         data-title="BIGMONO"
@@ -474,6 +510,13 @@
       <p>Coming soon</p>
       <a href="/">back to diet beef</a>
     </div>
+  </section>
+
+  <!-- Drag sideways to spin the cow. Its 23 pictures make one full turn. -->
+  <section class="product spin-page" id="metalcow" data-path="/metal-cow/" data-title="metal cow - diet beef" inert>
+    <h1 class="hidden-title" tabindex="-1">metal cow</h1>
+    <div class="spinner" data-frames="/images/metalcow/metalcow-NN.webp" data-count="23" data-first="23" aria-label="metal cow: drag to spin" role="img"></div>
+    <a class="back" href="/">back to diet beef</a>
   </section>
 
   <script>
@@ -707,6 +750,11 @@
         }
       }
       const object = event.target.closest('.object');
+      if (object?.dataset.open) { // no callout: straight to its page
+        history.pushState({ fromHome: true }, '', object.dataset.open);
+        showProduct(productAt(object.dataset.open));
+        return;
+      }
       if (object && object !== current) {
         open(object);
         if (event.detail === 0) callout.querySelector('a[href]')?.focus(); // opened by keyboard
@@ -850,13 +898,74 @@
       repaintBars();
       if (!product) return;
       for (const img of product.querySelectorAll('img[data-src]')) img.src = img.dataset.src;
-      product.querySelector('h1').focus({ preventScroll: true });
+      product.dispatchEvent(new Event('open'));
+      product.querySelector('h1, a').focus({ preventScroll: true });
     };
     // A product page fits on the screen, so a mouse wheel or trackpad has nothing
     // to scroll there. Ignore it, so the browser doesn't bounce the page and pause the strip.
     addEventListener('wheel', (event) => {
       if (root.classList.contains('zoomed')) event.preventDefault();
     }, { passive: false });
+    // ---- Drag to spin: each picture is one step of a full turn ----
+    for (const spinner of document.querySelectorAll('.spinner')) {
+      const count = +spinner.dataset.count;
+      const frames = [];
+      let at = +spinner.dataset.first - 1; // which picture shows, counting from 0
+      const draw = () => {
+        const n = ((Math.round(at) % count) + count) % count;
+        frames.forEach((img, k) => img.classList.toggle('on', k === n));
+      };
+      // Load the pictures the first time the page opens
+      spinner.closest('.product').addEventListener('open', () => {
+        if (frames.length) return;
+        for (let k = 1; k <= count; k++) {
+          const img = new Image(1100, 649);
+          img.alt = '';
+          img.draggable = false;
+          img.src = spinner.dataset.frames.replace('NN', String(k).padStart(2, '0'));
+          frames.push(img);
+          spinner.append(img);
+        }
+        draw();
+      });
+      // A drag across about 60% of the cow's width is one full turn
+      const perFrame = () => spinner.clientWidth * 0.6 / count;
+      let dragging = null, speed = 0, lastMove = 0;
+      spinner.addEventListener('pointerdown', (event) => {
+        spinner.setPointerCapture(event.pointerId);
+        dragging = { x: event.clientX, at };
+        speed = 0;
+        lastMove = performance.now();
+      });
+      spinner.addEventListener('pointermove', (event) => {
+        if (!dragging) return;
+        const now = performance.now();
+        const before = at;
+        at = dragging.at + (event.clientX - dragging.x) / perFrame();
+        speed = 0.7 * speed + 0.3 * ((at - before) / Math.max(now - lastMove, 1)); // pictures per ms
+        lastMove = now;
+        draw();
+      });
+      // Let go mid-spin and it keeps turning, slowing to a stop
+      const coast = () => {
+        let last = performance.now();
+        const step = (now) => {
+          if (dragging || Math.abs(speed) < 0.002) return;
+          const passed = Math.min(now - last, 50);
+          last = now;
+          at += speed * passed;
+          speed *= Math.exp(-passed / 350);
+          draw();
+          requestAnimationFrame(step);
+        };
+        if (performance.now() - lastMove > 80) speed = 0; // held still before letting go
+        requestAnimationFrame(step);
+      };
+      const release = () => { if (dragging) { dragging = null; coast(); } };
+      spinner.addEventListener('pointerup', release);
+      spinner.addEventListener('pointercancel', release);
+    }
+
     // The browser's back and forward buttons
     addEventListener('popstate', () => showProduct(productAt(location.pathname)));
 
