@@ -47,7 +47,14 @@
     body {
       margin: 0;
       min-height: 100%;
+      /* While the homepage grows and fades on the way to a product page, it sticks
+         out past the sides of the screen. Trim it, so the page never becomes
+         sideways-scrollable (on a Mac set to always show scroll bars, a scroll bar
+         would pop in mid-zoom, the window would resize and the zoom would skip). */
+      overflow-x: hidden;
+      overflow-x: clip;
     }
+    html { overflow-x: hidden; } /* (so the body trims it itself, rather than handing that to the window) */
     /* Stays still while the page scrolls over it. It is taller than the screen
        on purpose, so the picture runs behind a phone browser's toolbars and its
        edges never show. (lvh = screen height with the toolbars hidden; the vh
