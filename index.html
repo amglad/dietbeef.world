@@ -357,7 +357,7 @@
     @media (prefers-reduced-motion: reduce) {
       .track { animation: none; }
     }
-    /* The spinning cow's page: the cow fills the middle, the link sits at the bottom */
+    /* The spinning cow's page: the cow fills the middle */
     .hidden-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
     .spinner {
       position: relative;
@@ -378,7 +378,8 @@
       pointer-events: none;
     }
     .spinner img.on { visibility: visible; }
-    .spin-page .back {
+    /* "back to diet beef" on every product page: below everything, near the bottom */
+    .product .back {
       position: absolute;
       left: 50%;
       bottom: calc(env(safe-area-inset-bottom, 0px) + 9vh);
@@ -404,7 +405,7 @@
     }
     .card h1 { margin: 0 0 6px; font-size: 1.8rem; outline: none; }
     .card p { margin: 0 0 0.7em; font-size: min(1rem, 3.9vw); line-height: 1.4; } /* shrinks so each line fits on a phone */
-    .card a { color: #fff; }
+    .card p:last-child { margin-bottom: 0; } /* even space above and below now the link is outside */
   </style>
 </head>
 <body>
@@ -496,8 +497,8 @@
       <!-- When the installer is ready, the download button goes here -->
       <p>All of the music you make. Now in MONO.<br>Available in AU and VST3.</p>
       <p>Coming soon</p>
-      <a href="/">back to diet beef</a>
     </div>
+    <a class="back" href="/">back to diet beef</a>
   </section>
 
   <section class="product" id="glass" data-path="/sheet-of-glass/" data-title="sheet of glass - diet beef" inert>
@@ -508,8 +509,8 @@
       <!-- When the installer is ready, the download button goes here -->
       <p>Add clarity and transparency to your mix.<br>Requires Ableton and MacOS 27+.</p>
       <p>Coming soon</p>
-      <a href="/">back to diet beef</a>
     </div>
+    <a class="back" href="/">back to diet beef</a>
   </section>
 
   <!-- Drag sideways to spin the cow. Its 23 pictures make one full turn. -->
