@@ -412,16 +412,10 @@
     }
     .card h1 { margin: 0 0 6px; font-size: 1.8rem; outline: none; }
     .card p { margin: 0 0 0.7em; font-size: min(1rem, 3.9vw); line-height: 1.4; } /* shrinks so each line fits on a phone */
-    .downloads {
-      display: flex;
-      justify-content: center;
-      gap: 0.6em;
-      margin: 4px 0 0.7em;
-      font-size: min(1rem, 3.9vw); /* shrinks so both buttons fit side by side on a phone */
-    }
     .card .download {
-      padding: 0.7em 1.15em;
-      white-space: nowrap;
+      display: inline-block;
+      margin: 4px 0 0.7em;
+      padding: 0.7em 1.3em;
       border-radius: 99px;
       background: #fff;
       color: #142d5a;
@@ -430,6 +424,7 @@
       text-decoration: none;
     }
     .card .fine { font-size: 0.85rem; }
+    .card .fine a { color: #fff; }
     .card p:last-child { margin-bottom: 0; } /* even space above and below now the link is outside */
   </style>
 </head>
@@ -521,11 +516,8 @@
       <h1 tabindex="-1">BIGMONO</h1>
       <p>All of the music you make. Now in MONO.<br>Available in AU and VST3.</p>
       <!-- For a new version, replace downloads/BIGMONO-mac.pkg and keep the same file name -->
-      <div class="downloads">
-        <a class="download" href="/downloads/BIGMONO-mac.pkg" download>download for Mac</a>
-        <a class="download" href="https://github.com/amglad/BIGMONO">GitHub</a>
-      </div>
-      <p class="fine">macOS 12 or later, 12.8 MB</p>
+      <a class="download" href="/downloads/BIGMONO-mac.pkg" download>download for Mac</a>
+      <p class="fine">macOS 12 or later, 12.8 MB<br>or <a href="https://github.com/amglad/BIGMONO">get it on GitHub</a></p>
     </div>
     <a class="back" href="/">back to diet beef</a>
   </section>
