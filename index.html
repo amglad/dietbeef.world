@@ -35,11 +35,11 @@
     /* Squircle corners, like the chat bubbles in iPhone apps: 1 would be an
        ordinary round corner, higher is squarer. They look tighter than round
        corners of the same size, so sizes written "* var(--soft)" grow to match.
-       Browsers too old for this show ordinary rounded corners. The pill buttons
-       stay fully round, and the script draws the callout's corners itself. */
+       Browsers too old for this show ordinary rounded corners.
+       The script draws the callout's corners itself. */
     @supports (corner-shape: superellipse(1.5)) {
       :root { --soft: 1.3333; }
-      .card, .contact span, .object { corner-shape: superellipse(1.5); }
+      .card, .card .download, .go, .contact span, .object { corner-shape: superellipse(1.5); }
     }
     /* Same colors in dark mode, on purpose */
     @media (prefers-color-scheme: dark) {
