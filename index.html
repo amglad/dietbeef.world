@@ -423,8 +423,10 @@
       line-height: 1;
       text-decoration: none;
     }
-    .card .download svg { width: 0.6em; height: 0.72em; margin-left: 0.05em; }
+    .card .download svg { width: 0.6em; height: 0.72em; margin-left: 0.2em; }
     .card .fine { font-size: 0.85rem; }
+    .card p:has(+ .fine) { margin-bottom: 0.15em; } /* the two text lines read as a pair */
+    .card .fine + .download { margin-top: 0.35em; }
     .card .fine a { color: #fff; }
     .card .download:last-child { margin-bottom: 0; }
     .card p:last-child { margin-bottom: 0; } /* even space above and below now the link is outside */
