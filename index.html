@@ -434,11 +434,21 @@
       text-decoration: none;
     }
     .card .download svg { width: 0.6em; height: 0.72em; margin-left: 0.2em; }
-    .card .fine { font-size: min(0.85rem, 3.3vw); }
-    .card p:has(+ .fine) { margin-bottom: 0.15em; } /* keeps the small line with the text above it */
-    .card .fine + .download { margin-top: 0.35em; }
-    .card .fine a { color: #fff; }
-    .card .download:last-child { margin-bottom: 0; }
+    /* The arrow bobs while the mouse is over the button. On a click or tap it
+       drops out of the bottom and comes back in from the top. */
+    @media (hover: hover) {
+      .card .download:hover svg { animation: arrow-bob 0.9s ease-in-out infinite; }
+    }
+    .card .download.dropping path { animation: arrow-drop 0.5s ease-in-out; }
+    @keyframes arrow-bob { 50% { transform: translateY(0.16em); } }
+    @keyframes arrow-drop {
+      45% { transform: translateY(13px); animation-timing-function: step-end; }
+      46% { transform: translateY(-13px); animation-timing-function: ease-out; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .card .download svg, .card .download path { animation: none !important; }
+    }
+    .card .fine { font-size: min(0.75rem, 3vw); }
     .card p:last-child { margin-bottom: 0; } /* even space above and below now the link is outside */
   </style>
 </head>
@@ -528,10 +538,10 @@
     </div>
     <div class="card">
       <h1 tabindex="-1">BIGMONO</h1>
-      <p>All of the music you make. Now in MONO.<br>Available for MacOS in AU and VST3.</p>
-      <p class="fine">Windows coming soon</p>
+      <p>All of the music you make. Now in MONO.<br>Available in AU and VST3.</p>
       <!-- For a new version, replace downloads/BIGMONO-mac.pkg and keep the same file name -->
-      <a class="download" href="/downloads/BIGMONO-mac.pkg" download>download free <svg viewBox="0 0 10 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 1v10M1 7l4 4 4-4"/></svg></a>
+      <a class="download" href="/downloads/BIGMONO-mac.pkg" download>download for mac <svg viewBox="0 0 10 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 1v10M1 7l4 4 4-4"/></svg></a>
+      <p class="fine">Windows coming soon</p>
     </div>
     <a class="back" href="/">back to diet beef</a>
   </section>
@@ -1007,6 +1017,16 @@
       const release = () => { if (dragging) { dragging = null; coast(); } };
       spinner.addEventListener('pointerup', release);
       spinner.addEventListener('pointercancel', release);
+    }
+
+    // Play the download arrow's drop on every click, even quick repeats
+    for (const button of document.querySelectorAll('.card .download')) {
+      button.addEventListener('click', () => {
+        button.classList.remove('dropping');
+        void button.offsetWidth; // lets the animation start over
+        button.classList.add('dropping');
+      });
+      button.addEventListener('animationend', () => button.classList.remove('dropping'));
     }
 
     // The browser's back and forward buttons
