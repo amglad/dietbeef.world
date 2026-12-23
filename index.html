@@ -424,8 +424,8 @@
       text-decoration: none;
     }
     .card .download svg { width: 0.6em; height: 0.72em; margin-left: 0.2em; }
-    .card .fine { font-size: 0.85rem; }
-    .card p:has(+ .fine) { margin-bottom: 0.15em; } /* the two text lines read as a pair */
+    .card .fine { font-size: min(0.85rem, 3.3vw); }
+    .card p:has(+ .fine) { margin-bottom: 0.15em; } /* keeps the small line with the text above it */
     .card .fine + .download { margin-top: 0.35em; }
     .card .fine a { color: #fff; }
     .card .download:last-child { margin-bottom: 0; }
@@ -518,8 +518,8 @@
     </div>
     <div class="card">
       <h1 tabindex="-1">BIGMONO</h1>
-      <p>All of the music you make. Now in MONO.</p>
-      <p class="fine">MacOS Only. Available in AU and VST3.</p>
+      <p>All of the music you make. Now in MONO.<br>Available for MacOS in AU and VST3.</p>
+      <p class="fine">Windows coming soon</p>
       <!-- For a new version, replace downloads/BIGMONO-mac.pkg and keep the same file name -->
       <a class="download" href="/downloads/BIGMONO-mac.pkg" download>download free <svg viewBox="0 0 10 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 1v10M1 7l4 4 4-4"/></svg></a>
     </div>
