@@ -5,10 +5,10 @@
 // scenery in make-sprites.mjs, then run make-previews.mjs for its picture on the
 // track select screen.
 
-export const SIZE = 2048;  // every track is this wide and high
+export const SIZE = 2048;  // every track's ground is a painting this many pixels wide and high.
+// A track can be bigger than that: "unit" is how much ground one pixel covers (1 if left out)
 export const EDGE = 60;    // how far the outer fence is from the edge
 export const STEP = 8;     // distance between points along the track
-export const CELLS = SIZE / 4;
 export const LENS = 200;   // the camera's zoom: bigger = more zoomed in
 export const AROUND = Math.round(LENS * Math.PI * 2); // width of the scenery on the horizon, once around
 export const SPACE = 600;  // height of the starry backdrop, half above the horizon and half below
@@ -42,6 +42,10 @@ const rough = (x, y, s) => { // soft random bumps, 0 to 1, about s wide
   const at = (a, b) => noise[((iy + b) & 255) << 8 | ((ix + a) & 255)];
   return (at(0, 0) * (1 - tx) + at(1, 0) * tx) * (1 - ty) + (at(0, 1) * (1 - tx) + at(1, 1) * tx) * ty;
 };
+
+// ---- Pixel lettering: each letter is 5 columns, one bit per pixel ----
+export const LETTERS = Object.fromEntries(`A7c1211127c B7f49494936 C3e41414122 D7f4141413e E7f49494941 F7f09090901 G3e41415172 H7f0808087f I00417f4100 J2040413f01 K7f08142241 L7f40404040 M7f020c027f N7f0408107f O3e4141413e P7f09090906 Q3e4151215e R7f09192946 S4649494931 T01017f0101 U3f4040403f V1f2040201f W3f4038403f X6314081463 Y0304780403 Z6151494543 03e5149453e 100427f4000 52745454539 41814127f10 63c4a494930 70171090503 83649494936 9064949291e /2010080402 :0036360000 24261514946 32141454b31 !00005f0000 .0060600000 -0808080808 +08083e0808`
+  .split(' ').map((s) => [s[0], s.slice(1).match(/../g).map((v) => parseInt(v, 16))]));
 
 // ---- Laying out the road ----
 // A smooth curve through a list of points
@@ -83,21 +87,21 @@ const evenly = (fine) => {
 };
 
 const layOut = (plan) => {
-  const path = evenly(plan.route), N = path.length, { road } = plan;
+  const path = evenly(plan.route), N = path.length, { road, unit = 1 } = plan, size = SIZE * unit, cells = size / 4;
   const pathAt = (k) => path[((Math.round(k) % N) + N) % N];
   // The nearest track point to every 4x4 patch of ground (-1 = far from the track)
-  const nearest = new Int16Array(CELLS * CELLS).fill(-1), best = new Float32Array(CELLS * CELLS).fill(1e9), reach = 30;
+  const nearest = new Int16Array(cells * cells).fill(-1), best = new Float32Array(cells * cells).fill(1e9), reach = Math.ceil((road + 62) / 4);
   path.forEach((p, k) => {
     const cx = Math.floor(p.x / 4), cy = Math.floor(p.y / 4);
-    for (let y = Math.max(0, cy - reach); y <= Math.min(CELLS - 1, cy + reach); y++) for (let x = Math.max(0, cx - reach); x <= Math.min(CELLS - 1, cx + reach); x++) {
+    for (let y = Math.max(0, cy - reach); y <= Math.min(cells - 1, cy + reach); y++) for (let x = Math.max(0, cx - reach); x <= Math.min(cells - 1, cx + reach); x++) {
       const d = (x * 4 + 2 - p.x) ** 2 + (y * 4 + 2 - p.y) ** 2;
-      if (d < best[y * CELLS + x]) { best[y * CELLS + x] = d; nearest[y * CELLS + x] = k; }
+      if (d < best[y * cells + x]) { best[y * cells + x] = d; nearest[y * cells + x] = k; }
     }
   });
   // How far a spot is from the middle of the track: plus = right of it
   const offTrack = (x, y) => {
-    if (x < 0 || y < 0 || x >= SIZE || y >= SIZE) return 999;
-    const k = nearest[(y >> 2) * CELLS + (x >> 2)];
+    if (x < 0 || y < 0 || x >= size || y >= size) return 999;
+    const k = nearest[(y >> 2) * cells + (x >> 2)];
     if (k < 0) return 999;
     const p = path[k];
     return -(x - p.x) * Math.sin(p.angle) + (y - p.y) * Math.cos(p.angle);
@@ -120,7 +124,7 @@ const layOut = (plan) => {
       for (let j = 0; j < n; j++) fences.push([ax + (bx - ax) * j / n, ay + (by - ay) * j / n, ax + (bx - ax) * (j + 1) / n, ay + (by - ay) * (j + 1) / n]);
     }
   };
-  const outerFence = () => fence([[EDGE, EDGE], [SIZE - EDGE, EDGE], [SIZE - EDGE, SIZE - EDGE], [EDGE, SIZE - EDGE], [EDGE, EDGE]]);
+  const outerFence = () => fence([[EDGE, EDGE], [size - EDGE, EDGE], [size - EDGE, size - EDGE], [EDGE, size - EDGE], [EDGE, EDGE]]);
   const pen = (x1, y1, x2, y2) => { pens.push([x1, y1, x2, y2]); fence([[x1, y1], [x2, y1], [x2, y2], [x1, y2], [x1, y1]]); };
   // Spots around the outside of the tight corners, a little way off the road
   const outsides = (tight, every, off, put) => {
@@ -128,7 +132,7 @@ const layOut = (plan) => {
       const p = path[k];
       if (Math.abs(p.bend) < tight) continue;
       const { x, y } = beside(k, -Math.sign(p.bend) * (road + off));
-      if (Math.abs(offTrack(x, y)) > road + off - 6 && x > EDGE + 14 && y > EDGE + 14 && x < SIZE - EDGE - 14 && y < SIZE - EDGE - 14) put(x, y, p, k);
+      if (Math.abs(offTrack(x, y)) > road + off - 6 && x > EDGE + 14 && y > EDGE + 14 && x < size - EDGE - 14 && y < size - EDGE - 14) put(x, y, p, k);
     }
   };
   // Is there room here? (a circle this big, clear of the road, the finish line and everything else)
@@ -140,7 +144,7 @@ const layOut = (plan) => {
   const gate = [-1, 1].map((m) => beside(0, m * (road + 9)));
   for (const g of gate) solids.push({ ...g, r: 4 });
   const boxes = plan.boxRows.flatMap((part) => BOX_LANES.map((side) => ({ ...beside(Math.round(part * N), side * road), gone: 0 })));
-  const t = { ...plan, path, N, pathAt, nearest, offTrack, beside, things, solids, fences, pens, gate, boxes };
+  const t = { ...plan, unit, size, cells, path, N, pathAt, nearest, offTrack, beside, things, solids, fences, pens, gate, boxes };
   plan.furnish(t, { place, fence, outerFence, pen, outsides, clear, road });
   return t;
 };
@@ -151,36 +155,50 @@ const layOut = (plan) => {
 const ground = [];
 for (let size = SIZE; size >= 128; size /= 2) ground.push({ size, map: new Uint32Array(size * size), beyond: new Uint32Array((size / 16) ** 2) });
 const paintGround = (t) => {
-  const { map, beyond } = ground[0], { path, nearest, road } = t;
+  const { map, beyond } = ground[0], { path, nearest, road, unit, cells } = t;
+  // (x and y are always places on the track. This finds a place's pixel in the painting)
+  const dot = (x, y, c) => { const px = Math.round(x / unit), py = Math.round(y / unit); if (px >= 0 && py >= 0 && px < SIZE && py < SIZE) map[py * SIZE + px] = c; };
+  // Every pixel: paint gets its place, and gives a color
+  const all = (paint) => { for (let j = 0, k = 0; j < SIZE; j++) for (let i = 0; i < SIZE; i++, k++) map[k] = paint(i * unit, j * unit); };
   // Go over the road and what's beside it. paint gets: spot, distance right of the
   // middle, distance along, and the nearest track point. It gives a color, or nothing
   const along = (wide, paint) => {
-    for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) {
-      const k = nearest[(y >> 2) * CELLS + (x >> 2)];
+    for (let j = 0; j < SIZE; j++) for (let i = 0; i < SIZE; i++) {
+      const x = i * unit, y = j * unit, k = nearest[(y >> 2) * cells + (x >> 2)];
       if (k < 0) continue;
       const p = path[k], cos = Math.cos(p.angle), sin = Math.sin(p.angle), dx = x - p.x, dy = y - p.y, side = dy * cos - dx * sin;
       if (Math.abs(side) > wide) continue;
-      const c = paint(x, y, side, k * STEP + dx * cos + dy * sin, p);
-      if (c !== undefined) map[y * SIZE + x] = c;
+      const c = paint(x, y, side, k * STEP + dx * cos + dy * sin, p, map[j * SIZE + i]);
+      if (c !== undefined) map[j * SIZE + i] = c;
     }
   };
   // Something with a wobbly round edge: paint gets the distance from its middle, 1 = the rim
   const blob = (cx, cy, r, paint, wobble = 0.24) => {
-    const far = Math.ceil(r * 1.4);
-    for (let y = Math.max(0, Math.round(cy - far)); y < Math.min(SIZE, cy + far); y++) for (let x = Math.max(0, Math.round(cx - far)); x < Math.min(SIZE, cx + far); x++) {
-      const c = paint(Math.hypot(x - cx, y - cy) / r + (rough(x, y, r * 0.5) - 0.5) * wobble, x, y, map[y * SIZE + x]);
-      if (c !== undefined) map[y * SIZE + x] = c;
+    const far = Math.ceil(r * 1.4 / unit), ci = Math.round(cx / unit), cj = Math.round(cy / unit);
+    for (let j = Math.max(0, cj - far); j < Math.min(SIZE, cj + far); j++) for (let i = Math.max(0, ci - far); i < Math.min(SIZE, ci + far); i++) {
+      const x = i * unit, y = j * unit, c = paint(Math.hypot(x - cx, y - cy) / r + (rough(x, y, r * 0.5) - 0.5) * wobble, x, y, map[j * SIZE + i]);
+      if (c !== undefined) map[j * SIZE + i] = c;
     }
   };
-  t.paint(map, { along, blob, t });
+  // A turned rectangle, half as wide as w and half as high as h: paint gets the spot within it
+  const panel = (cx, cy, w, h, angle, paint) => {
+    const far = Math.ceil(Math.hypot(w, h) / unit), cos = Math.cos(angle), sin = Math.sin(angle), ci = Math.round(cx / unit), cj = Math.round(cy / unit);
+    for (let j = Math.max(0, cj - far); j < Math.min(SIZE, cj + far); j++) for (let i = Math.max(0, ci - far); i < Math.min(SIZE, ci + far); i++) {
+      const dx = i * unit - cx, dy = j * unit - cy, u = dx * cos + dy * sin, v = dy * cos - dx * sin;
+      if (Math.abs(u) > w || Math.abs(v) > h) continue;
+      const c = paint(u, v, map[j * SIZE + i]);
+      if (c !== undefined) map[j * SIZE + i] = c;
+    }
+  };
+  t.paint(map, { along, blob, panel, all, dot, t });
   // The start line: cowhide, framed in black
   const s = path[0], white = ink('#f8f0e8'), black = ink('#282430');
   for (let a = -16; a < 16; a += 0.5) for (let b = -road + 2; b < road - 2; b += 0.5) {
     const x = Math.round(s.x + Math.cos(s.angle) * a - Math.sin(s.angle) * b), y = Math.round(s.y + Math.sin(s.angle) * a + Math.cos(s.angle) * b);
-    map[y * SIZE + x] = Math.abs(a) > 13 ? black : rough(x + 9, y + 31, 11) > 0.53 ? black : white;
+    dot(x, y, Math.abs(a) > 13 ? black : rough(x + 9, y + 31, 11) > 0.53 ? black : white);
   }
   // What lies past the edge, over and over: a square of its own, or a corner of the map
-  for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) beyond[y * 128 + x] = t.beyond ? t.beyond(x, y) : map[y * SIZE + x];
+  for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) beyond[y * 128 + x] = t.beyond ? t.beyond(x * unit, y * unit) : map[y * SIZE + x];
   // Smaller copies for far-away ground, so it doesn't sparkle. (0 is a hole: empty space)
   const shrink = (from, to, size) => {
     const w = size * 2;
@@ -365,7 +383,7 @@ const FARM = {
   },
 };
 
-// ==== 2. Backyard Cookout: racing across a giant picnic table at sunset ====
+// ==== 2. Backyard Cookout: a figure 8 around the picnic, laid out on one huge tablecloth ====
 const cookoutHorizon = () => { // the garden fence, with houses and trees behind it
   const [canvas, pen] = newCanvas(AROUND, 64), random = randomFrom(8);
   for (let x = 0; x < AROUND; x++) { // far trees
@@ -390,205 +408,301 @@ const cookoutHorizon = () => { // the garden fence, with houses and trees behind
     pen.fillStyle = at < 2 ? '#e09868' : at > 7 ? '#98584c' : '#c07858'; pen.fillRect(x, top, 1, 64 - top);
     pen.fillStyle = '#48283c'; pen.fillRect(x, top - 1, 1, 1);
   }
+  // Someone's grilling
+  for (const x of [545, 1180]) {
+    pen.fillStyle = '#281424'; pen.fillRect(x - 11, 40, 22, 11); pen.fillRect(x - 9, 38, 18, 15); pen.fillRect(x - 8, 53, 2, 11); pen.fillRect(x + 6, 53, 2, 11);
+    pen.fillStyle = '#c83028'; pen.fillRect(x - 10, 41, 20, 4); pen.fillRect(x - 8, 39, 16, 3); pen.fillStyle = '#982020'; pen.fillRect(x - 10, 47, 20, 3); pen.fillRect(x - 7, 50, 14, 2);
+    pen.fillStyle = '#d8d0d8'; pen.fillRect(x - 11, 45, 22, 1); pen.fillRect(x - 2, 36, 4, 2);
+    for (let k = 0; k < 9; k++) { const r = 1.5 + k * 0.5; pen.fillStyle = k % 2 ? '#b898a8' : '#c8a8b0'; pen.fillRect(Math.round(x + 2 + Math.sin(k * 0.9) * 3 + k - r), Math.round(33 - k * 3.6 - r), Math.round(r * 2), Math.round(r * 2)); }
+  }
   return canvas;
 };
+
+// Everything on the table. dish = what's painted on the cloth (with its size, and the
+// second size for long ones), food = what stands on it: picture, spot, scale, and how
+// much of it is solid
+const SPREAD = [
+  // Inside the loops
+  { x: 780, y: 1280, food: [['basket', 0, 0, 1.75, 0]], solid: [[-62, 0, 62], [62, 0, 62], [0, 0, 74]], angle: 0.5 },
+  { x: 2000, y: 862, dish: 'plate', r: 128, food: [['fruit', 0, 0, 1.6, 84]] },
+  { x: 1760, y: 1325, dish: 'platter', r: 168, r2: 108, angle: -0.5, food: [['ribs', -62, 4, 1.25, 44], ['ribs', 48, -14, 1.25, 44]] },
+  { x: 2020, y: 1720, dish: 'plate', r: 104, food: [['chips', 0, 0, 1.45, 62]] },
+  { x: 500, y: 800, dish: 'plate', r: 116, food: [['burger', -20, -14, 1.35, 46], ['cob', 52, 48, 0.9, 26]] },
+  { x: 520, y: 1900, dish: 'plate', r: 112, food: [['hotdog', -30, 6, 1.35, 36], ['melon', 48, -20, 1, 34]] },
+  // Between them, above and below the crossing
+  { x: 1275, y: 480, dish: 'board', r: 250, r2: 140, food: [['steak', -128, 10, 1.7, 52], ['steak', 0, -36, 1.7, 52], ['steak', 118, 26, 1.7, 52]] },
+  { x: 1285, y: 850, food: [['ketchup', -58, 0, 1.3, 30], ['mustard', 0, -30, 1.3, 30], ['shaker', 56, -4, 1.2, 22], ['shaker', 34, 44, 1.2, 22]] },
+  { x: 1290, y: 1730, food: [['pitcher', 0, 26, 1.5, 44], ['party', -72, 8, 1.05, 24], ['party', 70, 44, 1.05, 24], ['soda', 56, -34, 1.05, 24]] },
+  { x: 1290, y: 2110, dish: 'platter', r: 190, r2: 112, angle: 0, food: [['cob', -96, 0, 1.35, 38], ['cob', -20, 30, 1.35, 38], ['cob', 36, -34, 1.35, 38], ['cob', 106, 14, 1.35, 38]] },
+  { x: 1290, y: 2375, food: [['pie', 0, 0, 1.6, 60]] },
+  // A place for everyone, around the edge of the table
+  ...[[245, 215, 'burger'], [725, 215, 'hotdog'], [1790, 215, 'burger'], [2330, 205, 'steak'], [2350, 2330, 'hotdog'], [1880, 2335, 'steak'], [760, 2345, 'burger'], [215, 2370, 'steak'], [2370, 1290, 'melon'], [205, 1310, 'melon']].flatMap(([x, y, food], k) => [
+    { x, y, dish: 'plate', r: 98, food: [[food, 0, 0, { burger: 1.35, hotdog: 1.3, steak: 1.5, melon: 1.2 }[food], 42]] },
+  ]),
+  ...[[930, 190, 'soda'], [1620, 190, 'party'], [2130, 2400, 'soda'], [1660, 2400, 'party'], [990, 2400, 'party'], [480, 2400, 'soda'], [480, 170, 'party'], [2100, 170, 'soda']].map(([x, y, cup]) => ({ x, y, food: [[cup, 0, 0, 1.25, 28]] })),
+];
+const NAPKINS = [[390, 235, 0.2], [860, 330, -0.1], [1930, 215, 0.1], [2190, 2320, -0.2], [1740, 2320, 0.15], [900, 2330, 0.1], [350, 2370, -0.15], [1560, 470, 0.3], [990, 1220, -0.3]];
 const SAUCES = [ // puddles on the road that make karts slide: part of a lap, side, size, sauce
-  [0.13, 0.4, 24, 'ketchup'], [0.225, -0.45, 22, 'mustard'], [0.36, 0.1, 25, 'ketchup'], [0.475, 0.5, 22, 'mustard'], [0.585, -0.4, 25, 'ketchup'], [0.665, 0.35, 22, 'mustard'], [0.86, -0.3, 25, 'ketchup'],
+  [0.16, 0.35, 26, 'ketchup'], [0.31, -0.4, 24, 'mustard'], [0.455, 0.3, 25, 'ketchup'], [0.66, -0.35, 25, 'ketchup'], [0.8, 0.4, 24, 'mustard'],
 ];
 const COOKOUT = {
-  id: 'cookout', name: 'BACKYARD COOKOUT', road: 58, rough: 0.52, sheet: true,
+  id: 'cookout', times: 'cookout-2', name: 'BACKYARD COOKOUT', road: 58, unit: 1.25, rough: 0.55, sheet: true,
   route: curve([
-    [1760, 1250], [1760, 850], [1720, 480], [1480, 270], [1180, 300], [960, 470], [700, 330], [430, 260], [250, 460], [330, 730], [600, 820], [880, 760], [1180, 740],
-    [1400, 900], [1360, 1180], [1080, 1270], [760, 1180], [440, 1150], [250, 1360], [310, 1660], [590, 1790], [900, 1700], [1150, 1560], [1420, 1650], [1650, 1760], [1780, 1560],
+    [1000, 1000], [1280, 1280], [1580, 1580], [1800, 1880], [2110, 2100], [2340, 1880], [2250, 1560], [2070, 1290], [2290, 1010], [2340, 660], [2140, 380], [1840, 440], [1700, 740], [1530, 1040],
+    [1280, 1280], [1000, 1550], [850, 1860], [680, 2150], [380, 2170], [230, 1880], [400, 1580], [430, 1280], [240, 1000], [230, 640], [430, 380], [700, 470], [800, 760],
   ]),
-  boxRows: [0.29, 0.77],
-  dust: ['#f8f0e8', '#e89890', '#d8c8b8'], clods: ['#d89858', '#a86838', '#f0c888'],
-  rails: ['#58301c', '#e8b878', '#a87040'],
+  boxRows: [0.235, 0.725],
+  dust: ['#f8f0e8', '#e89890', '#d8c8b8'], clods: ['#f8f0e8', '#c83840', '#e89890'],
   sky: ['#402868', '#583078', '#783880', '#984880', '#b85878', '#d86c68', '#f08858', '#f8a858', '#f8c868', '#f8e090'],
   hills: cookoutHorizon, clouds: () => paintClouds(['#a04878', '#e07878', '#f8b088']),
-  furnish(t, { place, outerFence, outsides, clear }) {
-    const random = randomFrom(44), { N, beside } = t;
-    outerFence();
-    t.slicks = SAUCES.map(([part, side, r, sauce]) => ({ ...beside(part * N, side * t.road), r, sauce }));
-    // The grill, smoking away in the middle
-    t.smoke = { ...place('grill', 1130, 1010, { scale: 1.3 }), up: 170 };
-    for (const [x, y] of [[-50, 26], [50, 26], [0, -48]]) t.solids.push({ x: 1130 + x, y: 1010 + y, r: 26 });
-    t.solids.push({ x: 1130, y: 1010, r: 52 });
-    // Big things to steer around, close to the road
-    const big = [['ketchup', 1.15, 26], ['burger', 1.05, 42], ['soda', 1.1, 25], ['mustard', 1.15, 26], ['cob', 1.05, 30], ['party', 1.1, 24], ['hotdog', 1.1, 32], ['melon', 1.15, 36], ['shaker', 1.05, 20]];
-    let n = 0;
-    outsides(0.0042, 9, 52, (x, y) => {
-      const [name, scale, solid] = big[n++ % big.length];
-      if (clear(x, y, solid - 6)) place(name, x, y, { scale, angle: random() * TAU, solid });
-    });
-    for (let k = 0; k < 4000 && n < 62; k++) {
-      const x = 110 + random() * (SIZE - 220), y = 110 + random() * (SIZE - 220), [name, scale, solid] = big[n % big.length];
-      if (Math.hypot(x - 1130, y - 1010) < 150 || !clear(x, y, solid + 22)) continue;
-      place(name, x, y, { scale, angle: random() * TAU, solid }); n++;
+  furnish(t, { place, outsides, road }) {
+    const { N, beside, solids, offTrack } = t, random = randomFrom(44);
+    t.slicks = SAUCES.map(([part, side, r, sauce]) => ({ ...beside(part * N, side * road), r, sauce }));
+    for (const { x, y, angle = 0, food, solid = [] } of SPREAD) {
+      const cos = Math.cos(angle), sin = Math.sin(angle), at = (a, b) => [x + a * cos - b * sin, y + a * sin + b * cos];
+      food.forEach(([name, a, b, scale, room], k) => place(name, ...at(a, b), { scale, angle: name === 'basket' ? angle - TAU / 4 : k * 0.7 + x, solid: room }));
+      for (const [a, b, r] of solid) { const [sx, sy] = at(a, b); solids.push({ x: sx, y: sy, r }); }
     }
-    // Ants marching past with crumbs, and cows who came for the food
-    for (let k = 0; k < 9; k++) place('ant', 690 + k * 34, 560 + Math.sin(k * 0.7) * 22, { scale: 0.5, angle: 0.2 });
-    for (let k = 0; k < 9; k++) place('ant', 560 + k * 34, 1420 + Math.sin(k * 0.8) * 24, { scale: 0.5, angle: 0 });
-    for (let k = 0, put = 0; k < 900 && put < 24; k++) {
-      const { x, y } = beside(random() * N, (random() < 0.5 ? -1 : 1) * (t.road + 26 + random() * 30));
-      if (x > 90 && y > 90 && x < SIZE - 90 && y < SIZE - 90 && clear(x, y, 8)) { put++; place(random() < 0.5 ? 'cow1' : 'cow2', x, y, { scale: 0.5, angle: random() * TAU }); }
+    // Paper cups mark the outside of the corners
+    outsides(0.0042, 6, 34, (x, y) => place('party', x, y, { scale: 0.62, solid: 11 }));
+    // Ants, off with the crumbs from the pie
+    for (let k = 0; k < 12; k++) place('ant', 1370 + k * 32, 2440 + Math.sin(k * 0.7) * 14, { scale: 0.5, angle: 0.1 });
+    // A crowd at the start line
+    for (const m of [-1, 1]) for (let k = 0; k < 7; k++) {
+      const p = beside(-14 + k * 4, m * (road + 48 + random() * 26));
+      if (Math.abs(offTrack(p.x, p.y)) > road + 30) place(k % 2 ? 'cow1' : 'cow2', p.x, p.y, { scale: 0.52, angle: t.path[0].angle - m * TAU / 4 + (random() - 0.5) });
     }
   },
-  paint(map, { along, blob, t }) {
-    const wood = ['#b87440', '#c08048', '#b06c3c', '#c48850'].map(ink), seam = ink('#6c3c24'), grain = ink('#a06034'), shine = ink('#d89c60'), lawn = [ink('#507838'), ink('#486c34')];
-    for (let y = 0; y < SIZE; y++) {
-      const plank = y >> 6, shift = plank * 397 % 700;
-      for (let x = 0; x < SIZE; x++) {
-        let c;
-        if (x < 40 || y < 40 || x >= SIZE - 40 || y >= SIZE - 40) c = Math.min(x, y, SIZE - x, SIZE - y) > 32 ? seam : lawn[(x >> 5) + (y >> 5) & 1];
-        else if (y % 64 < 2 || (x + shift) % 700 < 2) c = seam;
-        else {
-          const v = rough(x / 9, y + plank * 31, 3.2);
-          c = v > 0.74 ? grain : v < 0.16 ? shine : wood[(plank * 7 + ((x + shift) / 700 | 0) * 3) & 3];
-        }
-        map[y * SIZE + x] = c;
+  beyond: (x, y) => ink((x >> 5) + (y >> 5) & 1 ? '#486c34' : '#507838'),
+  paint(map, { along, blob, panel, all, t }) {
+    const R = t.road, { size } = t;
+    // The tablecloth, right to the edges: red and white checks, a little darker off the track
+    const cloth = [ink('#f8f4ec'), ink('#e88c88'), ink('#d03c44')], shade = [ink('#dcd0d0'), ink('#c46c70'), ink('#a82c3c')], hem = ink('#f8f8f8'), stitch = ink('#c8b0b8'), lawn = [ink('#507838'), ink('#486c34')], deep = ink('#30401c');
+    const check = (x, y) => (Math.floor(x / 36) & 1) + (Math.floor(y / 36) & 1), weave = (x, y) => rough(x, y, 3) > 0.9;
+    all((x, y) => {
+      const edge = Math.min(x, y, size - x, size - y), wave = 30 + Math.abs(Math.sin((x + y) * Math.PI / 40)) * 7;
+      if (edge < wave) return edge < wave - 8 ? lawn[(x >> 5) + (y >> 5) & 1] : deep;
+      if (edge < 52) return edge > 48 ? stitch : hem;
+      return weave(x, y) ? stitch : shade[check(x, y)];
+    });
+    const { path } = t;
+    // Dishes
+    const dark = ink('#802434'), china = ink('#f4f4f8'), rim = ink('#4878c8'), dip = ink('#d0d4e4'), steel = ink('#b8c0d4'), steel2 = ink('#d8e0f0'), steel3 = ink('#8890a8'), board = [ink('#c88c50'), ink('#b87c44')], bark = ink('#885028'), juice = ink('#a04834');
+    for (const d of SPREAD) {
+      if (d.dish === 'plate') {
+        blob(d.x + 6, d.y + 9, d.r, (v) => (v < 1 ? dark : undefined), 0);
+        blob(d.x, d.y, d.r, (v) => (v > 1 ? undefined : v > 0.95 ? dip : v > 0.88 ? rim : v > 0.7 && v < 0.73 ? dip : china), 0);
+      } else if (d.dish === 'platter') {
+        panel(d.x + 7, d.y + 10, d.r, d.r2, d.angle, (u, v) => (Math.hypot(u / d.r, v / d.r2) < 1 ? dark : undefined));
+        panel(d.x, d.y, d.r, d.r2, d.angle, (u, v) => { const o = Math.hypot(u / d.r, v / d.r2); return o > 1 ? undefined : o > 0.96 ? steel3 : o > 0.86 ? steel2 : o > 0.82 ? steel3 : (u + v) % 60 < 9 && (u + v) % 60 > 0 ? steel2 : steel; });
+      } else if (d.dish === 'board') {
+        const corner = (u, v, by) => { const a = Math.max(0, Math.abs(u) - d.r + 30 + by), b = Math.max(0, Math.abs(v) - d.r2 + 30 + by); return Math.hypot(a, b) < 30; };
+        panel(d.x + 8, d.y + 11, d.r, d.r2, 0, (u, v) => (corner(u, v, 0) ? dark : undefined));
+        panel(d.x, d.y, d.r, d.r2, 0, (u, v) => (!corner(u, v, 0) ? undefined : !corner(u, v, 5) || (!corner(u, v, 18) && corner(u, v, 14)) ? bark : Math.hypot(u + d.r - 34, v) < 12 ? dark : rough(u, v * 9, 40) > 0.62 ? board[1] : board[0]));
+        for (const [name, a, b] of d.food) blob(d.x + a, d.y + b, 64, (v, x, y, was) => (v < 1 ? blend(was, juice, 0.55) : undefined), 0.7);
       }
     }
-    // Plates and napkins, laid flat
-    const china = ink('#f4f0f0'), rim = ink('#5078c8'), dip = ink('#d8d4e0'), dark = ink('#8c5030'), fat = ink('#f8dcc0'), meat = ink('#a04430'), char = ink('#6c2c24');
-    const { path } = t, free = (x, y, r) => path.every((p) => Math.hypot(p.x - x, p.y - y) > r + t.road + 12);
-    for (const [x, y] of [[1480, 560], [500, 560], [560, 980], [1560, 1330], [620, 1480], [1180, 1840], [1580, 1000]]) {
-      const r = [110, 95, 80, 66].find((v) => free(x, y, v));
-      if (!r) continue;
-      blob(x + 5, y + 7, r, (d) => (d < 1 ? dark : undefined), 0);
-      blob(x, y, r, (d, px, py) => (d > 1 ? undefined : d > 0.95 ? dip : d > 0.86 ? rim : d > 0.68 && d < 0.71 ? dip : china), 0);
-      blob(x, y, r * 0.5, (d, px, py) => (d > 1 ? undefined : d > 0.86 ? fat : (px + py) % 22 < 5 ? char : meat), 0.5);
+    const paper = ink('#f8f8f8'), fold = ink('#c8d0e0'), blue = ink('#5888d0');
+    for (const [x, y, a] of NAPKINS) {
+      panel(x + 4, y + 6, 40, 56, a, () => dark);
+      panel(x, y, 40, 56, a, (u, v) => (Math.abs(u) > 38 || Math.abs(v) > 54 || Math.abs(u) < 1.5 ? fold : Math.abs(v) > 40 && Math.abs(v) < 46 ? blue : paper));
     }
-    const cloth = [ink('#5888c8'), ink('#90b4e0')];
-    for (const [x, y] of [[1590, 640], [860, 980], [1000, 1420], [470, 1690], [130, 900]]) if (free(x, y, 70)) for (let b = -50; b < 50; b++) for (let a = -50; a < 50; a++) map[(y + b) * SIZE + x + a] = Math.max(Math.abs(a), Math.abs(b)) > 47 ? cloth[1] : cloth[(a + 50 >> 3) % 3 === 0 || (b + 50 >> 3) % 3 === 0 ? 1 : 0];
-    // The road is a red checked tablecloth with a lace edge
-    const checks = [ink('#f8f0e8'), ink('#e48c84'), ink('#c83840')], lace = ink('#f8f4f0'), hole = ink('#d0b8b0'), under = ink('#7c4428'), R = t.road;
-    along(R + 12, (x, y, side, far) => {
-      const d = Math.abs(side), edge = R + 1 + Math.abs(Math.sin(far * Math.PI / 14)) * 5;
-      if (d > edge + 3) return;
-      if (d > edge) return under;
-      if (d > R - 7) return d > R - 3 && Math.hypot((far % 14) - 7, d - R) < 2.2 ? hole : d < R - 5.6 ? hole : lace;
-      const on = (Math.floor((side + 1000) / 14.5) + 1 & 1) + (Math.floor(far / 14.5) & 1);
-      const c = checks[on];
-      return rough(x, y, 3) > 0.86 ? blend(c, hole, 0.5) : c;
+    // The track is the bright part, fenced in by plastic forks, knives and spoons
+    const plastic = ink('#f8f8f8'), dull = ink('#c0c8dc'), line = ink('#606c94');
+    const cutlery = (u, v, kind) => { // how far inside its outline a spot is (minus = outside). u = along it, v = across
+      const w = Math.abs(v), handle = Math.min(5.4 - w, u - 2, 66 - u);
+      if (kind === 1) return Math.max(handle, u > 50 && u < 118 ? Math.min(v + 5.4, 8.4 - v - Math.max(0, u - 98) ** 2 / 30) : -9); // knife
+      if (kind === 2) return Math.max(handle, (1 - Math.hypot((u - 92) / 25, v / 12)) * 12); // spoon
+      const tines = u > 92 && w < 11 && Math.min(Math.abs(w - 3.6), 9) < 1.7 ? -1 : 9; // fork
+      return Math.max(Math.min(3.6 - w, u - 40, 80 - u), handle, Math.min(11 - w - Math.max(0, 80 - u) * 0.7, u - 66, 118 - u, tines));
+    };
+    along(R + 30, (x, y, side, far) => {
+      const d = Math.abs(side), long = 142, u = far % long, kind = (Math.floor(far / long) + (side > 0 ? 1 : 0)) % 3, v = d - R - 9;
+      if (d > R - 5) {
+        const inside = u < 0 ? -9 : cutlery(u, v, kind);
+        if (inside > 1.7) return (v > 2 && inside < 4) || (u > 8 && u < 58 && Math.abs(v) < 1.3) ? dull : plastic; // (shaded on one side, with a groove down the handle)
+        if (inside > 0) return line;
+        if (cutlery(u - 3, v - 4, kind) > 0) return dark;
+      }
+      return d < R + 2 ? (weave(x, y) ? stitch : cloth[check(x, y)]) : undefined;
     });
     const paints = { ketchup: ['#7c1018', '#c81c20', '#f87058'], mustard: ['#a86810', '#f0b820', '#f8e890'] };
     for (const s of t.slicks) {
-      const [line, sauce, gleam] = paints[s.sauce].map(ink), a = randomFrom(Math.round(s.x));
-      const paint = (d, x, y) => (d > 1.12 ? undefined : d > 1 ? line : rough(x, y * 2, 9) > 0.8 ? gleam : sauce);
+      const [line2, sauce, gleam] = paints[s.sauce].map(ink), a = randomFrom(Math.round(s.x));
+      const paint = (d, x, y) => (d > 1.12 ? undefined : d > 1 ? line2 : rough(x, y * 2, 9) > 0.8 ? gleam : sauce);
       blob(s.x, s.y, s.r, paint, 0.5);
       for (let k = 0; k < 5; k++) { const at = a() * TAU, far = s.r * (1.25 + a() * 0.5); blob(s.x + Math.cos(at) * far, s.y + Math.sin(at) * far, 3 + a() * 3, paint, 0.2); }
     }
   },
 };
 
-// ==== 3. Midnight Butcher: neon, wet streets and tight corners ====
+// ==== 3. Midnight Butcher: wide avenues between tall buildings, in the rain ====
 const cityHorizon = () => {
   const [canvas, pen] = newCanvas(AROUND, 64), random = randomFrom(31);
-  for (const [color, lit, low, high, chance] of [['#302868', '#7868b0', 26, 34, 0.1], ['#1c1c48', '#f8c850', 10, 32, 0.3]]) for (let x = 0; x < AROUND;) {
-    const w = Math.min(AROUND - x, 13 + Math.floor(random() * 20)), h = low + Math.floor(random() * high);
+  for (const [color, lit, low, high, chance] of [['#141a30', '#2c3450', 30, 32, 0.08], ['#0c1020', '#8c6c38', 12, 34, 0.09]]) for (let x = 0; x < AROUND;) {
+    const w = Math.min(AROUND - x, 18 + Math.floor(random() * 26)), h = low + Math.floor(random() * high);
     pen.fillStyle = color; pen.fillRect(x, 64 - h, w - 1, h);
     if (random() < 0.4) pen.fillRect(x + (w >> 1), 64 - h - 6, 1, 6);
-    for (let b = 64 - h + 3; b < 62; b += 4) for (let a = x + 2; a < x + w - 3; a += 3) if (random() < chance) { pen.fillStyle = random() < 0.12 ? '#f850a0' : random() < 0.12 ? '#50e0f8' : lit; pen.fillRect(a, b, 1, 2); }
+    for (let b = 64 - h + 3; b < 62; b += 4) for (let a = x + 2; a < x + w - 3; a += 3) if (random() < chance) { pen.fillStyle = lit; pen.fillRect(a, b, 1, 2); }
     x += w;
   }
   return canvas;
 };
-const nightSky = () => { // stars, and a moon with a cow's spots
-  const [canvas, pen] = newCanvas(AROUND, 130), random = randomFrom(77);
-  for (let k = 0; k < 150; k++) { pen.fillStyle = ['#f8f8f8', '#a898e0', '#7868b8'][k % 3]; pen.fillRect(random() * AROUND | 0, random() * 100 | 0, k % 17 ? 1 : 2, k % 17 ? 1 : 2); }
-  const cx = 330, cy = 40, r = 21;
-  for (let y = -r - 3; y <= r + 3; y++) for (let x = -r - 3; x <= r + 3; x++) {
-    const d = Math.hypot(x, y);
-    if (d > r + 2.5) continue;
-    pen.fillStyle = d > r ? '#58489c' : rough(x + 60, y + 60, 10) > 0.56 ? '#585070' : d > r - 2 && x + y > 0 ? '#c8c0d8' : '#f8f4e8';
-    pen.fillRect(cx + x, cy + y, 1, 1);
-  }
-  return canvas;
+const TEXEL = 2; // how much building one pixel of its picture covers
+const HAZE = '#10162a'; // far buildings fade into this
+// Pictures of building fronts, drawn flat. The game hangs them up in perspective.
+const paintFronts = () => {
+  const word = (pen, text, x, y, size, color, glow) => { // neon letters, centered on x
+    const left = Math.round(x - (text.length * 6 - 1) * size / 2), dots = [...text].flatMap((ch, k) => (LETTERS[ch] || []).flatMap((bits, a) => [0, 1, 2, 3, 4, 5, 6].filter((b) => bits >> b & 1).map((b) => [left + (k * 6 + a) * size, y + b * size])));
+    pen.fillStyle = glow; for (const [a, b] of dots) pen.fillRect(a - 2, b - 2, size + 4, size + 4);
+    pen.fillStyle = color; for (const [a, b] of dots) pen.fillRect(a, b, size, size);
+  };
+  // wide and high in units. floors start above the ground floor, which "shop" draws
+  const front = (seed, wide, high, wall, trim, { step = 17, rise = 25, lit = 0.13, brick = false, shop, sign } = {}) => {
+    const w = wide / TEXEL, h = high / TEXEL, [canvas, pen] = newCanvas(w, h), random = randomFrom(seed), ground = 44;
+    const box = (color, x, y, a, b) => { pen.fillStyle = color; pen.fillRect(Math.round(x), Math.round(y), Math.round(a), Math.round(b)); };
+    box(wall, 0, 0, w, h);
+    if (brick) for (let y = 0; y < h; y += 4) for (let x = (y >> 2) % 2 * 4; x < w; x += 8) if (random() < 0.3) box(trim, x, y, 7, 1);
+    for (let k = 0; k < 14; k++) { const x = random() * w; for (let y = 0; y < h; y += 3) if (random() < 0.5) box(trim, x, y, 1, 2); } // rain running down
+    box(trim, 0, 0, w, 5); box('#080a14', 0, 5, w, 1); box(trim, 0, 0, 2, h); box('#080a14', w - 2, 0, 2, h);
+    const across = Math.floor((w - 12) / step), left = (w - across * step) / 2 + step * 0.2;
+    for (let y = 14; y < h - ground - rise + 6; y += rise) for (let k = 0; k < across; k++) {
+      const x = left + k * step, a = Math.round(step * 0.6), b = Math.round(rise * 0.58), on = random() < lit;
+      box('#080a14', x - 1, y - 1, a + 2, b + 2);
+      box(on ? (random() < 0.3 ? '#c08040' : '#d8a850') : random() < 0.3 ? '#1c2844' : '#121a30', x, y, a, b);
+      if (on) { box('#f0d080', x + 1, y + 1, a - 2, b * 0.4); if (random() < 0.3) box('#302018', x + a * 0.3, y + b * 0.4, a * 0.4, b * 0.6); } // (someone's home)
+      box(wall, x + (a >> 1), y, 1, b); box(trim, x - 2, y + b + 1, a + 4, 2);
+    }
+    const g = h - ground;
+    box('#080a14', 0, g - 3, w, 2); box(trim, 0, g - 1, w, 2);
+    if (shop) shop({ pen, box, w, g, h, random });
+    else { // a stoop, and shuttered windows
+      const door = w * (0.3 + random() * 0.4);
+      for (const x of [0.08, 0.72]) { box('#080a14', w * x, g + 9, w * 0.2, 24); for (let y = g + 11; y < g + 32; y += 3) box('#1c2238', w * x + 1, y, w * 0.2 - 2, 2); }
+      box('#080a14', door - 1, g + 8, 18, 36); box('#241c2c', door, g + 9, 16, 35); box('#d8a850', door + 3, g + 11, 10, 5); box(trim, door - 4, g + 5, 24, 3);
+    }
+    if (sign) sign({ pen, box, w, h, g });
+    return canvas;
+  };
+  const butcher = (name, color, glow) => ({ pen, box, w, g }) => { // a lit window full of hams
+    box('#080a14', 8, g + 14, w - 40, 26); box('#c89848', 9, g + 15, w - 42, 24); box('#f0cc78', 9, g + 15, w - 42, 9);
+    for (let x = 16; x < w - 40; x += 13) { box('#402028', x + 2, g + 15, 1, 4); box('#8c2c34', x - 1, g + 19, 7, 11); box('#c85058', x, g + 20, 3, 7); box('#f0d8c0', x + 1, g + 30, 3, 4); }
+    box('#080a14', w - 26, g + 12, 18, 32); box('#c89848', w - 24, g + 14, 14, 16); box('#302030', w - 24, g + 31, 14, 13);
+    for (let x = 4; x < w - 4; x += 8) box((x >> 3) & 1 ? '#a89ca8' : '#7c2030', x, g + 6, 8, 6);
+    box('#080a14', 6, g - 26, w - 12, 25);
+    word(pen, name, w / 2, g - 21, 2, color, glow);
+  };
+  const dim = ({ box, w, g }) => { box('#080a14', 8, g + 12, w - 16, 28); for (let y = g + 14; y < g + 40; y += 3) box('#1a2036', 9, y, w - 18, 2); box('#30384c', w / 2 - 14, g + 26, 28, 5); };
+  const PINK = ['#f888c8', '#701850'], CYAN = ['#90f0f8', '#105068'], RED = ['#f87870', '#701820'];
+  return {
+    street: [
+      { art: front(1, 260, 330, '#30202c', '#443040', { brick: true, shop: butcher('MEATS', ...PINK) }), high: 330, glow: PINK[0], at: 104 },
+      { art: front(2, 260, 440, '#1e2438', '#2e3650', { step: 15, rise: 21, lit: 0.1 }), high: 440 },
+      { art: front(3, 260, 380, '#2c2434', '#3e3448', { brick: true, shop: dim }), high: 380 },
+      { art: front(4, 260, 300, '#24283a', '#3a4056', { step: 21, rise: 27, shop: butcher('STEAKS', ...CYAN) }), high: 300, glow: CYAN[0], at: 104 },
+      { art: front(5, 260, 520, '#181e32', '#28304a', { step: 13, rise: 18, lit: 0.12 }), high: 520 },
+      { art: front(6, 260, 350, '#342428', '#48343a', { brick: true }), high: 350 },
+      { art: front(7, 260, 460, '#222030', '#343048', { shop: dim, sign: ({ pen, box, w }) => { box('#080a14', w / 2 - 30, 62, 60, 84); ['B', 'E', 'E', 'F'].forEach((ch, k) => word(pen, ch, w / 2, 67 + k * 19, 2, ...RED)); } }), high: 460, glow: RED[0], at: 250 },
+    ],
+    tower: [
+      { art: front(11, 340, 700, '#121828', '#1c2438', { step: 14, rise: 20, lit: 0.12 }), high: 700 },
+      { art: front(12, 340, 860, '#101422', '#1a2032', { step: 12, rise: 17, lit: 0.09 }), high: 860 },
+      { art: front(13, 340, 780, '#16182a', '#20243a', { step: 19, rise: 24, lit: 0.1 }), high: 780 },
+    ],
+    side: { art: front(21, 120, 900, '#141826', '#1e2436', { step: 24, rise: 30, lit: 0.04, brick: true }), high: 900 },
+  };
 };
+// Smaller, hazier copies for buildings further away
+const hazy = (canvas) => [canvas, ...[[2, 0.3], [4, 0.62]].map(([part, haze]) => {
+  const [art, pen] = newCanvas(Math.max(1, canvas.width / part), Math.max(1, canvas.height / part));
+  pen.drawImage(canvas, 0, 0, art.width, art.height);
+  pen.globalAlpha = haze; pen.fillStyle = HAZE; pen.fillRect(0, 0, art.width, art.height);
+  return art;
+})];
+const CORNERS = [[340, 1500], [340, 340], [1500, 340], [1500, 1240], [2740, 1240], [2740, 2740], [1540, 2740], [1540, 2100], [340, 2100]];
 const BUTCHER = {
-  id: 'butcher', name: 'MIDNIGHT BUTCHER', road: 56, rough: 0.62, sheet: true, still: true, // (still: the sky doesn't drift)
-  route: streets([[250, 1000], [250, 300], [800, 300], [800, 750], [1250, 750], [1250, 250], [1790, 250], [1790, 1050], [1350, 1050], [1350, 1400], [1790, 1400], [1790, 1790], [700, 1790], [700, 1300], [250, 1300]], 112),
-  boxRows: [0.235, 0.705],
-  dust: ['#90b8e8', '#c8d8f8', '#f878c0'], clods: ['#a098c0', '#787098', '#c8c0e0'],
+  id: 'butcher', times: 'butcher-2', name: 'MIDNIGHT BUTCHER', road: 74, unit: 1.5, rough: 0.62, sheet: true, rain: true,
+  route: streets(CORNERS, 190),
+  boxRows: [0.27, 0.74],
+  dust: ['#506890', '#90a8d0', '#304060'], clods: ['#506890', '#7080a0', '#384060'],
   rails: ['#281c48', '#8880b0', '#585080'],
-  sky: ['#100c30', '#141038', '#181440', '#201848', '#281c58', '#342064', '#442870', '#58307c', '#703884', '#884088'],
-  hills: cityHorizon, clouds: nightSky,
-  furnish(t, { place, outsides }) {
-    const random = randomFrom(19), { N, path, beside, offTrack, pens, gate, road } = t;
-    // Buildings: line both sides of every street, then fill in one row behind
-    const half = 47, walk = 30, built = [];
-    // How close a building here would be to the middle of the road (-1 = too close or too far to matter)
-    const gap = (x, y, close, far) => {
-      let least = 1e9;
-      const from = (k) => Math.hypot(Math.max(0, Math.abs(path[k].x - x) - half), Math.max(0, Math.abs(path[k].y - y) - half));
-      for (let k = 0; k < N; k += 12) { const d = from(k); if (d < close) return -1; if (d < least) least = d; } // (a quick look first)
-      if (least > far + 60) return -1;
-      for (let k = 0; k < N; k += 2) { const d = from(k); if (d < close) return -1; if (d < least) least = d; }
-      return least > far ? -1 : least;
-    };
-    for (const reach of [6, 100]) for (let y = 40; y < SIZE - 20; y += 6) for (let x = 40; x < SIZE - 20; x += 6) {
-      if (built.some((b) => Math.abs(b.x - x) < half * 2 + 3 && Math.abs(b.y - y) < half * 2 + 3)) continue;
-      if (gap(x, y, road + walk, road + walk + reach) < 0) continue;
-      built.push({ x, y, near: reach === 6 });
-    }
-    built.forEach((b, k) => {
-      const p = path.reduce((a, q) => (Math.hypot(q.x - b.x, q.y - b.y) < Math.hypot(a.x - b.x, a.y - b.y) ? q : a));
-      const angle = Math.round(Math.atan2(p.y - b.y, p.x - b.x) / (TAU / 4)) * TAU / 4; // facing the street
-      const kind = b.near ? ['shop', 'brick', 'shop', 'tower', 'brick'][Math.floor(random() * 5)] : ['tower', 'brick', 'tower'][k % 3];
-      place(kind, b.x, b.y, { scale: kind === 'shop' ? 1.08 : 1.18, angle });
-      pens.push([b.x - half + 2, b.y - half + 2, b.x + half - 2, b.y + half - 2]);
-    });
-    // Street lamps, each with a pool of light under it
-    t.lamps = [];
-    for (let k = 9; k < N - 6; k += 19) {
-      if (Math.abs(path[k].bend) > 0.002) continue;
-      const m = k % 2 ? 1 : -1, { x, y } = beside(k, m * (road + 9));
-      if (gate.some((g) => Math.hypot(g.x - x, g.y - y) < 40)) continue;
-      place('lamp', x, y, { angle: path[k].angle, solid: 3 });
-      t.lamps.push(beside(k, m * (road - 14)));
-    }
-    // A neon sign and some cones at every corner
-    const free = (x, y, room) => t.things.every((o) => Math.hypot(o.x - x, o.y - y) > (['shop', 'brick', 'tower'].includes(o.name) ? 40 : room));
-    outsides(0.0086, 5, 16, (x, y) => { if (free(x, y, 20)) place('cone', x, y, { scale: 0.62 }); });
-    for (let k = 0; k < N; k++) if (Math.abs(path[k].bend) > 0.0085 && Math.abs(path[(k + N - 1) % N].bend) <= 0.0085) {
-      const { x, y } = beside(k + 9, -Math.sign(path[k].bend) * (road + 24));
-      place('neon', x, y, { scale: 0.72, solid: 12 });
-    }
-    // Everything else on the pavements
-    for (let k = 0, put = 0; k < 1500 && put < 64; k++) {
-      const at = Math.floor(random() * N), m = (random() < 0.5 ? -1 : 1) * (road + 17), { x, y } = beside(at, m);
-      if (Math.abs(offTrack(x, y)) < road + 14 || gate.some((g) => Math.hypot(g.x - x, g.y - y) < 50) || !free(x, y, 30)) continue;
-      const name = ['cow1', 'cart', 'cow2', 'dumpster', 'cow1', 'hydrant', 'cow2'][put++ % 7], cow = name.startsWith('cow');
-      place(name, x, y, { scale: cow ? 0.5 : name === 'cart' ? 0.66 : 0.6, angle: path[at].angle + (m > 0 ? -1 : 1) * TAU / 4 + (cow ? (random() - 0.5) * 2 : 0), solid: cow ? 0 : name === 'hydrant' ? 4 : 11 });
-    }
-    // Steam vents in the road: they blow every few seconds
-    t.vents = [[0.1, 0.35], [0.165, -0.3], [0.345, 0], [0.47, 0.4], [0.53, -0.35], [0.8, 0.3], [0.86, -0.35], [0.95, 0.1]].map(([part, side], k) => ({ ...beside(part * N, side * road), angle: path[Math.round(part * N)].angle, r: 15, start: k * 1.3 }));
-  },
-  beyond: () => ink('#141030'),
-  paint(map, { along, blob, t }) {
-    const slab = [ink('#4c4870'), ink('#444068')], joint = ink('#2c2848'), R = t.road;
-    for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) map[y * SIZE + x] = x % 20 < 1 || y % 20 < 1 ? joint : slab[rough(x, y, 14) > 0.55 ? 1 : 0];
-    const tar = ink('#20203c'), tar2 = ink('#282848'), wet = ink('#343868'), dash = ink('#f0c848'), kerb = ink('#a8a0c8'), gutter = ink('#141428'), red = ink('#d83848'), white = ink('#f0e8f0');
-    const glows = ['#c83c90', '#38a0c8', '#d89840', '#7848c0'].map(ink);
-    along(R + 8, (x, y, side, far, p) => {
-      const d = Math.abs(side), inner = side * Math.sign(p.bend);
-      if (d > R + 5) return;
-      if (d > R) return Math.abs(p.bend) > 0.0042 && inner > 0 ? (Math.floor(far / 12) & 1 ? red : white) : far % 24 < 1.4 ? gutter : kerb;
-      if (d > R - 3) return gutter;
-      if (d < 2.2 && far % 44 < 22) return dash;
-      // Neon signs shining in the puddles
-      const pool = rough(x, y, 36) + rough(x, y, 9) * 0.22;
-      if (pool > 0.72) {
-        const c = glows[Math.floor(rough(x + 300, y + 90, 120) * 8) & 3], shine = rough(x, y, 5);
-        return pool > 0.78 && shine > 0.42 ? (shine > 0.66 ? blend(c, white, 0.3) : c) : blend(wet, c, 0.35);
+  sky: ['#04060e', '#050812', '#070a16', '#090c1a', '#0b0f20', '#0e1226', '#11162c', '#161a34', '#1c1e3c', '#242244'],
+  hills: cityHorizon, clouds: () => paintClouds(['#0a0e1c', '#101628', '#161c32']),
+  furnish(t, { place, road }) {
+    const { N, path, beside, pens, gate } = t, walk = 44, random = randomFrom(19);
+    // Two rings of buildings, inside and outside the loop, each with towers behind
+    const fronts = paintFronts(), ready = new Map(), looks = (kind) => { if (!ready.has(kind)) ready.set(kind, hazy(kind.art)); return ready.get(kind); };
+    const turns = CORNERS.slice(1), n = turns.length; // (the first point is only the start line, part way along a street)
+    t.walls = []; t.glints = [];
+    const ring = (m, back, kinds, size) => { // m = side of the road: 1 = right, the inside of the loop
+      const off = m * (road + walk + back), way = (k) => { const [a, b] = [turns[(k + n) % n], turns[(k + 1) % n]]; return [Math.sign(b[0] - a[0]), Math.sign(b[1] - a[1])]; };
+      const at = (k) => { const [ax, ay] = way(k - 1), [bx, by] = way(k), [x, y] = turns[k % n]; return [x + (-ay - by) * off, y + (ax + bx) * off]; }; // where two rows of buildings meet
+      for (let k = 0; k < n; k++) {
+        const [x1, y1] = at(k), [x2, y2] = at(k + 1), [dx, dy] = way(k), long = (x2 - x1) * dx + (y2 - y1) * dy, count = Math.max(1, Math.round(long / size)), w = long / count;
+        const nx = dy * m, ny = -dx * m; // facing the road
+        if (!back) { const a = [x1, y1], b = [x2, y2], c = [x1 - nx * 60, y1 - ny * 60], all = [a, b, c, [x2 - nx * 60, y2 - ny * 60]]; pens.push([Math.min(...all.map((p) => p[0])), Math.min(...all.map((p) => p[1])), Math.max(...all.map((p) => p[0])), Math.max(...all.map((p) => p[1]))]); }
+        for (let j = 0; j < count; j++) {
+          const kind = kinds[(k * 3 + j * 2 + (m > 0 ? 1 : 0) + (back ? 1 : 0)) % kinds.length], a = [x1 + dx * w * j, y1 + dy * w * j], b = [a[0] + dx * w, a[1] + dy * w], high = kind.high * (0.92 + random() * 0.16);
+          // (pictures read left to right for whoever faces them)
+          const [l, r] = m > 0 ? [b, a] : [a, b];
+          t.walls.push({ a: l, b: r, n: [nx, ny], high, arts: looks(kind) });
+          if (kind.glow) t.glints.push({ x: (a[0] + b[0]) / 2 + nx * 8, y: (a[1] + b[1]) / 2 + ny * 8, high: kind.at, color: kind.glow, wide: 34 });
+          // The sides show above a lower neighbour
+          for (const [p, s] of [[a, -1], [b, 1]]) if (!(j === 0 && s < 0) && !(j === count - 1 && s > 0)) {
+            const q = [p[0] - nx * 120, p[1] - ny * 120];
+            t.walls.push({ a: p, b: q, n: [dx * s, dy * s], high, arts: looks(fronts.side), tall: fronts.side.high });
+          }
+        }
       }
-      return rough(x, y, 3) > 0.76 ? tar2 : tar;
+    };
+    ring(1, 0, fronts.street, 260); ring(-1, 0, fronts.street, 260);
+    ring(1, 150, fronts.tower, 340); ring(-1, 190, fronts.tower, 340);
+    // Street lamps down both sides
+    t.lamps = [];
+    for (let k = 12; k < N - 8; k += 26) {
+      if (Math.abs(path[k].bend) > 0.001) continue;
+      const m = k % 52 === 12 ? 1 : -1, { x, y } = beside(k, m * (road + 16));
+      if (gate.some((g) => Math.hypot(g.x - x, g.y - y) < 60)) continue;
+      place('lamp', x, y, { angle: path[k].angle, scale: 1.7, solid: 5 });
+      t.lamps.push(beside(k, m * (road - 22)));
+      t.glints.push({ x, y, high: 156, color: '#f0c880', wide: 9 });
+    }
+    // Neon arrows light up every corner
+    for (let k = 0; k < N; k++) if (Math.abs(path[k].bend) > 0.0026 && Math.abs(path[(k + N - 1) % N].bend) <= 0.0026) {
+      const m = Math.sign(path[k].bend), { x, y } = beside(k + 17, -m * (road + 40));
+      place(m > 0 ? 'arrow-right' : 'arrow-left', x, y, { scale: 1.15, solid: 16, blink: 2.5 });
+      t.glints.push({ x, y, high: 74, color: m > 0 ? '#50e0f8' : '#f850a0', wide: 34 });
+    }
+    // A few late customers under umbrellas, and somewhere to buy a snack
+    for (const [part, m] of [[0.012, 1], [0.03, -1], [0.17, 1], [0.21, -1], [0.33, 1], [0.44, -1], [0.56, 1], [0.6, -1], [0.71, 1], [0.86, -1], [0.95, 1], [0.985, -1]]) {
+      const k = Math.round(part * N), { x, y } = beside(k, m * (road + 24));
+      if (Math.abs(path[k].bend) < 0.001 && t.things.every((o) => Math.hypot(o.x - x, o.y - y) > 40)) place('raincow', x, y, { scale: 0.62, angle: path[k].angle - m * TAU / 4 + (random() - 0.5) });
+    }
+    for (const [part, m] of [[0.1, -1], [0.52, 1], [0.8, -1]]) { const k = Math.round(part * N), { x, y } = beside(k, m * (road + 24)); if (Math.abs(path[k].bend) < 0.001) place('cart', x, y, { scale: 0.8, angle: path[k].angle - m * TAU / 4, solid: 14 }); }
+    // Steam vents in the road: they blow every few seconds
+    t.vents = [[0.115, 0.4], [0.33, -0.4], [0.53, 0.35], [0.61, -0.35], [0.9, 0.4]].map(([part, side], k) => ({ ...beside(part * N, side * road), r: 16, start: k * 1.3 }));
+  },
+  beyond: () => ink('#080a14'),
+  paint(map, { along, blob, all, dot, t }) {
+    const slab = [ink('#262a3c'), ink('#20243a')], joint = ink('#141826'), R = t.road;
+    all((x, y) => (x % 30 < 1.5 || y % 30 < 1.5 ? joint : slab[rough(x, y, 18) > 0.55 ? 1 : 0]));
+    const tar = ink('#12141f'), tar2 = ink('#181a28'), dash = ink('#988048'), kerb = ink('#4c5268'), gutter = ink('#0a0c14'), red = ink('#8c2838'), white = ink('#a8a4b4');
+    const wet = ink('#1a2236'), wet2 = ink('#212c44'), edge = ink('#2c3a54'), sheen = ink('#4c6080');
+    along(R + 12, (x, y, side, far, p) => {
+      const d = Math.abs(side), inner = side * Math.sign(p.bend);
+      if (d > R + 6) return;
+      if (d > R) return Math.abs(p.bend) > 0.0026 && inner > 0 ? (Math.floor(far / 16) & 1 ? red : white) : kerb;
+      if (d > R - 4) return gutter;
+      // Rain lying in the dips: dark, still water that catches a little of the sky
+      const pool = rough(x, y, 58) * 0.8 + rough(x + 400, y, 17) * 0.2;
+      if (pool > 0.6) return pool < 0.612 ? edge : rough(x * 0.5, y * 0.5, 7) > 0.84 ? sheen : pool > 0.7 ? wet2 : wet;
+      if (d < 2.6 && far % 64 < 32) return dash;
+      return rough(x, y, 4) > 0.74 ? tar2 : tar;
     });
-    const light = ink('#f8d890');
-    for (const l of t.lamps) blob(l.x, l.y, 46, (d, x, y, was) => (d > 1 ? undefined : blend(was, light, d < 0.55 ? 0.24 : 0.12)), 0.1);
-    const iron = ink('#787498'), slot = ink('#080818');
-    for (const v of t.vents) for (let a = -15; a <= 15; a++) for (let b = -15; b <= 15; b++) if (Math.hypot(a, b) < 15.5) map[Math.round(v.y + b) * SIZE + Math.round(v.x + a)] = Math.hypot(a, b) > 13 ? kerb : (a + 60) % 6 < 3 && Math.hypot(a, b) < 11 ? slot : iron;
+    const light = ink('#e0b868');
+    for (const l of t.lamps) blob(l.x, l.y, 88, (d, x, y, was) => (d > 1 ? undefined : blend(was, light, d < 0.35 ? 0.2 : d < 0.68 ? 0.13 : 0.07)), 0.06);
+    const iron = ink('#585c74'), slot = ink('#04040c');
+    for (const v of t.vents) blob(v.x, v.y, 17, (d, x, y) => (d > 1 ? undefined : d > 0.85 ? kerb : (x - v.x + 60) % 7 < 3.4 && d < 0.72 ? slot : iron), 0);
   },
 };
 
@@ -616,6 +730,7 @@ const spaceBackdrop = () => { // stars and glowing clouds, all the way around an
 };
 const MILKYWAY = {
   id: 'milkyway', name: 'MILKY WAY', road: 62, rough: 0.8, sheet: true, fall: true,
+  overhang: 9, // how far past the edge the middle of a kart can be before it drops: two wheels over is fine
   route: curve([
     [1300, 1780], [1000, 1800], [650, 1780], [320, 1640], [240, 1330], [420, 1100], [700, 1080], [860, 900], [760, 660], [480, 600], [270, 420], [420, 230], [760, 230], [1080, 330],
     [1230, 560], [1250, 860], [1180, 1150], [1330, 1380], [1560, 1300], [1600, 1020], [1560, 720], [1530, 440], [1680, 250], [1840, 400], [1850, 800], [1840, 1200], [1780, 1560], [1580, 1760],
