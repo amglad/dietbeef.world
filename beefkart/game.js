@@ -6,9 +6,9 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=11';
-import { AROUND, EDGE, LENS, LETTERS, SPACE, STEP, TRACKS, buildTrack, clamp, newCanvas, randomFrom, turnTo } from './tracks.js?v=11';
-const VERSION = '?v=11'; // raise all four (here, the two lines above, and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=12';
+import { AROUND, EDGE, LENS, LETTERS, SPACE, STEP, TRACKS, buildTrack, clamp, newCanvas, randomFrom, turnTo } from './tracks.js?v=12';
+const VERSION = '?v=12'; // raise all four (here, the two lines above, and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -122,6 +122,47 @@ export const mount = async (section) => {
     mapArt = art;
     if (skyStrip) paintSky();
   };
+  // Midnight Butcher changes as the race goes on. The rain gets heavier each lap. When
+  // you start the last one, lightning cuts the power: only headlights and a few
+  // flickering signs are left, and the meat locker opens up as a shortcut.
+  const storm = {};
+  const calmStorm = () => {
+    Object.assign(storm, { open: false, dark: 0, flash: 0, again: 0, next: 4, rain: 0.45, inside: 0, bolt: null });
+    for (const b of track.beefs || []) b.sway = b.swing = 0;
+  };
+  const strike = (strong) => { // lightning. (none for people who've asked for less motion)
+    if (calm) return;
+    storm.flash = strong; storm.again = 0.2;
+    storm.bolt = { angle: camera.angle + (Math.random() - 0.5) * 0.4, seed: Math.floor(Math.random() * 1e6), strong };
+  };
+  const weather = (dt) => {
+    if (!track.blackout) return;
+    const lap = you.lap, racing = mode === 'race' || mode === 'finish';
+    storm.rain += ((racing ? [0.45, 1, 1.8][lap - 1] : 0.45) - storm.rain) * Math.min(1, dt * 0.8);
+    if (racing && lap === LAPS && !storm.open) { storm.open = true; strike(1); storm.next = 5; }
+    storm.dark = storm.open ? Math.min(1, storm.dark + dt * 1.6) : 0;
+    storm.flash *= Math.exp(-dt * 4.5);
+    if (storm.again > 0 && (storm.again -= dt) <= 0 && storm.bolt) storm.flash = Math.max(storm.flash, storm.bolt.strong * 0.8); // it flickers once
+    if (racing && lap > 1 && (storm.next -= dt) < 0) { strike(storm.open ? 0.75 + Math.random() * 0.25 : 0.4); storm.next = (storm.open ? 3.5 : 6) + Math.random() * 4; }
+    // Eyes get used to the bright room, and to the dark again
+    storm.inside = clamp(storm.inside + (indoors(you) ? dt : -dt) * 3.5, 0, 1);
+    // Sides of beef swing, and swing more when someone drives into them
+    if (storm.open) for (const b of track.beefs) {
+      b.swing += (-b.sway * 26 - b.swing * 0.9) * dt; b.sway += b.swing * dt;
+      for (const k of field) if (k.up < 20 && Math.abs(b.y - k.y) < 11 && Math.abs(b.x + b.sway - k.x) < 13 + 6 * k.size && !(k.bumped > beat - 0.4)) {
+        k.bumped = beat; b.swing += Math.sign(b.x - k.x || 1) * 110;
+        if (!tough(k)) { k.vx *= 0.86; k.vy *= 0.86; k.vx -= Math.sign(b.x - k.x) * 30; }
+        for (let n = 0; n < 6; n++) bits.push({ x: b.x, y: b.y, up: 22, rise: 20 + Math.random() * 30, vx: k.vx * 0.5 + (Math.random() - 0.5) * 60, vy: k.vy * 0.5 + (Math.random() - 0.5) * 60, life: 0.4, size: 1.6, color: ['#f8f8f8', '#c8e8f0', '#d85060'][n % 3] });
+      }
+    }
+  };
+  // Shortcuts: a kart on one has "via", how far along the shortcut's own line it is
+  const indoors = (k) => !!track.short && storm.open && track.short.indoors(k.x, k.y);
+  const lineAt = (k, ahead) => { // the point this far ahead on the kart's way round
+    if (k.via === null) return pathAt(k.at + ahead);
+    const { path, to } = track.short, j = Math.round(k.via + ahead);
+    return j < path.length ? path[Math.max(0, j)] : pathAt(k.at - k.at % N + to + j - path.length);
+  };
   const ventOn = (v) => (beat + v.start) % VENT < VENT_ON;
 
   let W = 0, H = 0, horizon = 0, scale = 1;
@@ -212,23 +253,25 @@ export const mount = async (section) => {
         x: p.x - Math.sin(p.angle) * side, y: p.y + Math.cos(p.angle) * side, angle: p.angle, vx: 0, vy: 0,
         steer: 0, up: 0, rise: 0, drift: 0, charge: 0, boost: 0, held: false, turned: 0, stuck: 0,
         at: -4 - place * 4, done: 0, lap: 1, popped: 9,
+        via: null, asked: 0, bumped: -9,
         item: null, roll: 0, wait: 0, spin: 0, safe: 0, bell: 0, herd: 0, fall: 0, rescue: 0, slick: 0, laps: [], lane: side, wander: place * 1.7,
       });
     });
-    bits = []; spills = []; flying = []; raceTime = 0; record = null;
+    bits = []; spills = []; flying = []; raceTime = 0; record = null; calmStorm();
     for (const b of boxes) b.gone = 0; news = null; wrongWay = 0;
     rank();
     Object.assign(camera, { angle: you.angle, x: you.x - Math.cos(you.angle) * BEHIND, y: you.y - Math.sin(you.angle) * BEHIND });
   };
   // Who's winning: finishers by time, then everyone else by how far they've come
-  const progress = (k) => { const p = pathAt(k.at); return k.at + ((k.x - p.x) * Math.cos(p.angle) + (k.y - p.y) * Math.sin(p.angle)) / STEP; };
+  const alongShort = (k) => { const { path, from, to } = track.short; return k.at - k.at % N + from + k.via / path.length * (to - from); };
+  const progress = (k) => { if (k.via !== null) return alongShort(k); const p = pathAt(k.at); return k.at + ((k.x - p.x) * Math.cos(p.angle) + (k.y - p.y) * Math.sin(p.angle)) / STEP; };
   const rank = () => {
     order = field.map((k) => [k, k.done ? 1e9 - k.done : progress(k)]).sort((a, b) => b[1] - a[1]).map(([k]) => k);
   };
   const lapOf = (k) => clamp(Math.floor(k.at / N) + 1, 1, LAPS);
   const say = (text, color = '#f8d838', size = 2) => { news = { text, color, size, age: 0 }; }; // big words, for a moment
   const setBack = (k) => { // onto the track, where it last was, dropped from a little way up
-    const q = pathAt(k.at);
+    const q = lineAt(k, 0);
     Object.assign(k, { x: q.x, y: q.y, angle: q.angle, vx: 0, vy: 0, stuck: 0, up: 26, rise: 0, drift: 0, boost: 0 });
   };
   const speedOf = (k) => k.vx * Math.cos(k.angle) + k.vy * Math.sin(k.angle);
@@ -322,14 +365,14 @@ export const mount = async (section) => {
       const dx = o.x - k.x, dy = o.y - k.y, front = dx * cos + dy * sin;
       return o !== k && front > from && front < to && Math.abs(dy * cos - dx * sin) < wide;
     });
-    const straight = [4, 12, 20, 28].every((j) => Math.abs(pathAt(k.at + j).bend) < 0.003), bored = k.wait < -9;
+    const straight = [4, 12, 20, 28].every((j) => Math.abs(lineAt(k, j).bend) < 0.003), bored = k.wait < -9;
     const ready = { milk: near(-150, -15, 30), patty: near(25, 260, 9), sauce: straight, lasso: place > 0 && (order[place - 1].at - k.at) * STEP < 700, bell: true, herd: true }[k.item];
     if (ready || bored) useItem(k);
   };
   // Running with the herd: carried along the middle of the track
   const stampede = (k, dt) => {
     k.herd = Math.max(0.001, k.herd - dt);
-    const q = pathAt(k.at + 10), fast = Math.min(topSpeed * 1.5, Math.hypot(k.vx, k.vy) + 700 * dt);
+    const q = lineAt(k, 10), fast = Math.min(topSpeed * 1.5, Math.hypot(k.vx, k.vy) + 700 * dt);
     k.angle = turnTo(k.angle + turnTo(Math.atan2(q.y - k.y, q.x - k.x) - k.angle) * Math.min(1, dt * 8));
     k.vx = Math.cos(k.angle) * fast; k.vy = Math.sin(k.angle) * fast;
     k.x += k.vx * dt; k.y += k.vy * dt;
@@ -340,13 +383,24 @@ export const mount = async (section) => {
     k.late += dt;
     // Time's up, but the herd only lets go where the road ahead is straight enough to
     // take over. If that's a long way off, a gentle bend will do.
-    const eased = k.late > (track.fall && level.engine > 1 ? 5 : 2), room = Math.round(46 * Math.max(1, level.engine)), bend = (from, to) => { let most = 0; for (let j = from; j < to; j++) most = Math.max(most, Math.abs(pathAt(k.at + j).bend)); return most; };
+    const eased = k.late > (track.fall && level.engine > 1 ? 5 : 2), room = Math.round(46 * Math.max(1, level.engine)), bend = (from, to) => { let most = 0; for (let j = from; j < to; j++) most = Math.max(most, Math.abs(lineAt(k, j).bend)); return most; };
     const safe = eased ? bend(-2, 16) < 0.0035 && bend(16, 40) < 0.0056 : bend(-2, room) < (track.fall ? 0.0022 : 0.0027);
-    if (!safe || Math.abs(turnTo(pathAt(k.at + 4).angle - k.angle)) > 0.09) return;
+    if (!safe || Math.abs(turnTo(lineAt(k, 4).angle - k.angle)) > 0.09) return;
     const calmer = Math.min(1, topSpeed / fast); // back to a speed you can steer at
     Object.assign(k, { herd: 0, vx: k.vx * calmer, vy: k.vy * calmer, safe: 1.5 });
   };
   const followTrack = (k) => {
+    if (k.via === null && indoors(k)) { // just drove in
+      const { path } = track.short;
+      k.via = path.reduce((best, p, j) => (Math.hypot(p.x - k.x, p.y - k.y) < Math.hypot(path[best].x - k.x, path[best].y - k.y) ? j : best), 0);
+    }
+    if (k.via !== null) {
+      const { path } = track.short, d = (j) => (path[j] ? (path[j].x - k.x) ** 2 + (path[j].y - k.y) ** 2 : 1e9);
+      for (let tries = 0; tries < 12; tries++) if (d(k.via + 1) < d(k.via)) k.via++; else if (d(k.via - 1) < d(k.via)) k.via--; else break;
+      k.at = Math.round(alongShort(k));
+      // Out the other end, or not taking it after all
+      if (k.via >= path.length - 1 || (!indoors(k) && (k.player || d(k.via) > 130 ** 2))) k.via = null; else return;
+    }
     // Keep count of how far along the track the kart is
     for (let tries = 0; tries < 12; tries++) {
       const d = (j) => { const p = pathAt(j); return (p.x - k.x) ** 2 + (p.y - k.y) ** 2; };
@@ -380,7 +434,8 @@ export const mount = async (section) => {
     const cos = Math.cos(k.angle), sin = Math.sin(k.angle), input = k.spin > 0 ? STILL : k.input;
     let ahead = k.vx * cos + k.vy * sin, slide = k.vy * cos - k.vx * sin;
     const wet = track.pond && Math.hypot(k.x - track.pond.x, k.y - track.pond.y) < track.pond.r;
-    k.onRoad = Math.abs(offTrack(k.x, k.y)) < track.road + (track.overhang || 3);
+    k.onRoad = Math.abs(offTrack(k.x, k.y)) < track.road + (track.overhang || 3) || (storm.open && track.short?.covers(k.x, k.y));
+    const ice = indoors(k);
     if (track.fall && !k.onRoad && k.up === 0) { Object.assign(k, { fall: 0.001, rise: 20, spin: 0, boost: 0, drift: 0 }); return; }
     // Sauce on the road: no grip for a moment
     k.slick = Math.max(0, k.slick - dt);
@@ -417,11 +472,11 @@ export const mount = async (section) => {
     }
     k.steer += (input.steer - k.steer) * Math.min(1, dt * 10);
     const grip = Math.min(1, Math.abs(ahead) / 80) * Math.sign(ahead) * (1.2 - 0.3 * Math.max(0, ahead) / topSpeed);
-    const turn = k.drift ? (k.drift * 1.15 + k.steer * 0.9) * k.turning / TURNING : k.steer * k.turning * grip * (k.slick > 0 ? 0.8 : 1);
+    const turn = k.drift ? (k.drift * 1.15 + k.steer * 0.9) * k.turning / TURNING : k.steer * k.turning * grip * (k.slick > 0 ? 0.8 : 1) * (ice ? 0.92 : 1);
     k.angle = turnTo(k.angle + turn * dt);
     k.turned = turn;
     // Dirt is slippery: sideways motion dies away, slower while drifting
-    const kept = slide * Math.exp(-dt * (k.up > 0 ? 1 : k.slick > 0 ? 0.9 : k.drift ? 3 : 7));
+    const kept = slide * Math.exp(-dt * (k.up > 0 ? 1 : k.slick > 0 ? 0.9 : ice ? 2.2 : k.drift ? 3 : 7));
     ahead += Math.abs(slide - kept) * (k.drift ? 0.45 : 0.2);
     // (the kart's nose has turned, but its motion hasn't yet)
     k.vx = cos * ahead - sin * kept; k.vy = sin * ahead + cos * kept;
@@ -431,7 +486,7 @@ export const mount = async (section) => {
     // Dust, clods and sparks
     if (k.up === 0 && Math.abs(ahead) > 60 && Math.random() < dt * (k.slick > 0 ? 70 : k.drift && k.charge > 0.9 ? 110 : k.drift ? 60 : k.onRoad ? 12 : 26)) {
       const m = Math.random() < 0.5 ? -1 : 1, hot = k.drift && k.charge > 0.9;
-      const colors = wet ? ['#90d0f8', '#f8f8f8'] : hot ? ['#f8d838', '#f88020'] : k.slick > 0 ? (k.sauce === 'mustard' ? ['#f0b820', '#f8e890'] : ['#c81c20', '#f87058']) : k.onRoad ? track.dust : track.clods;
+      const colors = wet ? ['#90d0f8', '#f8f8f8'] : ice && !hot ? ['#f8f8f8', '#d0f0f8', '#a8d8f0'] : hot ? ['#f8d838', '#f88020'] : k.slick > 0 ? (k.sauce === 'mustard' ? ['#f0b820', '#f8e890'] : ['#c81c20', '#f87058']) : k.onRoad ? track.dust : track.clods;
       bits.push({ x: k.x - cos * 7 - sin * 7 * m, y: k.y - sin * 7 + cos * 7 * m, up: 1, rise: 18 + Math.random() * 26, vx: k.vx * 0.35 + (Math.random() - 0.5) * 30, vy: k.vy * 0.35 + (Math.random() - 0.5) * 30, life: 0.45 + Math.random() * 0.25, size: hot ? 1.4 : 1.6 + Math.random() * 2, color: colors[Math.floor(Math.random() * colors.length)] });
     }
   };
@@ -453,7 +508,7 @@ export const mount = async (section) => {
         const d = Math.hypot(dx, dy) || 1;
         if (d < room) bounce(k, dx / d, dy / d, room - d);
       }
-      for (const [x1, y1, x2, y2] of track.pens) {
+      for (const [x1, y1, x2, y2] of storm.open || !track.shutters ? track.pens : [...track.pens, ...track.shutters]) {
         const gaps = [k.x - (x1 - r), x2 + r - k.x, k.y - (y1 - r), y2 + r - k.y], least = Math.min(...gaps);
         if (least > 0) bounce(k, ...[[-1, 0], [1, 0], [0, -1], [0, 1]][gaps.indexOf(least)], least);
       }
@@ -489,12 +544,18 @@ export const mount = async (section) => {
       const dx = s.x - k.x, dy = s.y - k.y, front = dx * cos + dy * sin, side = dy * cos - dx * sin;
       if (front > 0 && front < 40 + 60 * level.engine && Math.abs(side) < 20) lane += (side > 0 ? -1 : 1) * 24;
     }
-    const p = pathAt(k.at + reach);
+    // Some of them take the shortcut, once there is one
+    if (storm.open && track.short && k.via === null && k.asked !== k.at - k.at % N + 1) {
+      const past = k.at % N - track.short.from;
+      if (past >= 0 && past < 8) { k.asked = k.at - k.at % N + 1; if (Math.random() < 0.6 && !k.herd) k.via = past; }
+    }
+    if (k.via !== null) lane *= 0.4;
+    const p = lineAt(k, reach);
     const rim = track.fall ? 26 : 16; // (well clear of the edge, if there's nothing beyond it)
     lane = clamp(lane + clamp(p.bend * 2600, -16, 16), -track.road + rim, track.road - rim); // cut corners a bit
     const want = Math.atan2(p.y + Math.cos(p.angle) * lane - k.y, p.x - Math.sin(p.angle) * lane - k.x);
     k.input.steer = clamp(turnTo(want - k.angle) * 3.2, -1, 1);
-    const bend = Math.max(...[4, 10, 16, 22].map((j) => Math.abs(pathAt(k.at + j).bend)));
+    const bend = Math.max(...[4, 10, 16, 22].map((j) => Math.abs(lineAt(k, j).bend)));
     k.input.brake = going > 120 && going * bend > k.turning * 0.96;
     k.input.gas = true;
     // Nobody gets out of sight: those far ahead of you ease off, stragglers hurry
@@ -721,7 +782,7 @@ export const mount = async (section) => {
       return;
     }
     if (MENUS.includes(mode) || mode === 'standings' || mode === 'podium') return;
-    beat += dt;
+    beat += dt; weather(dt);
     if (mode === 'ready' && clock > 3) { mode = 'race'; clock = 0; }
     if (mode !== 'ready') {
       for (const k of field) if (k.player && mode === 'race') { steerYou(); k.pace = 1; } else think(k, dt);
@@ -740,7 +801,7 @@ export const mount = async (section) => {
         const lap = lapOf(you);
         if (lap > you.lap || (you.done && you.laps.length < LAPS)) you.laps.push(you.done || crossed(you, you.lap));
         if (lap > you.lap) { you.lap = lap; if (lap === LAPS) say('FINAL LAP!'); else say(`LAP ${lap}`); }
-        const p = pathAt(you.at), forward = you.vx * Math.cos(p.angle) + you.vy * Math.sin(p.angle);
+        const p = lineAt(you, 0), forward = you.vx * Math.cos(p.angle) + you.vy * Math.sin(p.angle);
         wrongWay = forward < -40 && Math.cos(you.angle - p.angle) < 0 ? wrongWay + dt : 0;
         if (you.done) { mode = 'finish'; clock = 0; choice = 0; you.pace = 1; news = null; keys.clear(); fingers.clear(); show(); if (field.length < 2) clockIn(); }
       }
@@ -796,8 +857,8 @@ export const mount = async (section) => {
   // building hides; drawWall then paints them when their turn comes, far to near)
   let strips = new Float32Array(6 * 16384), used = 0;
   const roofs = new Float32Array(1024), depths = new Float32Array(1024); // the top of the nearest wall so far in each column, and how near it is
-  const planWall = ([ax, az, bx, bz], { arts, high, tall: whole = high }, far) => {
-    const start = used, near = 14, half = W / 2, art = arts[far < 620 ? 0 : far < 1300 ? 1 : 2], show = art.height * high / whole; // (only the bottom of a picture made for taller walls)
+  const planWall = ([ax, az, bx, bz], { arts, dark, hole, high, tall: whole = high }, far) => {
+    const start = used, near = 14, half = W / 2, size = far < 620 ? 0 : far < 1300 ? 1 : 2, art = (storm.open && dark || arts)[size], show = art.height * high / whole; // (only the bottom of a picture made for taller walls)
     let u1 = 0, u2 = art.width;
     if (az < near) { const t = (near - az) / (bz - az); ax += (bx - ax) * t; u1 = u2 * t; az = near; }
     if (bz < near) { const t = (near - bz) / (az - bz); bx += (ax - bx) * t; u2 += (u1 - u2) * t; bz = near; }
@@ -810,13 +871,13 @@ export const mount = async (section) => {
       let foot = Math.round(horizon + EYE * i * LENS);
       const tall = foot - top, roof = roofs[x], hidden = depths[x] > i;
       if (hidden && top >= roof) continue;
-      if (!hidden) { depths[x] = i; roofs[x] = Math.min(roof, top); } else roofs[x] = top;
+      if (hole) { /* see-through, so it hides nothing */ } else if (!hidden) { depths[x] = i; roofs[x] = Math.min(roof, top); } else roofs[x] = top;
       if (top < -tall * 0.1) { const skip = Math.floor(-top / tall * rows); from += skip; rows -= skip; top += Math.round(skip / show * tall); } // (skip what's above the screen)
       if (hidden && roof < foot) { const keep = Math.ceil((roof - top) / (foot - top) * rows); if (keep < 1) continue; foot = top + Math.round((foot - top) * keep / rows); rows = keep; }
       if (used + 6 > strips.length) break;
       strips[used++] = clamp(Math.floor(u), 0, art.width - 1); strips[used++] = from; strips[used++] = rows; strips[used++] = x; strips[used++] = top; strips[used++] = foot - top;
     }
-    return { art, from: start, to: used };
+    return { art, size, from: start, to: used };
   };
   const drawWall = ({ art, from, to }) => { for (let k = from; k < to; k += 6) pen.drawImage(art, strips[k], strips[k + 1], 1, strips[k + 2], strips[k + 3], strips[k + 4], 1, strips[k + 5]); };
   // Lights shining back from the wet street: long, broken streaks below each one
@@ -834,16 +895,116 @@ export const mount = async (section) => {
     }
   };
   const drawRain = () => {
-    const random = randomFrom(calm ? 1 : Math.floor(performance.now() / 45)), count = Math.round(W * H / 800);
+    const heavy = storm.rain, random = randomFrom(calm ? 1 : Math.floor(performance.now() / 45)), count = Math.round(W * H / 800 * heavy);
     for (let k = 0; k < count; k++) {
-      const long = 5 + random() * 11, x = random() * (W + 20) - 10, y = random() * (H + 20) - 20, thick = long > 14 ? 2 : 1;
+      const long = (5 + random() * 11) * (0.8 + heavy * 0.3), x = random() * (W + 20) - 10, y = random() * (H + 20) - 20, thick = long > 14 ? 2 : 1;
       pen.fillStyle = k % 3 ? 'rgb(150 175 215 / 0.3)' : 'rgb(200 220 245 / 0.42)';
       pen.fillRect(Math.round(x), Math.round(y), thick, Math.round(long / 2)); pen.fillRect(Math.round(x) - 1, Math.round(y + long / 2), thick, Math.round(long / 2));
     }
-    for (let k = 0; k < 26; k++) { // drops landing
+    for (let k = 0; k < 26 * heavy; k++) { // drops landing
       const y = horizon + 8 + random() ** 0.7 * (H - horizon - 8), x = random() * W, r = Math.max(1, Math.round((y - horizon) / 34));
       pen.fillStyle = 'rgb(170 195 230 / 0.5)'; pen.fillRect(Math.round(x - r), Math.round(y), r * 2, 1); pen.fillRect(Math.round(x), Math.round(y - 1 - r), 1, 1);
     }
+  };
+  // Lightning: the clouds light up, around a bolt with a few forks
+  const drawLightning = () => {
+    const { flash, bolt } = storm;
+    if (flash < 0.03) return;
+    pen.fillStyle = `rgb(150 170 230 / ${(flash * 0.5).toFixed(2)})`; pen.fillRect(0, 0, W, horizon);
+    if (flash < 0.3 || !bolt) return;
+    const random = randomFrom(bolt.seed), start = W / 2 + turnTo(bolt.angle - camera.angle) * LENS;
+    const fork = (x, y, end, thick) => {
+      while (y < end) {
+        const down = 5 + random() * 9, x2 = x + (random() - 0.5) * 20;
+        for (let j = 0; j < down; j++) { const at = Math.round(x + (x2 - x) * j / down); pen.fillStyle = '#90a8f0'; pen.fillRect(at - thick, Math.round(y + j), thick * 3, 1); pen.fillStyle = '#f8f8f8'; pen.fillRect(at, Math.round(y + j), thick, 1); }
+        x = x2; y += down;
+        if (thick > 1 && random() < 0.3) fork(x, y, y + 20 + random() * 26, 1);
+      }
+    };
+    fork(start, 0, horizon - 8, 2);
+  };
+  // The shortcut's ceiling, worked out like the floor
+  let roofArt = null;
+  const drawCeiling = (cos, sin) => {
+    const { x1, x2, y1, y2, high } = track.short, half = W / 2;
+    if (camera.x < x1 - 900 || camera.x > x2 + 900 || camera.y < y1 - 500 || camera.y > y2 + 500) return;
+    if (!roofArt || roofArt.pixels.width !== W || roofArt.pixels.height !== horizon) { const [art, brush] = newCanvas(W, horizon), pixels = new ImageData(W, horizon); roofArt = { art, brush, pixels, map: new Uint32Array(pixels.data.buffer) }; }
+    const { art, brush, pixels, map } = roofArt, middle = (x1 + x2) / 2;
+    map.fill(0);
+    for (let row = 0; row < horizon; row++) {
+      const far = (high - EYE) * LENS / (horizon - row - 0.5), wide = far / LENS;
+      if (far > 1700) break;
+      let x = camera.x + cos * far + sin * (half - 0.5) * wide, y = camera.y + sin * far - cos * (half - 0.5) * wide;
+      for (let k = row * W, end = k + W; k < end; k++, x -= sin * wide, y += cos * wide) {
+        if (x < x1 || x > x2 || y < y1 || y > y2) continue;
+        const side = Math.abs(x - middle), part = (y - y1) % 100;
+        map[k] = side < 9 && part < 62 ? 0xfff8f8f8 : side < 14 && part < 67 ? 0xfff8e8c8 : Math.abs(side - 36) < 2.5 ? 0xff685848 : part > 97 ? 0xffa88868 : 0xffc8a888; // tube lights, the rails the beef hangs from, and panels
+      }
+    }
+    brush.putImageData(pixels, 0, 0);
+    pen.drawImage(art, 0, 0);
+  };
+  // Darkness over everything, with the lights cut out of it
+  let night = null;
+  const drawNight = (see) => {
+    const deep = storm.dark * (1 - storm.inside) * (calm ? 0.72 : 0.8) * (1 - storm.flash * 0.8);
+    if (deep < 0.02) return;
+    if (!night || night[0].width !== W || night[0].height !== H) night = newCanvas(W, H);
+    const [art, brush] = night, half = W / 2;
+    brush.globalCompositeOperation = 'source-over'; brush.clearRect(0, 0, W, H);
+    brush.fillStyle = `rgb(5 6 16 / ${deep.toFixed(2)})`; brush.fillRect(0, 0, W, H);
+    brush.globalCompositeOperation = 'destination-out';
+    const glow = (x, y, wide, high, strong) => { // in three steps, brightest in the middle
+      for (const size of [1, 0.72, 0.45]) {
+        brush.fillStyle = `rgb(0 0 0 / ${strong})`;
+        const a = wide * size, b = Math.max(1, high * size);
+        for (let j = Math.round(-b); j <= b; j++) { const w = Math.round(a * Math.sqrt(Math.max(0, 1 - (j / b) ** 2))); if (w) brush.fillRect(Math.round(x) - w, Math.round(y) + j, w * 2, 1); }
+      }
+    };
+    // Your headlights: a beam along the road, reaching up a little to whatever it hits
+    const beam = [], turn = Math.tan(clamp(turnTo(you.angle - camera.angle), -1, 1));
+    if (mode !== 'finish') for (const [reach, spread, strong] of [[1300, 0.62, 0.42], [760, 0.48, 0.42], [420, 0.36, 0.42]]) {
+      brush.fillStyle = `rgb(0 0 0 / ${strong})`;
+      const top = reach > 1000 ? 44 : reach > 500 ? 26 : 12;
+      for (let y = horizon - top; y < H; y++) {
+        const far = y > horizon ? Math.min(reach, EYE * LENS / (y - horizon + 0.5)) : reach;
+        if (far < BEHIND + 4) break;
+        const w = LENS * (9 + spread * (far - BEHIND)) / far * (y < horizon ? Math.sqrt(1 - ((horizon - y) / top) ** 2) : 1), x = half + turn * LENS * (far - BEHIND) / far;
+        brush.fillRect(Math.round(x - w), y, Math.round(w * 2), 1);
+        if (reach < 1000 && far > BEHIND + 26) beam.push([Math.round(x - w), y, Math.round(w * 2)]);
+      }
+    }
+    // Everything else that shines, unless there's a building in the way
+    const shine = (x, y, up, wide, high, strong) => {
+      const [side, far] = see(x, y), near = LENS / far, at = half + side * near;
+      if (far < 24 || far > 1500 || at < -60 || at > W + 60 || depths[clamp(Math.round(at), 0, W - 1)] > 1 / far + 0.0002) return;
+      glow(at, horizon + (EYE - up) * near, wide * near, high * near, strong);
+    };
+    for (const k of field) {
+      shine(k.x, k.y, 10, k === you ? 30 : 20, k === you ? 24 : 16, 0.42);
+      if (k !== you) shine(k.x + Math.cos(k.angle) * 50, k.y + Math.sin(k.angle) * 50, 0, 36, 13, 0.4);
+    }
+    for (const b of boxes) if (b.gone <= 0) shine(b.x, b.y, 9, 15, 15, 0.45);
+    for (const t of track.things) if (t.name.startsWith('arrow') && (t.open || Math.sin(beat * 9 + t.x) + Math.sin(beat * 23 + t.y) > -0.9)) shine(t.x, t.y, 60, 46, 34, 0.5);
+    // Light pours out of the locker's doors
+    for (const d of track.doors) {
+      const [ax, az] = see(d.x1, d.y), [bx, bz] = see(d.x2, d.y), facing = (camera.y - d.y) * d.n > 0;
+      if (facing) shine((d.x1 + d.x2) / 2, d.y + d.n * 46, 0, 110, 40, 0.45);
+      if (!facing || Math.min(az, bz) < 14) continue;
+      const x1 = half + ax * LENS / az, x2 = half + bx * LENS / bz, from = Math.max(0, Math.round(Math.min(x1, x2))), to = Math.min(W, Math.round(Math.max(x1, x2)));
+      brush.fillStyle = '#000';
+      for (let x = from; x < to; x++) {
+        const near = (1 / az + (1 / bz - 1 / az) * clamp((x - x1) / (x2 - x1 || 1), 0, 1));
+        if (depths[x] > near + 0.0002) continue;
+        const top = Math.round(horizon + (EYE - d.high) * near * LENS); brush.fillRect(x, top, 1, Math.round(horizon + EYE * near * LENS) - top);
+      }
+    }
+    pen.drawImage(art, 0, 0);
+    // Headlights and lightning brighten what they fall on
+    pen.globalCompositeOperation = 'lighter';
+    pen.fillStyle = `rgb(34 30 20 / ${(storm.dark * (1 - storm.inside)).toFixed(2)})`; for (const [x, y, w] of beam) pen.fillRect(x, y, w, 1);
+    if (storm.flash > 0.03) { pen.fillStyle = `rgb(44 54 92 / ${(storm.flash * (1 - storm.inside)).toFixed(2)})`; pen.fillRect(0, 0, W, H); }
+    pen.globalCompositeOperation = 'source-over';
   };
   // The light under a UFO, y1 down to y2
   const drawBeam = (x, y1, y2, wide) => {
@@ -955,6 +1116,7 @@ export const mount = async (section) => {
   const drawMap = () => {
     const left = W - MAP - 16, top = 34;
     pen.drawImage(mapArt, left - 4, top - 4);
+    if (track.short && storm.open) track.short.path.forEach((p, k) => { if (k % 6 < 3) { const [x, y] = onMap(p); pen.fillStyle = '#58d8f8'; pen.fillRect(Math.round(left + x) - 1, Math.round(top + y) - 1, 2, 2); } }); // the shortcut
     for (const k of [...order].reverse()) if (k !== you) { const [x, y] = onMap(k); drawFace(k, left + x, top + y); }
     // Yours goes on top, in a yellow ring
     const [mx, my] = onMap(you), x = Math.round(left + mx), y = Math.round(top + my);
@@ -1245,6 +1407,7 @@ export const mount = async (section) => {
     else {
       around(track.clouds, horizon - 150 + Math.max(0, 110 - horizon) * 0.4 | 0, calm || track.still ? 0 : performance.now() / 700);
       around(track.hills, horizon - 62, 0);
+      if (track.blackout) drawLightning();
     }
     drawFloor(cos, sin);
 
@@ -1252,17 +1415,21 @@ export const mount = async (section) => {
     const list = [];
     const see = (x, y) => { const dx = x - camera.x, dy = y - camera.y; return [dy * cos - dx * sin, dx * cos + dy * sin]; }; // sideways, distance
     for (const t of track.things) {
+      if (t.open && !storm.open) continue; // (only there once the shortcut is)
       const [side, far] = see(t.x, t.y);
       if (far > 30 && far < 1700 && Math.abs(side) < far * W / 2 / LENS + 110 * Math.max(1, t.scale)) list.push({ far, side, thing: t });
     }
     for (const w of track.walls || []) {
+      if (w.inside && !storm.open) continue;
       if ((camera.x - w.a[0]) * w.n[0] + (camera.y - w.a[1]) * w.n[1] <= 0) continue; // its back
       const [ax, az] = see(...w.a), [bx, bz] = see(...w.b);
       if ((az < 14 && bz < 14) || Math.min(az, bz) > 2600) continue;
       const edge = (z) => Math.max(z, 14) * W / 2 / LENS + 4;
       if ((ax > edge(az) && bx > edge(bz)) || (ax < -edge(az) && bx < -edge(bz))) continue;
-      list.push({ far: (az + bz) / 2, wall: [ax, az, bx, bz], building: w });
+      list.push({ far: w.inside ? Math.max(az, bz) : (az + bz) / 2, wall: [ax, az, bx, bz], building: w }); // (inside, karts are always in front of the walls)
     }
+    // (the shortcut's ceiling goes over whatever's beyond the far door, and under everything nearer)
+    if (track.short && storm.open) { const { x1, x2, y1, y2 } = track.short, far = Math.max(...[[x1, y1], [x2, y1], [x1, y2], [x2, y2]].map((c) => see(...c)[1])); if (far > 0) list.push({ far: far + 1, ceiling: true }); }
     if (track.walls) {
       used = 0; roofs.fill(H); depths.fill(0);
       for (const w of list.filter((o) => o.wall).sort((a, b) => a.far - b.far)) w.plan = planWall(w.wall, w.building, w.far);
@@ -1280,7 +1447,7 @@ export const mount = async (section) => {
       if (far > 16 && k.rescue > 0) list.push({ far: far - 0.1, side, prop: { name: 'ufo', frame: Math.floor(clock * 9) % 3, scale: 0.5, lift: k.up + 30, beam: true } });
     }
     for (const b of bits) { const [side, far] = see(b.x, b.y); if (far > 45) list.push({ far, side, bit: b }); }
-    for (const s of track.glints || []) { const [side, far] = see(s.x, s.y); if (far > 40 && far < 1500) drawGlint(s, W / 2 + side * LENS / far, horizon + EYE * LENS / far, LENS / far); }
+    for (const s of track.glints || []) if (storm.open ? s.open : !s.open) { const [side, far] = see(s.x, s.y); if (far > 40 && far < 1500) drawGlint(s, W / 2 + side * LENS / far, horizon + EYE * LENS / far, LENS / far); }
     // Items: spills lie flat, so they go under everything
     for (const s of spills) { const [side, far] = see(s.x, s.y); if (far > 14 && far < 900) drawSpill(s, far, side); }
     const spinning = performance.now() / 1000;
@@ -1295,10 +1462,11 @@ export const mount = async (section) => {
     const gate = track.gate.map((g) => see(g.x, g.y)), gateFar = (gate[0][1] + gate[1][1]) / 2;
     if (Math.max(gate[0][1], gate[1][1]) > 14 && gateFar < 1500) list.push({ far: gateFar, gate });
     list.sort((a, b) => b.far - a.far);
-    for (const { far, side, thing, fence: rail, plan, gate: posts, kart, bit, prop, rope } of list) {
+    for (const { far, side, thing, fence: rail, plan, ceiling, gate: posts, kart, bit, prop, rope } of list) {
       if (posts) { drawGate(posts); continue; }
       if (rail) { drawFence(rail); continue; }
       if (plan) { drawWall(plan); continue; }
+      if (ceiling) { drawCeiling(cos, sin); continue; }
       const near = LENS / far, x = W / 2 + side * near, y = horizon + EYE * near;
       if (prop) {
         if (prop.beam) drawBeam(x, y - (prop.lift + 4) * near, y - (prop.lift - 26) * near, 15 * near);
@@ -1316,7 +1484,7 @@ export const mount = async (section) => {
           if (up < 0.9) drawSprite('cow1', Math.floor(time * 5 + thing.x) % 16, x, y, near * 0.5 * (up > 0.7 ? 1 - (up - 0.7) * 3 : 1), lift * up * near);
         }
         const frame = thing === track.mill ? Math.floor(performance.now() / 90) % 4 : thing.name === 'ufo' ? Math.floor(time * 6 + thing.x) % 3 : thing.spin ? Math.floor(time * 10 + thing.start) % n : thing.blink ? Math.floor(time * thing.blink * 3) % n : n > 1 ? ((Math.round((thing.angle - toward) / TAU * n) % n) + n) % n : 0;
-        drawSprite(thing.name, frame, x, y, near * thing.scale, lift * near);
+        drawSprite(thing.name, frame, x + (thing.sway || 0) * near, y, near * thing.scale, lift * near);
       } else if (kart) {
         let zoom = near * KART;
         if (Math.abs(zoom - 1) < 0.07) zoom = 1; // your own kart, always pixel for pixel
@@ -1340,7 +1508,12 @@ export const mount = async (section) => {
       }
     }
 
-    if (track.rain) drawRain();
+    if (track.rain && storm.inside < 0.5) drawRain();
+    if (storm.dark) {
+      drawNight(see);
+      // The signs that still work go on top of the dark
+      if (storm.inside < 1) for (const { building, plan } of list) if (building?.lit && (!building.flicker || Math.sin(beat * 7 * building.flicker) + Math.sin(beat * 3.1 + building.flicker) > 0.5)) drawWall({ ...plan, art: building.lit[plan.size] });
+    }
 
     // Words and buttons
     if ((you.boost > 0 || you.herd > 0) && mode === 'race' && !calm) drawStreaks(Math.min(1, Math.max(you.boost, you.herd) * 3));
@@ -1399,7 +1572,7 @@ export const mount = async (section) => {
       },
       karts, picks, saved, useItem, camera, go, begin, update, draw, offTrack, useTrack, enter, press, buttons, pickOption,
       get track() { return track; }, get N() { return N; }, get boxes() { return boxes; }, get field() { return field; }, get spills() { return spills; }, get flying() { return flying; }, get order() { return order; }, get news() { return news; }, get you() { return you; }, get cup() { return cup; }, get record() { return record; }, get size() { return [W, H]; }, get mode() { return mode; }, set mode(m) { mode = m; },
-      fetchSheet, sheets, stop() { running = false; },
+      storm, fetchSheet, sheets, stop() { running = false; },
     },
   };
 };

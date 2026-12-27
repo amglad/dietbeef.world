@@ -491,6 +491,14 @@ const umbrellaCow = () => [
   tube([0, 2, 58], [0, 2, 78], 32, (p) => (mod(Math.atan2(p[1] - 2, p[0]) / TAU * 8, 2) < 1 ? C.red : C.barn), 3), ball([0, 2, 79], [2, 2, 3], C.metal),
 ];
 
+const beefSide = () => { // half a cow on a hook: ribs and red meat on one side, fat on the other
+  const inside = (p, n) => (n[1] < -0.2 ? (p[2] > 34 && p[2] < 72 && mod(p[2] + Math.abs(p[0]) * 0.4, 7) < 2.4 ? C.cream : blotch(p, 4, 6) > 0.7 ? C.berry : C.red) : blotch(p, 6, 7) > 0.68 ? C.berry : C.cream);
+  return [
+    ball([0, 0, 82], [11, 9, 22], inside), ball([1, 0, 55], [16, 10, 25], inside), ball([-1, 0, 28], [14, 10, 18], inside), ball([9, 0, 16], [5, 5, 15], inside, [0, -14]),
+    tube([0, 0, 100], [0, 0, 116], 3, C.cream), tube([0, 0, 112], [0, 0, 136], 1.4, C.metal),
+  ];
+};
+
 // ---- Milky Way: up in space ----
 const S = { cheese: ramp('#f4c440'), hole: ramp('#cc8c20'), meat: ramp('#a4583c'), meat2: ramp('#78382c'), onion: ramp('#e8c0f0'), hull: ramp('#a8b8d8'), dome: ramp('#78e8d8'), rim: ramp('#7c58c8') };
 const HOLES = [[-26, -46, 24, 15], [22, -52, 10, 12], [4, -50, -34, 14], [-44, -34, -12, 12], [40, -36, 34, 13], [44, -34, -20, 10], [-8, -40, 48, 11], [-34, -28, -44, 9], [-12, -60, -6, 7]];
@@ -706,6 +714,7 @@ add('pie', once(pie()), { w: 86, h: 48, base: 13 });
 onSheet = 'butcher';
 add('lamp', turns(streetLamp(), 8), { w: 60, h: 106, base: 4 });
 add('cart', turns(foodCart(), 16), { w: 70, h: 92, base: 14 });
+add('beef', turns(beefSide(), 8), { w: 48, h: 142, base: 4 });
 add('raincow', turns(umbrellaCow(), 16), { w: 72, h: 100, base: 12 });
 onSheet = 'milkyway';
 add('moon', once(cheeseMoon()), { w: 126, h: 126, base: 2, sizes: [1, 0.5] });
