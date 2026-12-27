@@ -674,7 +674,7 @@ const add = (name, frames, { w, h, base = 6, pitch = 16, sizes = [1, 0.5, 0.25] 
 };
 const turns = (shapes, n) => Array.from({ length: n }, (_, k) => ({ shapes, yaw: k * 360 / n }));
 
-for (const r of RACERS) add(r.file, turns(sitting(r), 16), { w: 60, h: 62, base: 8, pitch: 8, sizes: [1] });
+for (const r of RACERS) add(r.file, turns(sitting(r), 16), { w: 60, h: 78, base: 8, pitch: 8, sizes: [1] });
 // Little faces for the map and the results
 for (const r of RACERS) add(`${r.file}-face`, [{ shapes: raised(cowHead(r), -29), yaw: 180 }], { w: 58, h: 38, base: 2, pitch: 4, sizes: [0.38] });
 // For the time trials button. (y is toward the back, so the dial is at the front)
@@ -697,7 +697,7 @@ add('box', Array.from({ length: 8 }, (_, k) => ({ shapes: crate(), yaw: k * 11.2
 // Every cow in every kart, 32 angles each. Each pairing is its own small file, so
 // the game only loads the ones it needs. All are laid out alike: 8 to a row at full
 // size, then 16 to a row at half size, then 32 to a row at quarter size.
-const CELL = { w: 88, h: 88, base: 14 };
+const CELL = { w: 88, h: 96, base: 14 };
 const wanted = isMainThread ? process.argv.slice(2) : workerData.wanted;
 const pairs = RACERS.flatMap((r) => KARTS.filter((k) => !wanted.length || wanted.includes(r.file) || wanted.includes(k.file)).map((k) => ({ file: `${r.file}-${k.file}`, shapes: racer(r, k), arts: [] })));
 for (const pair of pairs) for (const [n, z] of [1, 0.5, 0.25].entries()) for (let k = 0; k < 32; k++) {
@@ -809,6 +809,8 @@ for (const [name, { placed, y, rowH }] of Object.entries(sheets)) {
   writeFileSync(new URL(name === 'main' ? 'sprites.png' : `sprites-${name}.png`, here), png(sheet));
   console.log(`${name}: ${sheet.w}x${sheet.h}`);
 }
+mkdirSync(new URL('karts/', here), { recursive: true });
+for (const pair of pairs) writeFileSync(new URL(`karts/${pair.file}.png`, here), png(assemble(CELL.w * 8, CELL.h * 5.25, pair.arts)));
 writeFileSync(new URL('sprites.js', here), `// Made by make-sprites.mjs: where each picture sits in sprites.png\nexport const RACERS = ${JSON.stringify(RACERS.map(({ name, file, drives, size }) => ({ name, file, drives, size })))};\nexport const KARTS = ${JSON.stringify(KARTS.map(({ name, file }) => ({ name, file })))};\nexport const CELL = ${JSON.stringify(CELL)}; // one full-size picture in karts/\nexport const SPRITES = ${JSON.stringify(info)};\n`);
 // The homepage's cow, seen from the front corner. Each pixel is saved as a 9x9
 // square, so browsers can shrink and tilt it without blurring.

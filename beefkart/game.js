@@ -6,9 +6,9 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=20';
-import { AROUND, EDGE, LENS, LETTERS, SPACE, STEP, TRACKS, buildTrack, clamp, newCanvas, randomFrom, turnTo } from './tracks.js?v=20';
-const VERSION = '?v=20'; // raise all four (here, the two lines above, and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=21';
+import { AROUND, EDGE, LENS, LETTERS, SPACE, STEP, TRACKS, buildTrack, clamp, newCanvas, randomFrom, turnTo } from './tracks.js?v=21';
+const VERSION = '?v=21'; // raise all four (here, the two lines above, and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -618,7 +618,7 @@ export const mount = async (section) => {
   // Where things sit on the select screens, in game pixels
   const tall = () => H > W;
   const cowSpots = () => {
-    const w = Math.min(64, Math.floor((W - 16) / 4)), h = tall() ? clamp(Math.floor((H - 232) / 2), 60, 66) : Math.min(67, Math.floor((H - 78) / 2)), x = Math.round((W - w * 4) / 2), y = tall() ? 40 : 28;
+    const w = Math.min(64, Math.floor((W - 16) / 4)), h = tall() ? clamp(Math.floor((H - 252) / 2), 60, 66) : Math.min(67, Math.floor((H - 78) / 2)), x = Math.round((W - w * 4) / 2), y = tall() ? 40 : 28;
     return RACERS.map((_, k) => ({ id: 'cow', pick: k, x: x + (k % 4) * w + 1, y: y + (k >> 2) * h + 1, w: w - 2, h: h - 2 }));
   };
   const kartSpots = () => {
@@ -1396,7 +1396,6 @@ export const mount = async (section) => {
     spreadCloth();
     const middle = W / 2, spin = calm ? 0 : clock, cow = RACERS[picks.cow], kart = KARTS[picks.kart];
     const title = { type: 'PICK A MODE', level: 'PICK A SPEED', cow: 'PICK A COW', kart: 'PICK A KART', track: 'PICK A TRACK' }[mode];
-    write(title, middle, tall() ? 12 : 6, { size: 2, color: '#f8d838' });
     if (mode === 'track') drawTracks();
     else if (mode === 'type') {
       for (const s of spots()) {
@@ -1430,7 +1429,7 @@ export const mount = async (section) => {
       if (tall()) {
         const y = H - 88;
         drawShadow(middle, y - 6, 36);
-        drawSprite(cow.file, (7 + Math.floor(spin * 9)) % 16, middle, y, y - below > 104 ? 2 : 1);
+        drawSprite(cow.file, (7 + Math.floor(spin * 9)) % 16, middle, y, y - below >= 124 ? 2 : 1);
         write(cow.name, middle, H - 80, { size: 1, color: '#f8d838' });
         drawStats(STATS[cow.file], Math.round(middle - STATS_WIDTH / 2), H - 67);
       } else {
@@ -1455,6 +1454,7 @@ export const mount = async (section) => {
       write(kart.name, x + STATS_WIDTH / 2, y, { color: '#f8d838' });
       drawStats(points(cow.file, kart.file), x, y + 13);
     }
+    write(title, middle, tall() ? 12 : 6, { size: 2, color: '#f8d838' }); // (last, so tall horns don't cover it)
     for (const b of buttons()) drawButton(b);
   };
   const drawSteak = (x, y, done) => { // a little T-bone, cooked to match
