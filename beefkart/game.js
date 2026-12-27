@@ -6,9 +6,9 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=15';
-import { AROUND, EDGE, LENS, LETTERS, SPACE, STEP, TRACKS, buildTrack, clamp, newCanvas, randomFrom, turnTo } from './tracks.js?v=15';
-const VERSION = '?v=15'; // raise all four (here, the two lines above, and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=16';
+import { AROUND, EDGE, LENS, LETTERS, SPACE, STEP, TRACKS, buildTrack, clamp, newCanvas, randomFrom, turnTo } from './tracks.js?v=16';
+const VERSION = '?v=16'; // raise all four (here, the two lines above, and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -900,10 +900,11 @@ export const mount = async (section) => {
   // One side of a building: a flat picture hung up in perspective, column by column
   // (planWall works out the columns, nearest wall first, leaving out whatever a nearer
   // building hides; drawWall then paints them when their turn comes, far to near)
+  const flashing = () => (calm ? 1 : Math.floor(beat * 6) % 3); // which of three arrows is lit
   let strips = new Float32Array(6 * 16384), used = 0;
   const roofs = new Float32Array(1024), depths = new Float32Array(1024); // the top of the nearest wall so far in each column, and how near it is
-  const planWall = ([ax, az, bx, bz], { arts, dark, hole, high, tall: whole = high }, far) => {
-    const start = used, near = 14, half = W / 2, size = far < 620 ? 0 : far < 1300 ? 1 : 2, art = (storm.open && dark || arts)[size], show = art.height * high / whole; // (only the bottom of a picture made for taller walls)
+  const planWall = ([ax, az, bx, bz], { arts, dark, frames, hole, high, tall: whole = high }, far) => {
+    const start = used, near = 14, half = W / 2, size = far < 620 ? 0 : far < 1300 ? 1 : 2, art = (storm.open && (frames ? frames[flashing()] : dark) || arts)[size], show = art.height * high / whole; // (only the bottom of a picture made for taller walls)
     let u1 = 0, u2 = art.width;
     if (az < near) { const t = (near - az) / (bz - az); ax += (bx - ax) * t; u1 = u2 * t; az = near; }
     if (bz < near) { const t = (near - bz) / (az - bz); bx += (ax - bx) * t; u2 += (u1 - u2) * t; bz = near; }
@@ -1571,6 +1572,7 @@ export const mount = async (section) => {
       drawNight(see);
       // The signs that still work go on top of the dark
       if (storm.inside < 1) for (const { building, plan } of list) if (building?.lit && (!building.flicker || Math.sin(beat * 7 * building.flicker) + Math.sin(beat * 3.1 + building.flicker) > 0.5)) drawWall({ ...plan, art: building.lit[plan.size] });
+      for (const { building, plan } of list) if (building?.litFrames && camera.y > building.litPast) drawWall({ ...plan, art: building.litFrames[flashing()][plan.size] });
     }
 
     // Words and buttons

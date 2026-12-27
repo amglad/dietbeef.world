@@ -683,8 +683,18 @@ const paintFronts = (power = true) => {
     if (hole) pen.clearRect(0, 60 - DOOR.high / TEXEL, w, 60);
     return art;
   };
+  // Across the street from the way out: big arrows on the building, lighting up in turn
+  const turn = (beat) => ({ box, w, g }) => {
+    if (beat !== null) { box('#080a14', 6, g - 24, w - 12, 58); box('#1c2438', 8, g - 22, w - 16, 54); }
+    for (let k = 0; k < 3; k++) for (let v = -20; v <= 20; v++) {
+      const x = 32 + k * 32 - Math.abs(v), on = beat === null ? null : k === beat;
+      box(on === null ? DEAD[0] : on ? '#50e0f8' : '#186078', x, g + 5 + v, 13, 1); if (on) box('#e0f8f8', x + 4, g + 5 + v, 5, 1);
+    }
+  };
+  const arrows = (beat, only) => front(10, 260, 340, '#222a3c', '#343e54', { step: 20, rise: 26, shop: dim, neon: turn(beat), only });
   const shut = front(8, 260, 300, '#263044', '#3a465c', { step: 200, shop: locker, neon: lockerSign });
   return {
+    arrows: { off: arrows(null), on: [0, 1, 2].map((k) => arrows(k)), lit: [0, 1, 2].map((k) => arrows(k, true)) },
     locker: { shut, open: wayIn(shut), lit: front(8, 260, 300, '', '', { neon: lockerSign, only: true }), out: wayIn(front(9, 260, 300, '#263044', '#3a465c', { step: 200, shop: locker })), outLit: front(9, 260, 300, '', '', { neon: doorLight, only: true }), blade: blade(false), bladeLit: blade(true, false), frost: [1, 2, 3, 4].map((k) => frost(k, 316)), frostEnd: frost(5, DOOR.wide, true) },
     street: [
       { art: front(1, 260, 330, '#30202c', '#443040', { brick: true, shop: butcher, neon: name('MEATS', ...PINK) }), lit: () => front(1, 260, 330, '', '', { neon: name('MEATS', ...PINK), only: true }), high: 330, glow: PINK[0], at: 104 },
@@ -743,9 +753,14 @@ const BUTCHER = {
         }
         // Where each building starts and ends along the street
         const lots = Array.from({ length: count }, (_, j) => [long * j / count, long * (j + 1) / count]);
-        if (crosses && !back) {
+        const facing = m < 0 && !back && dy === 0 && Math.abs(y1 - foot - 236) < 4; // the building across from the way out
+        if ((crosses || facing) && !back) {
           const from = (doorAt - 130 - x1) * dx, [s, e] = dx > 0 ? [from, from + 260] : [from - 260, from], fill = (a, b) => { const c = Math.max(1, Math.round((b - a) / size)); return Array.from({ length: c }, (_, j) => [a + (b - a) * j / c, a + (b - a) * (j + 1) / c]); };
           lots.splice(0, count, ...fill(0, s), ...fill(e, long));
+          if (facing) { // (seen from the street, so left is east)
+            const { arrows } = unlit, on = arrows.on.map((art) => hazy(art, 0));
+            t.walls.push({ a: [doorAt + 130, y1], b: [doorAt - 130, y1], n: [nx, ny], high: 340, arts: hazy(fronts.arrows.off), dark: on[0], frames: on, litFrames: arrows.lit.map((art) => hazy(art, 0)), litPast: foot - 60 });
+          }
         }
         for (const [j, [start, end]] of lots.entries()) {
           const w = end - start;
