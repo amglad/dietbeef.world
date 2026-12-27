@@ -7,24 +7,33 @@ import { createRequire } from 'node:module';
 import { writeFileSync } from 'node:fs';
 
 const { chromium } = createRequire(execSync('npm root -g').toString().trim() + '/')('playwright');
-const SPOTS = { farm: 100, cookout: 560, butcher: 30, milkyway: 895 }; // where along the lap to look from
+// One staged scene for each track, drawn pixel for pixel at the size it's shown. at, turn =
+// where along the lap the camera is, and which way it looks. The karts drive toward it:
+// at 140 away they're drawn at exactly half size, at 280 a quarter, so they stay sharp
+const SCENES = {
+  farm: { at: 635, turn: 0.12, cast: [{ cow: 'dietbeef', kart: 'classic', far: 140, across: -14, face: -0.5 }, { cow: 'patty', kart: 'burger', far: 280, across: 30, face: -0.3 }] },
+  cookout: { at: 98, turn: 0.08, cast: [{ cow: 'patty', kart: 'burger', far: 140, across: -4, face: -0.5 }, { cow: 'slider', kart: 'grill', far: 280, across: -48, face: -0.4 }] },
+  butcher: { at: 186, cast: [{ cow: 'sirloin', kart: 'classic', far: 140, across: 10, face: 0.5 }, { cow: 'brisket', kart: 'grill', far: 280, across: -34, face: 0.4 }] },
+  milkyway: { at: 854, comet: [420, 48, 1.3], cast: [{ cow: 'slider', kart: 'milk', far: 140, across: -12, face: -0.5 }, { cow: 'tbone', kart: 'classic', far: 280, across: 26, face: -0.4 }] },
+};
 const browser = await chromium.launch(), page = await browser.newPage({ viewport: { width: 1000, height: 760 } });
 await page.goto('http://localhost:8123/site.webmanifest'); // any page at this address will do
-const url = await page.evaluate(async (spots) => {
+const url = await page.evaluate(async (scenes) => {
   document.body.innerHTML = '<section id="stage" style="position:fixed;inset:0;display:flex;flex-direction:column;padding:10px;row-gap:10px"><canvas></canvas><a class="back">back</a></section>';
   const { mount } = await import('/beefkart/game.js?previews'), stage = document.getElementById('stage'), { open, debug } = await mount(stage);
   open(); debug.stop();
-  const W = 132, H = 66, sheet = document.createElement('canvas'), pen = sheet.getContext('2d');
-  sheet.width = W; sheet.height = H * 4;
+  const wait = async (ready) => { while (!ready()) await new Promise((r) => setTimeout(r, 20)); };
+  const w = 132, h = 66, sheet = document.createElement('canvas'), pen = sheet.getContext('2d');
+  sheet.width = w; sheet.height = h * 4;
   let k = 0;
-  for (const [id, at] of Object.entries(spots)) {
-    if (id !== 'farm') { debug.fetchSheet({ id, sheet: true }); while (!debug.sheets[id]) await new Promise((r) => setTimeout(r, 20)); }
-    debug.useTrack(id); debug.picture(at);
-    const from = stage.querySelector('canvas'), wide = 264, high = 132, top = Math.round(from.height * 0.4) - 72; // the middle, at half size
-    pen.imageSmoothingEnabled = true; pen.imageSmoothingQuality = 'high';
-    pen.drawImage(from, (from.width - wide) >> 1, top, wide, high, 0, H * k++, W, H);
+  for (const [id, { comet, ...scene }] of Object.entries(scenes)) {
+    if (id !== 'farm') { debug.fetchSheet({ id, sheet: true }); await wait(() => debug.sheets[id]); }
+    for (const { cow, kart } of scene.cast) await wait(() => debug.pairing(cow, kart));
+    debug.useTrack(id);
+    const set = comet && (({ shower, spot }) => shower.push({ ...spot(comet[0], comet[1]), time: comet[2], scale: 0.8 }));
+    pen.putImageData(debug.picture({ ...scene, w, h, sky: 35, eye: 18, set }), 0, h * k++);
   }
   return sheet.toDataURL();
-}, SPOTS);
+}, SCENES);
 writeFileSync(new URL('previews.png', import.meta.url), Buffer.from(url.split(',')[1], 'base64'));
 await browser.close();

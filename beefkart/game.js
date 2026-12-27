@@ -6,9 +6,9 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=22';
-import { AROUND, EDGE, LENS, LETTERS, SPACE, STEP, TRACKS, buildTrack, clamp, newCanvas, randomFrom, turnTo } from './tracks.js?v=22';
-const VERSION = '?v=22'; // raise all four (here, the two lines above, and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=23';
+import { AROUND, EDGE, LENS, LETTERS, SPACE, STEP, TRACKS, buildTrack, clamp, newCanvas, randomFrom, turnTo } from './tracks.js?v=23';
+const VERSION = '?v=23'; // raise all four (here, the two lines above, and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -52,7 +52,7 @@ const VENT = 3.6, VENT_ON = 1.3; // steam vents: seconds between blasts, and how
 const BELL_TIME = 7, HERD_TIME = 3.2, SAUCE_TIME = 1.7;
 
 // ---- The camera ----
-const EYE = 34;            // height above the ground
+let EYE = 34;              // height above the ground
 const BEHIND = 70;         // distance behind your kart
 const KART = 0.35;         // farm units per kart pixel (LENS / BEHIND * KART = 1: your kart is drawn pixel for pixel)
 const TAU = Math.PI * 2;
@@ -1402,15 +1402,20 @@ export const mount = async (section) => {
     for (const s of trackSpots()) {
       const on = s.pick === picks.track, { name, id } = TRACKS[s.pick], best = type() === 'trial' && bestTimes(id)[0], high = tall();
       box(s, on);
-      const w = high ? 92 : s.w - 6, h = s.h - (high ? 8 : 18), PW = previews.width, PH = previews.height / TRACKS.length;
-      pen.drawImage(previews, (PW - w) >> 1, s.pick * PH + ((PH - h) >> 1), w, h, s.x + 3, s.y + 3, w, h);
+      const w = Math.min(previews.width, s.w - (high ? 58 : 6)), h = s.h - (high ? 8 : 18), PW = previews.width, PH = previews.height / TRACKS.length;
+      pen.drawImage(previews, (PW - w) >> 1, (s.pick + 1) * PH - h, w, h, s.x + 3, s.y + 3, w, h);
       if (high) {
-        const lines = name.split(' '), x = s.x + 95 + (s.w - 95) / 2, y = s.y + s.h / 2 - 5 * lines.length - (best ? 6 : 0);
+        const lines = name.split(' '), x = s.x + (w + 3 + s.w) / 2, y = s.y + s.h / 2 - 5 * lines.length - (best ? 6 : 0);
         lines.forEach((line, k) => write(line, x, y + k * 10, { color: PLAIN }));
         if (best) write(timeText(best.time, 2), x, y + lines.length * 10 + 3, { color: RED });
       } else {
         write(name, s.x + s.w / 2, s.y + s.h - 14, { color: PLAIN });
-        if (best) write(`BEST ${timeText(best.time, 2)}`, s.x + s.w / 2, s.y + h - 9, { color: '#f8d838' });
+        if (best) { // your best time, on a tag in the corner
+          const time = lettering(timeText(best.time, 2), RED, 1), wide = time.width + 5;
+          pen.fillStyle = '#180c1c'; pen.fillRect(s.x + s.w - 4 - wide, s.y + 3, wide + 1, 13);
+          pen.fillStyle = '#f0e8e0'; pen.fillRect(s.x + s.w - 3 - wide, s.y + 3, wide, 12);
+          pen.drawImage(time, s.x + s.w - wide, s.y + 9 - (time.height >> 1));
+        }
       }
     }
   };
@@ -1690,11 +1695,24 @@ export const mount = async (section) => {
     close() { running = false; document.documentElement.classList.remove('playing'); keys.clear(); fingers.clear(); canvas.style.cursor = ''; },
     // For testing from the browser's console
     debug: {
-      picture(ahead) { // for make-previews.mjs: the road at this point of the lap, with nothing in the way
-        const p = pathAt(ahead);
-        Object.assign(camera, { angle: p.angle, x: p.x, y: p.y }); bits = []; field = []; mode = 'view'; draw();
-        field = karts; reset();
+      // For make-previews.mjs: a small picture of a scene. at, side, turn = where the
+      // camera is and which way it looks (0 = along the track), eye = how high it is.
+      // Each kart is so far from the camera, so far sideways, and turned from facing it
+      picture({ at, side = 0, turn = 0, eye = 20, w, h, sky, cast = [], set }) {
+        const was = EYE, p = track.beside(at, side), angle = track.path[Math.round(at) % N].angle + turn;
+        [W, H, horizon, EYE] = [w, h, sky, eye];
+        Object.assign(canvas, { width: W, height: H }); pen.imageSmoothingEnabled = false;
+        floor = new ImageData(W, H - horizon); floorPixels = new Uint32Array(floor.data.buffer); paintSky();
+        Object.assign(camera, { angle, x: p.x, y: p.y }); bits = []; spills = []; flying = []; shower = []; mode = 'view';
+        const spot = (far, across) => ({ x: p.x + Math.cos(angle) * far - Math.sin(angle) * across, y: p.y + Math.sin(angle) * far + Math.cos(angle) * across });
+        field = cast.map(({ cow, kart, far, across = 0, face = 0, ...rest }, k) => ({ ...karts[k], cow, kart, size: RACERS.find((r) => r.file === cow).size, vx: 99, vy: 0, up: 0, spin: 0, safe: 0, bell: 0, herd: 0, fall: 0, rescue: 0, boost: 0, steer: 0, drift: 0, onRoad: true, ...spot(far, across), angle: angle + Math.PI + face, ...rest }));
+        set?.({ spot, bits, shower, storm, track });
+        draw();
+        const image = pen.getImageData(0, 0, W, H);
+        EYE = was; field = karts; measure(); reset();
+        return image;
       },
+      pairing,
       karts, picks, saved, useItem, camera, go, begin, update, draw, offTrack, useTrack, enter, press, buttons, pickOption,
       get track() { return track; }, get N() { return N; }, get boxes() { return boxes; }, get field() { return field; }, get spills() { return spills; }, get flying() { return flying; }, get order() { return order; }, get news() { return news; }, get you() { return you; }, get cup() { return cup; }, get record() { return record; }, get size() { return [W, H]; }, get mode() { return mode; }, set mode(m) { mode = m; },
       storm, fetchSheet, sheets, stop() { running = false; },
