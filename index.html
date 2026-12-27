@@ -220,17 +220,7 @@
     .beer { bottom: 10%; width: calc(var(--u) * 0.4); }
     .bigmono { top: 8%; width: calc(var(--u) * 0.82); }
     .dishwasher { top: 16%; width: calc(var(--u) * 0.64); }
-    /* Blank stand-ins for objects still to come */
-    .placeholder span {
-      display: block;
-      box-sizing: border-box;
-      height: 100%;
-      border: 2px dashed rgb(255 255 255 / 0.85);
-      border-radius: 18px;
-      background: rgb(255 255 255 / 0.22);
-    }
-    .blank-1 { top: 38%; width: calc(var(--u) * 0.55); height: calc(var(--u) * 0.55); }
-    .blank-1 span { border-radius: 50%; }
+    .beefkart { top: 32%; width: calc(var(--u) * 0.78); }
     .metalcow { top: 22%; width: calc(var(--u) * 1.1); }
     .glass-object { bottom: 12%; width: calc(var(--u) * 0.75); }
     .contact { top: 30%; width: calc(var(--u) * 0.85); }
@@ -407,6 +397,23 @@
       text-shadow: 0 1px 6px rgb(0 0 0 / 0.35);
     }
 
+    /* The racing game fills the whole screen */
+    .game {
+      padding: 0 0 env(safe-area-inset-bottom, 0px); /* the game reads this, to keep its buttons clear of the iPhone's home bar */
+      overflow: hidden;
+      background: #50a030;
+      touch-action: none;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .game canvas { position: absolute; left: 0; top: 0; image-rendering: pixelated; }
+    .game .loading { position: relative; margin: 0; }
+    .game.ready .loading { display: none; }
+    .product.game .back { bottom: calc(env(safe-area-inset-bottom, 0px) + 3vh); }
+    .game.driving .back { visibility: hidden; }
+
     /* A single picture in place of a sliding row */
     .hero {
       width: min(86vw, 52vh * 1.43, 560px);
@@ -466,8 +473,7 @@
     <h1><img class="logo" src="/images/logo.webp" width="1600" height="843" alt="diet beef"></h1>
   </header>
     <!-- The carousel shows these in order, left to right, then loops around.
-         To add an object, replace a placeholder. data-swing is how many seconds
-         one bob takes.
+         data-swing is how many seconds one bob takes.
          Paste each song's links between the quotes: data-title is the heading
          in the box, data-apple and data-spotify are the links. -->
     <div class="sky">
@@ -477,7 +483,10 @@
         data-spotify="https://open.spotify.com/album/0NbQYJS6NzekZ7aVEpvZIt">
         <img src="/images/cow.webp" width="700" height="548" alt="">
       </button>
-      <div class="item placeholder blank-1" data-swing="6.5" aria-hidden="true"><span></span></div>
+      <button aria-expanded="false" class="item object beefkart" data-swing="6.5" type="button" aria-label="BEEFKART: play the racing game"
+        data-open="/beefkart/">
+        <img src="/images/beefkart.png" width="756" height="648" alt="">
+      </button>
       <button aria-expanded="false" class="item object beer" data-swing="5" type="button" aria-label="Another Beer, How Beautifully Modern: choose where to listen"
         data-title="Another Beer, How Beautifully Modern"
         data-apple="https://music.apple.com/us/album/another-beer-how-beautifully-modern-single/6837787643"
@@ -562,6 +571,16 @@
   <section class="product spin-page" id="metalcow" data-path="/metal-cow/" data-title="metal cow - diet beef" inert>
     <h1 class="hidden-title" tabindex="-1">metal cow</h1>
     <div class="spinner" data-frames="/images/metalcow/metalcow-NN.webp" data-count="23" data-first="15" data-mirror=".metalcow img" aria-label="metal cow: drag to spin" role="img"></div>
+    <a class="back" href="/">back to diet beef</a>
+  </section>
+
+  <!-- The racing game. Everything about it is in the beefkart folder, and only
+       loads when someone opens it. data-top and data-bottom are the colors for a
+       phone browser's top and bottom bars while it's open. -->
+  <section class="product game" id="beefkart" data-path="/beefkart/" data-title="BEEFKART - diet beef" data-top="#2058d8" data-bottom="#50a030" inert>
+    <h1 class="hidden-title" tabindex="-1">BEEFKART</h1>
+    <canvas role="img" aria-label="BEEFKART, a cow racing game. Press Enter to start, drive with the arrow keys, hold Space to drift, Escape to pause."></canvas>
+    <p class="loading" role="status">loading the cows...</p>
     <a class="back" href="/">back to diet beef</a>
   </section>
 
@@ -939,7 +958,10 @@
     const showProduct = (product) => {
       close();
       root.classList.toggle('zoomed', !!product);
+      // The bar colors on phones: the game has its own, other pages use the sky's
+      if (product) for (const edge of ['top', 'bottom']) root.style.setProperty(`--sky-${edge}`, product.dataset[edge] || '');
       for (const p of products) {
+        if (p !== product && p.classList.contains('shown')) p.dispatchEvent(new Event('close'));
         p.classList.toggle('shown', p === product);
         p.inert = p !== product;
       }
@@ -1017,6 +1039,28 @@
       const release = () => { if (dragging) { dragging = null; coast(); } };
       spinner.addEventListener('pointerup', release);
       spinner.addEventListener('pointercancel', release);
+    }
+
+    // ---- BEEFKART: load the game the first time it's opened, stop it on the way out ----
+    {
+      const section = document.getElementById('beefkart'), note = section.querySelector('.loading');
+      let game = null, loading = false;
+      section.addEventListener('open', async () => {
+        if (game) return game.open();
+        if (loading) return;
+        loading = true;
+        try {
+          const { mount } = await import('/beefkart/game.js');
+          game = await mount(section);
+          section.classList.add('ready');
+          if (section.classList.contains('shown')) game.open();
+        } catch (error) {
+          console.error(error);
+          note.textContent = "The game didn't load. Refresh the page to try again.";
+        }
+        loading = false;
+      });
+      section.addEventListener('close', () => game?.close());
     }
 
     // Play the download arrow's drop on every click, even quick repeats

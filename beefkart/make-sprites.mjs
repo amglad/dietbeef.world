@@ -1,0 +1,468 @@
+// Draws every BEEFKART picture. Nothing here runs on the website: after changing
+// a cow, a kart or a farm building, run "node beefkart/make-sprites.mjs" and it
+// writes sprites.png, sprites.js and the homepage's cow (images/beefkart.png).
+//
+// Each thing is a small 3D model made of balls, cylinders and blocks. It gets
+// turned to every angle and drawn at pixel size with a few flat shades and a dark
+// outline, the way some 16-bit games made their sprites.
+//
+// Model directions: x = right, y = forward, z = up. One unit = one pixel.
+import { deflateSync, crc32 } from 'node:zlib';
+import { writeFileSync } from 'node:fs';
+import { availableParallelism } from 'node:os';
+import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
+
+const here = new URL('.', import.meta.url);
+
+// ---- Colors ----
+const hex = (h) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16));
+const snap = (c) => c.map((v) => Math.max(0, Math.min(248, Math.round(v / 8) * 8))); // 16-bit consoles had 32 steps per color
+const mix = (a, b, t) => a.map((v, k) => v + (b[k] - v) * t);
+// Five shades from dark (purplish) to light (yellowish)
+const ramp = (h) => {
+  const c = hex(h);
+  return [mix(c, [30, 12, 50], 0.62), mix(c, [40, 15, 60], 0.36), mix(c, [50, 20, 60], 0.14), c, mix(c, [255, 250, 215], 0.38)].map(snap);
+};
+const C = {
+  white: ramp('#f4f0e8'), black: ramp('#3a3644'), pink: ramp('#f2a0a4'), cream: ramp('#f0dfae'),
+  tire: ramp('#3c3a48'), metal: ramp('#b4bccc'), dark: ramp('#28202c'), ink: [0, 0, 0, 0, 0].map(() => [16, 8, 24]),
+  eye: [0, 0, 0, 0, 0].map(() => [248, 248, 248]), gold: ramp('#f0b828'), wood: ramp('#b07c48'), straw: ramp('#e6bc50'),
+  red: ramp('#d83028'), blue: ramp('#2c68e0'), green: ramp('#38a848'), yellow: ramp('#f4c81c'), purple: ramp('#8c48d0'),
+  orange: ramp('#f07c20'), teal: ramp('#20b0b0'), hotpink: ramp('#f05c9c'), leaf: ramp('#3c9038'), trunk: ramp('#805030'),
+  barn: ramp('#c43428'), roof: ramp('#6c6478'), silo: ramp('#c0c8d4'), paint: ramp('#f4f0e8'), glass: ramp('#40587c'),
+  tan: ramp('#cc9458'), ginger: ramp('#c86428'), rust: ramp('#a04424'), grey: ramp('#a8a4b0'), rose: ramp('#f4b8c4'), berry: ramp('#d8507c'), hoof: ramp('#7a6a64'),
+};
+const OUTLINE = [24, 12, 28];
+
+// ---- 3D helpers ----
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const unit = (a) => { const l = Math.hypot(...a) || 1; return a.map((v) => v / l); };
+const D = Math.PI / 180;
+// Three axes for a shape turned by rx, ry, rz degrees
+const axes = (rx = 0, ry = 0, rz = 0) => {
+  const turn = ([x, y, z]) => {
+    let c = Math.cos(rx * D), s = Math.sin(rx * D);
+    [y, z] = [y * c - z * s, y * s + z * c];
+    c = Math.cos(ry * D); s = Math.sin(ry * D);
+    [x, z] = [x * c + z * s, -x * s + z * c];
+    c = Math.cos(rz * D); s = Math.sin(rz * D);
+    return [x * c - y * s, x * s + y * c, z];
+  };
+  return [turn([1, 0, 0]), turn([0, 1, 0]), turn([0, 0, 1])];
+};
+// A shape: its center, three axes, half-size along each, and its color. The
+// color is a ramp, or a function of the spot on the model.
+const ball = (at, size, color, turn = []) => ({ kind: 'ball', at, size, color, ax: axes(...turn) });
+const block = (at, size, color, turn = [], cuts = []) => ({ kind: 'block', at, size, color, ax: axes(...turn), cuts });
+const tube = (a, b, r, color, r2 = r) => { // from point a to point b
+  const z = unit(sub(b, a));
+  const x = unit(cross(Math.abs(z[2]) > 0.9 ? [0, 1, 0] : [0, 0, 1], z));
+  return { kind: 'tube', at: a.map((v, k) => (v + b[k]) / 2), size: [r, r, Math.hypot(...sub(b, a)) / 2], taper: r2 / r, color, ax: [x, cross(z, x), z] };
+};
+// Resize a set of shapes about the ground, or about a point
+const scaled = (shapes, s, o = [0, 0, 0]) => shapes.map((p) => ({ ...p, at: p.at.map((v, k) => o[k] + (v - o[k]) * s), size: p.size.map((v) => v * s) }));
+
+// Where a line (from o along d) first enters a shape: [distance, normal]
+const hit = (p, o, d) => {
+  const rel = sub(o, p.at);
+  const oo = p.ax.map((a, k) => dot(rel, a) / p.size[k]);
+  const dd = p.ax.map((a, k) => dot(d, a) / p.size[k]);
+  let t = Infinity, n = null;
+  if (p.kind === 'ball') {
+    const a = dot(dd, dd), b = dot(oo, dd), c = dot(oo, oo) - 1, q = b * b - a * c;
+    if (q < 0) return null;
+    t = (-b - Math.sqrt(q)) / a;
+    n = oo.map((v, k) => v + dd[k] * t);
+  } else {
+    let near = -Infinity, far = Infinity;
+    const slab = (nx, limit) => { // the half-space nx·p <= limit
+      const v = dot(nx, dd), dist = limit - dot(nx, oo);
+      if (Math.abs(v) < 1e-9) { if (dist < 0) far = -Infinity; return; }
+      const at = dist / v;
+      if (v < 0) { if (at > near) { near = at; n = nx; } } else far = Math.min(far, at);
+    };
+    slab([0, 0, 1], 1); slab([0, 0, -1], 1);
+    if (p.kind === 'block') {
+      slab([1, 0, 0], 1); slab([-1, 0, 0], 1); slab([0, 1, 0], 1); slab([0, -1, 0], 1);
+      for (const [nx, limit] of p.cuts) slab(nx, limit);
+    } else { // tube, maybe narrowing: radius = m + k * z
+      const m = (1 + p.taper) / 2, k = (p.taper - 1) / 2;
+      const R = m + k * oo[2], K = k * dd[2];
+      const a = dd[0] ** 2 + dd[1] ** 2 - K * K, b = oo[0] * dd[0] + oo[1] * dd[1] - R * K, c = oo[0] ** 2 + oo[1] ** 2 - R * R;
+      const q = b * b - a * c;
+      if (q < 0) return null;
+      if (Math.abs(a) > 1e-9) {
+        const t1 = (-b - Math.sqrt(q)) / a, t2 = (-b + Math.sqrt(q)) / a;
+        if (a > 0) {
+          if (t1 > near) { near = t1; const h = oo.map((v, j) => v + dd[j] * t1); n = [h[0], h[1], -k * (m + k * h[2])]; }
+          far = Math.min(far, t2);
+        }
+      } else if (c > 0) return null;
+    }
+    if (near > far || !n) return null;
+    t = near;
+  }
+  const w = [0, 0, 0];
+  for (let k = 0; k < 3; k++) for (let j = 0; j < 3; j++) w[j] += n[k] / p.size[k] * p.ax[k][j];
+  return [t, unit(w)];
+};
+
+// Draw a model: turned right by "yaw" degrees, seen from "pitch" degrees above.
+// The picture is w x h pixels; "base" = pixels under the model's ground point.
+const draw = (shapes, { w, h, yaw = 0, pitch = 16, zoom = 1, base = 6, fine = 4 }) => {
+  const cy = Math.cos(yaw * D), sy = Math.sin(yaw * D), cp = Math.cos(pitch * D), sp = Math.sin(pitch * D);
+  const spin = ([x, y, z]) => [x * cy - y * sy, x * sy + y * cy, z]; // from the camera's directions to the model's
+  const d = spin([0, cp, -sp]), up = spin([0, sp, cp]), right = spin([1, 0, 0]);
+  const light = unit(spin([-0.5, -0.45, 0.85]));
+  const cells = new Array(w * h).fill(null);
+  // Only test shapes near each pixel
+  const boxes = shapes.map((p) => {
+    const r = Math.hypot(...p.size) * Math.max(1, p.taper || 1);
+    return [dot(p.at, right) - r, dot(p.at, right) + r, dot(p.at, up) - r, dot(p.at, up) + r];
+  });
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const votes = new Map();
+    let count = 0;
+    const u0 = (x - w / 2) / zoom, v0 = (h - base - y - 1) / zoom, pad = 1 / zoom;
+    const close = shapes.filter((_, k) => boxes[k][0] < u0 + pad && boxes[k][1] > u0 && boxes[k][2] < v0 + pad && boxes[k][3] > v0);
+    if (!close.length) continue;
+    for (let j = 0; j < fine; j++) for (let i = 0; i < fine; i++) {
+      const u = u0 + (i + 0.5) / fine / zoom, v = v0 + (j + 0.5) / fine / zoom;
+      const o = [0, 1, 2].map((k) => right[k] * u + up[k] * v - d[k] * 500);
+      let best = null, shape = null;
+      for (const p of close) {
+        const r = hit(p, o, d);
+        if (r && (!best || r[0] < best[0])) { best = r; shape = p; }
+      }
+      if (!best) continue;
+      count++;
+      const spot = o.map((v2, k) => v2 + d[k] * best[0]);
+      const color = typeof shape.color === 'function' ? shape.color(spot, best[1]) : shape.color;
+      const vote = votes.get(color) || { n: 0, shade: 0, depth: 0 };
+      vote.n++; vote.shade += dot(best[1], light); vote.depth += best[0];
+      votes.set(color, vote);
+    }
+    if (count < fine * fine / 2) continue;
+    const [color, vote] = [...votes].sort((a, b) => b[1].n - a[1].n)[0];
+    const s = vote.shade / vote.n;
+    cells[y * w + x] = { color, level: s > 0.86 ? 4 : s > 0.42 ? 3 : s > 0.02 ? 2 : 1, depth: vote.depth / vote.n * zoom };
+  }
+  const out = new Uint8Array(w * h * 4);
+  const at = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? null : cells[y * w + x]);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const c = at(x, y), around = [at(x - 1, y), at(x + 1, y), at(x, y - 1), at(x, y + 1)];
+    let rgb = null;
+    if (c) {
+      // A crease where something sits well in front of this pixel
+      const crease = around.some((n) => n && c.depth - n.depth > 5);
+      rgb = c.color[crease ? Math.max(0, c.level - 2) : c.level];
+    } else if (around.some(Boolean)) rgb = OUTLINE;
+    if (rgb) out.set([...rgb, 255], (y * w + x) * 4);
+  }
+  return { w, h, data: out };
+};
+
+// ---- Cows ----
+// Blotches, the same every time for the same seed
+const blotch = (p, seed, size) => {
+  const h = (x, y, z) => { const n = Math.sin(x * 127.1 + y * 311.7 + z * 74.7 + seed * 53.3) * 43758.5453; return n - Math.floor(n); };
+  const q = p.map((v) => v / size + 40), i = q.map(Math.floor), f = q.map((v, k) => { const t = v - i[k]; return t * t * (3 - 2 * t); });
+  let sum = 0;
+  for (let k = 0; k < 8; k++) {
+    const b = [k & 1, k >> 1 & 1, k >> 2 & 1];
+    sum += h(i[0] + b[0], i[1] + b[1], i[2] + b[2]) * b.reduce((m, v, j) => m * (v ? f[j] : 1 - f[j]), 1);
+  }
+  return sum;
+};
+const spots = (a, b, seed, amount = 0.5, size = 8) => (p) => (blotch(p, seed, size) > 1 - amount ? b : a);
+
+// Every racer. size = whole kart, coat = body color, head = head color if different
+const RACERS = [
+  { name: 'DIET BEEF', size: 1, coat: spots(C.white, C.black, 4, 0.5), kart: C.red, trim: C.white, horns: 'short', extra: 'bell' },
+  { name: 'SIR LOIN', size: 1.16, coat: C.black, kart: C.purple, trim: C.gold, horns: 'bull', snout: C.grey, extra: 'ring', wide: 1.12 },
+  { name: 'CHUCK', size: 1.08, coat: C.ginger, kart: C.green, trim: C.cream, horns: 'long', extra: 'fringe', wide: 1.06 },
+  { name: 'PATTY', size: 0.92, coat: spots(C.rose, C.berry, 9, 0.46), kart: C.hotpink, trim: C.white, horns: 'short', extra: 'bow' },
+  { name: 'T-BONE', size: 1.04, coat: C.rust, head: C.white, kart: C.blue, trim: C.yellow, horns: 'short', extra: 'cowboy' },
+  { name: 'BRISKET', size: 1, coat: (p) => (p[2] > 14 && p[2] < 25 ? C.white : C.black), head: C.black, kart: C.orange, trim: C.black, horns: 'none', extra: 'shades' },
+  { name: 'SLIDER', size: 0.76, coat: spots(C.cream, C.tan, 2, 0.5), kart: C.yellow, trim: C.red, horns: 'nubs', extra: 'cap', headSize: 1.14 },
+  { name: 'MIGNON', size: 0.98, coat: C.tan, kart: C.teal, trim: C.white, horns: 'short', extra: 'straw', snout: C.cream },
+];
+
+const kart = (body, trim) => {
+  const s = [];
+  for (const m of [-1, 1]) {
+    s.push(tube([m * 14, -15, 8.5], [m * 23, -15, 8.5], 8.5, C.tire), tube([m * 20, -15, 8.5], [m * 23.6, -15, 8.5], 4, trim));
+    s.push(tube([m * 14, 17, 7], [m * 21, 17, 7], 7, C.tire), tube([m * 19, 17, 7], [m * 21.6, 17, 7], 3.2, trim));
+    s.push(ball([m * 14, 1, 9], [6, 12, 5], body)); // side pods
+    s.push(tube([m * 5, -20, 11], [m * 6, -28, 14], 2.4, C.metal, 3), tube([m * 6, -27.6, 13.9], [m * 6.05, -28.4, 14.2], 2, C.ink)); // exhausts
+  }
+  s.push(block([0, 0, 7], [13, 20, 3], body));
+  s.push(ball([0, 20, 10], [10, 12, 6], (p) => (Math.abs(p[0]) < 2.6 ? trim : body))); // nose
+  s.push(tube([-13, 30, 7], [13, 30, 7], 2.4, C.metal));
+  s.push(block([0, -11, 16], [10.5, 2.6, 8], (p) => (p[2] > 21 ? trim : body), [-10])); // seat back
+  s.push(block([0, -19, 11], [9, 4.5, 4], C.metal)); // engine
+  s.push(tube([-12, -24, 7], [12, -24, 7], 2, trim));
+  s.push(tube([0, 9.4, 20], [0, 10.6, 21], 5.5, C.metal)); // steering wheel
+  return s;
+};
+
+const cowHead = (r) => {
+  const coat = r.head || r.coat, s = [];
+  s.push(ball([0, 1, 40], [10, 9, 9.5], coat));
+  s.push(ball([0, 10.5, 36], [8, 6, 5.8], r.snout || C.pink));
+  for (const m of [-1, 1]) {
+    s.push(ball([m * 3.2, 16, 37.4], [1.3, 1, 1.5], C.ink));
+    s.push(ball([m * 4.6, 8.4, 43], [3, 2, 3.8], C.eye), ball([m * 4.1, 10.1, 42.6], [1.6, 0.9, 2.4], C.ink));
+    s.push(ball([m * 14, -0.5, 42], [6, 2.2, 3.6], coat, [0, m * 14, 0]), ball([m * 14, 1.2, 42], [4.2, 1.2, 2.2], C.pink, [0, m * 14, 0]));
+    if (r.horns === 'short') s.push(tube([m * 5.5, 0, 47], [m * 9.5, 0, 55], 2.3, C.cream, 0.7));
+    if (r.horns === 'nubs') s.push(ball([m * 5, 0, 49], [1.8, 1.8, 2.4], C.cream));
+    if (r.horns === 'bull') s.push(tube([m * 7, 0, 46], [m * 15, 1, 50], 2.9, C.cream, 2.2), tube([m * 14.6, 1, 49.4], [m * 17, 2, 58], 2.3, C.cream, 0.6));
+    if (r.horns === 'long') s.push(tube([m * 7, 0, 46], [m * 19, 0, 48], 2.5, C.cream, 2.1), tube([m * 18.4, 0, 47.4], [m * 25, 0, 57], 2.2, C.cream, 0.6));
+  }
+  if (r.extra === 'ring') s.push(tube([-2.6, 17, 34], [2.6, 17, 34], 1.3, C.gold), tube([-2.4, 17, 36], [-2.4, 17, 33.4], 0.9, C.gold), tube([2.4, 17, 36], [2.4, 17, 33.4], 0.9, C.gold));
+  if (r.extra === 'fringe') for (const x of [-6, -2, 2, 6]) s.push(ball([x, 7.4, 45.5 - Math.abs(x) * 0.2], [2.8, 3, 5.4], C.ginger, [16, x, 0]), ball([x, -1, 49], [3, 5, 2.6], C.ginger));
+  if (r.extra === 'bow') s.push(ball([-6, 1, 51], [5, 2, 3.6], C.red, [0, 20]), ball([6, 1, 51], [5, 2, 3.6], C.red, [0, -20]), ball([0, 1.4, 51], [2, 2.4, 2.2], C.white));
+  if (r.extra === 'shades') s.push(block([-4.8, 10.2, 43], [4, 1, 3], C.ink), block([4.8, 10.2, 43], [4, 1, 3], C.ink), block([0, 10, 44.6], [10, 0.8, 1], C.ink), block([0, 3, 44.6], [10.4, 7, 0.9], C.ink), block([-5.6, 11.2, 44.2], [1.4, 0.3, 0.8], C.eye), block([4, 11.2, 44.2], [1.4, 0.3, 0.8], C.eye));
+  if (r.extra === 'cowboy') s.push(ball([0, 0, 48.4], [15, 12, 1.7], C.trunk), ball([-13, 0, 50], [2.6, 9, 2.4], C.trunk), ball([13, 0, 50], [2.6, 9, 2.4], C.trunk), tube([0, 0, 48], [0, 0, 58], 8, (p) => (p[2] < 51.4 ? C.dark : C.trunk), 6));
+  if (r.extra === 'straw') s.push(ball([0, 0, 48], [15.5, 14, 1.8], C.straw), ball([0, 0, 49], [8.5, 8.5, 7.5], (p) => (p[2] < 51.4 ? C.red : C.straw)));
+  if (r.extra === 'cap') s.push(ball([0, -0.5, 45], [10.4, 9.4, 6.6], C.red), ball([0, -11, 45.4], [7.5, 6, 1.5], C.red), ball([0, -0.5, 51.8], [1.6, 1.6, 1], C.white)); // worn backwards
+  if (r.extra !== 'cap' && r.extra !== 'cowboy' && r.extra !== 'straw' && r.extra !== 'bow') s.push(ball([0, 3, 49], [3.4, 4, 2.6], r.extra === 'bell' ? C.black : coat));
+  return s;
+};
+
+const racer = (r) => {
+  const wide = r.wide || 1, coat = r.coat;
+  const cow = [ball([0, -2, 20], [11 * wide, 9, 13], coat)];
+  for (const m of [-1, 1]) {
+    cow.push(tube([m * 10 * wide, 0, 27], [m * 8.5, 7, 21.5], 3.6, coat, 3), ball([m * 10 * wide, 0, 27], [4.2, 4.2, 4.2], coat), tube([m * 8.5, 7, 21.5], [m * 6.6, 11.5, 21.5], 3, C.hoof, 3.2));
+  }
+  cow.push(tube([4, -12, 17], [12, -17, 25], 1.5, coat), ball([13, -17.5, 28], [2.6, 2.4, 4], r.extra === 'fringe' ? C.ginger : C.dark, [0, 20])); // tail
+  if (r.extra === 'bell') cow.push(ball([0, 0, 31.5], [8, 8.4, 1.8], C.red), ball([0, 9, 28.5], [3, 2.4, 3.4], C.gold));
+  const head = scaled(cowHead(r), r.headSize || 1, [0, 0, 33]);
+  return scaled([...kart(r.kart, r.trim), ...cow, ...head], r.size);
+};
+
+// ---- Farm things ----
+const grazing = (coat, headDown) => {
+  const s = [ball([0, 0, 24], [10, 19, 10], coat), ball([0, -13, 26], [9, 7, 8], coat), ball([0, -9, 14.5], [4, 4.5, 3.4], C.pink)];
+  for (const x of [-6, 6]) for (const y of [-13, 12]) s.push(tube([x, y, 0], [x, y, 20], 2.5, (p) => (p[2] < 4 ? C.dark : p[2] < 10 ? C.white : coat({ 0: x, 1: y, 2: p[2], map: Array.prototype.map })), 3.2));
+  const h = headDown ? [0, 27, 13] : [0, 25, 34];
+  s.push(tube([0, 13, 27], [h[0], h[1] - 3, h[2]], 6.5, coat, 5), ball(h, [5.6, 7, 5.6], C.white), ball([0, h[1] + 6, h[2] - 2.4], [4.6, 4.4, 3.8], C.pink));
+  for (const m of [-1, 1]) s.push(ball([m * 8, h[1] - 3, h[2] + 3], [4.4, 1.5, 2.2], C.black), tube([m * 3, h[1] - 3, h[2] + 4], [m * 5.6, h[1] - 3, h[2] + 9], 1.3, C.cream, 0.6), ball([m * 4.4, h[1] + 2.4, h[2] + 1.6], [1.5, 1.5, 1.7], C.ink));
+  s.push(tube([0, -19, 30], [0, -22, 13], 1, C.white), ball([0, -22, 12], [1.9, 1.9, 3.2], C.black));
+  return s;
+};
+const barn = () => {
+  const L = 44, W = 31, H = 36;
+  const walls = (p, n) => {
+    if (n[2] > 0.3) return ((p[1] % 9) + 9) % 9 < 1.2 || Math.abs(p[1]) > L - 2 ? C.dark : C.roof;
+    const front = Math.abs(n[1]) > 0.8, x = Math.abs(p[0]), z = p[2];
+    // White trim along the edges of the front, under the roof and at the corners
+    const top = x > W * 0.62 ? 36.96 + (W - x) * 1.046 : 49.28 + (W * 0.62 - x) * 0.35;
+    if ((front && (z > top - 2.4 || x > W - 2.2)) || (!front && (Math.abs(p[1]) > L - 2.2 || z > 34.6))) return C.paint;
+    if (front) {
+      if (x < 11 && z < 24) return x > 9 || z > 22 || Math.abs(x - z * 9 / 22) < 1.2 || Math.abs(x - 9 + z * 9 / 22) < 1.2 ? C.paint : C.barn;
+      if (x < 6 && z > 33 && z < 45) return x > 4.4 || z < 34.6 || z > 43.4 ? C.paint : C.dark;
+    } else if (z > 14 && z < 25) {
+      const y = Math.abs(((p[1] + 66) % 22) - 11);
+      if (y < 6) return y > 4.4 || z < 15.6 || z > 23.4 || y < 0.8 ? C.paint : C.glass;
+    }
+    const along = front ? p[0] : p[1];
+    return (((along % 5) + 5) % 5) < 0.9 ? C.rust : C.barn;
+  };
+  // Gable walls and a two-slope roof: a block with its top corners sliced off
+  const gable = (w, l, top, color) => block([0, 0, top / 2], [w, l, top / 2], color, [], [-1, 1].flatMap((m) => {
+    const line = (x1, z1, x2, z2) => { const a = z2 - z1, b = x1 - x2; return [[m * a, 0, b], a * x1 + b * z1]; };
+    return [line(1, 0.32, 0.62, 0.76), line(0.62, 0.76, 0, 1.0)];
+  }));
+  const s = [gable(W, L, H + 20, walls)];
+  s.push(tube([0, 0, 56], [0, 0, 66], 5, C.paint), tube([0, 0, 66], [0, 0, 74], 6.5, C.roof, 0.6));
+  return s;
+};
+const silo = () => [
+  tube([0, 0, 0], [0, 0, 84], 15, (p) => (p[2] % 12 < 1.6 ? C.roof : C.silo)),
+  ball([0, 0, 84], [15.5, 15.5, 13], C.barn), tube([13, -8, 4], [13, -8, 84], 1.6, C.roof),
+];
+const tree = (seed) => {
+  const s = [tube([0, 0, 0], [0, 0, 26], 4.4, C.trunk, 3)];
+  const blobs = seed ? [[0, 0, 44, 17], [-12, 2, 35, 12], [12, -2, 37, 13], [2, -8, 33, 12], [-4, 0, 56, 11]] : [[0, 0, 38, 16], [-11, -3, 33, 11], [11, -3, 32, 11], [3, -4, 50, 11]];
+  for (const [x, y, z, r] of blobs) s.push(ball([x, y, z], [r, r, r * 0.88], (p) => (blotch(p, 7 + seed, 4) > 0.66 ? C.green : C.leaf)));
+  return s;
+};
+const bale = () => [tube([-11, 0, 12], [11, 0, 12], 12, (p, n) => {
+  const r = Math.hypot(p[1], p[2] - 12);
+  return Math.abs(n[0]) > 0.7 ? (r % 4 < 1.4 ? C.wood : C.straw) : (Math.abs(Math.abs(p[0]) - 5) < 0.9 ? C.wood : C.straw);
+})];
+const windmill = (turn) => {
+  const s = [];
+  for (const x of [-1, 1]) for (const y of [-1, 1]) s.push(tube([x * 11, y * 11, 0], [x * 2, y * 2, 84], 1.5, C.metal));
+  for (const z of [22, 44, 64]) { const r = 11 - z * 9 / 84; for (const m of [-1, 1]) s.push(tube([-r, m * r, z], [r, m * r, z], 1, C.metal), tube([m * r, -r, z], [m * r, r, z], 1, C.metal)); }
+  for (let k = 0; k < 10; k++) { const a = (k * 36 + turn) * D; s.push(block([Math.cos(a) * 13, -5, 88 + Math.sin(a) * 13], [8, 0.8, 2.6], k % 2 ? C.paint : C.red, [0, -(k * 36 + turn), 0])); }
+  s.push(ball([0, -6, 88], [3.4, 2, 3.4], C.gold), tube([0, -4, 88], [0, 14, 88], 1.4, C.metal), block([0, 17, 89], [0.8, 6, 6], C.red));
+  return s;
+};
+const milkCan = () => [tube([0, 0, 0], [0, 0, 17], 7, C.metal), tube([0, 0, 17], [0, 0, 22], 7, C.metal, 4.4), tube([0, 0, 22], [0, 0, 26], 5.4, C.metal), ball([0, 0, 26], [5, 5, 1.6], C.metal)];
+const corn = () => {
+  const s = [tube([0, 0, 0], [0, 0, 40], 1.8, C.green, 1.2), ball([0, 0, 42], [2, 2, 5], C.straw)];
+  for (const [m, z] of [[-1, 10], [1, 15], [-1, 22], [1, 28]]) s.push(ball([m * 7, -1, z + 3], [8, 1.6, 2.4], C.green, [0, m * -32, 0]));
+  s.push(ball([3.4, -2, 23], [2.6, 2.6, 5.4], C.yellow));
+  return s;
+};
+const tractor = () => {
+  const s = [block([0, 12, 21], [8, 18, 8], C.green), block([0, -12, 20], [10, 10, 7], C.green), block([0, 31, 21], [6.5, 1, 6.5], C.yellow), tube([5, 18, 28], [5, 18, 44], 1.8, C.dark)];
+  for (const m of [-1, 1]) s.push(tube([m * 11, -14, 17], [m * 20, -14, 17], 17, C.tire), tube([m * 18, -14, 17], [m * 20.8, -14, 17], 9, C.yellow), tube([m * 9, 22, 9], [m * 15, 22, 9], 9, C.tire), tube([m * 14, 22, 9], [m * 15.8, 22, 9], 4.4, C.yellow), tube([m * 9, -20, 26], [m * 9, -20, 50], 1.3, C.dark), tube([m * 9, -3, 26], [m * 9, -3, 50], 1.3, C.dark));
+  s.push(block([0, -12, 51], [12, 12, 1.6], C.green), block([0, -17, 30], [6, 2, 6], C.yellow));
+  return s;
+};
+
+// ---- Flat pictures: letters ----
+// Bold round letters made of thick strokes (x 0-10, y 0-14, from the top left)
+const STROKES = {
+  B: [[0, 0, 0, 14], [0, 0, 6, 0], [6, 0, 8, 3], [8, 3, 6, 6.6], [0, 6.6, 6, 6.6], [6, 6.6, 9, 10], [9, 10, 6.4, 14], [0, 14, 6.4, 14]],
+  E: [[0, 0, 0, 14], [0, 0, 8, 0], [0, 7, 6.6, 7], [0, 14, 8, 14]],
+  F: [[0, 0, 0, 14], [0, 0, 8, 0], [0, 7, 6.6, 7]],
+  K: [[0, 0, 0, 14], [8.6, 0, 0.8, 7.4], [2.6, 6, 9, 14]],
+  A: [[0, 14, 4.6, 0], [4.6, 0, 9.2, 14], [2, 9.6, 7.2, 9.6]],
+  R: [[0, 0, 0, 14], [0, 0, 6, 0], [6, 0, 8.4, 3.6], [8.4, 3.6, 6, 7.2], [0, 7.2, 6, 7.2], [4, 7.2, 9, 14]],
+  T: [[0, 0, 10, 0], [5, 0, 5, 14]],
+};
+// Letters cut like steaks: marbled red meat, a rim of fat, a dark outline
+const meatText = (text, size, thick, w, h, arch, veins) => {
+  const out = new Uint8Array(w * h * 4), put = (x, y, c) => out.set([...c, 255], (y * w + x) * 4);
+  const pitchX = (w - 14 - 9 * size) / (text.length - 1);
+  const dist = (x, y) => {
+    let best = 99;
+    [...text].forEach((ch, k) => {
+      const lift = arch * (1 - ((k - (text.length - 1) / 2) / (text.length / 2)) ** 2);
+      const ox = 7 + k * pitchX, oy = h - 9 - 14 * size - lift;
+      if (Math.abs(x - ox - 5 * size) > 9 * size + 8) return;
+      for (const [x1, y1, x2, y2] of STROKES[ch]) {
+        const ax = ox + x1 * size, ay = oy + y1 * size, bx = (x2 - x1) * size, by = (y2 - y1) * size;
+        const t = Math.max(0, Math.min(1, ((x - ax) * bx + (y - ay) * by) / (bx * bx + by * by)));
+        best = Math.min(best, Math.hypot(x - ax - bx * t, y - ay - by * t));
+      }
+    });
+    return best;
+  };
+  const meat = ramp('#d42c34'), fat = ramp('#fce4cc');
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const d = dist(x, y);
+    if (d <= thick - 1.9) {
+      const vein = veins && Math.abs(blotch([x, y * 1.5, 3], 5, 7) - 0.5) < 0.026;
+      const lit = dist(x - 1, y - 2) > thick - 1.9, dim = dist(x + 1, y + 2) > thick - 1.9;
+      put(x, y, vein ? fat[3] : meat[lit ? 4 : dim ? 1 : y / h > 0.62 ? 2 : 3]);
+    } else if (d <= thick) put(x, y, dist(x + 1, y + 1.5) > thick ? fat[2] : fat[4]);
+    else if (d <= thick + 1.4 || dist(x, y - 3) <= thick + 1.4) put(x, y, OUTLINE);
+  }
+  return { w, h, data: out };
+};
+const sign = () => { // a roadside board for the farm
+  const art = draw([block([0, 0, 34], [38, 2, 17], (p) => (Math.abs(p[0]) > 35 || Math.abs(p[2] - 34) > 14 ? C.wood : C.cream)), tube([-27, 1, 0], [-27, 1, 20], 2.6, C.wood), tube([27, 1, 0], [27, 1, 20], 2.6, C.wood)], { w: 84, h: 64, base: 5, pitch: 4 });
+  const word = meatText('BEEF', 1.32, 3.6, 66, 34, 0, false);
+  for (let y = 0; y < word.h; y++) for (let x = 0; x < word.w; x++) {
+    const k = (y * word.w + x) * 4, j = ((y + 7) * 84 + x + 9) * 4;
+    if (word.data[k + 3]) art.data.set(word.data.subarray(k, k + 4), j);
+  }
+  return art;
+};
+
+// ---- Files ----
+const png = ({ w, h, data }) => {
+  const colors = new Map();
+  for (let k = 0; k < data.length; k += 4) { const c = data[k + 3] ? data[k] << 16 | data[k + 1] << 8 | data[k + 2] : -1; if (!colors.has(c)) colors.set(c, colors.size); }
+  const small = colors.size <= 256, size = small ? 1 : 4;
+  const raw = Buffer.alloc((w * size + 1) * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const k = (y * w + x) * 4, j = y * (w * size + 1) + 1 + x * size;
+    if (small) raw[j] = colors.get(data[k + 3] ? data[k] << 16 | data[k + 1] << 8 | data[k + 2] : -1);
+    else raw.set(data.subarray(k, k + 4), j);
+  }
+  const chunk = (type, body) => {
+    const b = Buffer.concat([Buffer.from(type), body]), o = Buffer.alloc(b.length + 8);
+    o.writeUInt32BE(body.length, 0); b.copy(o, 4); o.writeUInt32BE(crc32(b), b.length + 4);
+    return o;
+  };
+  const head = Buffer.alloc(13);
+  head.writeUInt32BE(w, 0); head.writeUInt32BE(h, 4); head[8] = 8; head[9] = small ? 3 : 6;
+  const parts = [Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', head)];
+  if (small) {
+    const list = [...colors.keys()];
+    parts.push(chunk('PLTE', Buffer.from(list.flatMap((c) => (c < 0 ? [0, 0, 0] : [c >> 16, c >> 8 & 255, c & 255])))), chunk('tRNS', Buffer.from(list.map((c) => (c < 0 ? 0 : 255)))));
+  }
+  parts.push(chunk('IDAT', deflateSync(raw, { level: 9 })), chunk('IEND', Buffer.alloc(0)));
+  return Buffer.concat(parts);
+};
+const enlarge = ({ w, h, data }, n) => {
+  const out = new Uint8Array(w * n * h * n * 4);
+  for (let y = 0; y < h * n; y++) for (let x = 0; x < w * n; x++) { const k = (Math.floor(y / n) * w + Math.floor(x / n)) * 4; out.set(data.subarray(k, k + 4), (y * w * n + x) * 4); }
+  return { w: w * n, h: h * n, data: out };
+};
+
+// Pack rows of same-size pictures into one big sheet. Each thing is drawn at full,
+// half and quarter size, so it stays crisp far away.
+const SHEET = 2048;
+const placed = [], info = {};
+let px = 0, py = 0, rowH = 0;
+const put = (art) => {
+  if (px + art.w > SHEET) { px = 0; py += rowH; rowH = 0; }
+  const spot = [px, py];
+  placed.push([art, ...spot]);
+  px += art.w; rowH = Math.max(rowH, art.h);
+  return spot;
+};
+const jobs = []; // every picture to draw
+const add = (name, frames, { w, h, base = 6, pitch = 16, sizes = [1, 0.5, 0.25] }) => {
+  info[name] = { sizes: sizes.map((z) => {
+    const size = { w: Math.round(w * z), h: Math.round(h * z), base: Math.max(1, Math.round(base * z)), at: [] };
+    frames.forEach(({ shapes, yaw }, k) => jobs.push({ size, k, run: () => draw(shapes, { ...size, yaw, pitch, zoom: z, fine: z < 0.5 ? 6 : 4 }) }));
+    return size;
+  }) };
+};
+const turns = (shapes, n) => Array.from({ length: n }, (_, k) => ({ shapes, yaw: k * 360 / n }));
+
+for (const r of RACERS) add(r.name, turns(racer(r), 32), { w: 80, h: 76, base: 13 });
+add('barn', turns(barn(), 16), { w: 128, h: 104, base: 20, sizes: [1, 0.5] });
+add('tractor', turns(tractor(), 16), { w: 84, h: 72, base: 14, sizes: [1, 0.5] });
+const patched = spots(C.white, C.black, 11, 0.5), brown = spots(C.white, C.rust, 6, 0.55);
+add('cow1', turns(grazing(patched, false), 16), { w: 72, h: 60, base: 12 });
+add('cow2', turns(grazing(brown, true), 16), { w: 76, h: 52, base: 14 });
+const once = (shapes) => [{ shapes, yaw: 0 }];
+add('silo', once(silo()), { w: 40, h: 108, base: 8, sizes: [1, 0.5] });
+add('tree1', once(tree(0)), { w: 52, h: 68 });
+add('tree2', once(tree(1)), { w: 60, h: 76 });
+add('bale', turns(bale(), 16), { w: 38, h: 34, base: 8 });
+add('windmill', [0, 9, 18, 27].map((t) => ({ shapes: windmill(t * 2), yaw: 18 })), { w: 56, h: 122, base: 8, sizes: [1, 0.5] });
+add('can', once(milkCan()), { w: 20, h: 34, base: 4 });
+add('corn', once(corn()), { w: 36, h: 52, base: 4 });
+
+// Share the drawing out over all of the computer's cores: each helper runs this
+// same file, draws every n-th picture and sends them back
+if (!isMainThread) {
+  const { helper, helpers } = workerData;
+  parentPort.postMessage(jobs.flatMap((job, k) => (k % helpers === helper ? [[k, job.run()]] : [])));
+  process.exit();
+}
+const helpers = availableParallelism(), drawn = [];
+await Promise.all(Array.from({ length: helpers }, (_, helper) => new Promise((done, fail) => {
+  const worker = new Worker(new URL(import.meta.url), { workerData: { helper, helpers } });
+  worker.on('message', (arts) => { for (const [k, art] of arts) drawn[k] = art; done(); });
+  worker.on('error', fail);
+})));
+jobs.forEach((job, k) => { job.size.at[job.k] = put(drawn[k]); });
+
+const flat = (name, art, base) => { info[name] = { sizes: [{ w: art.w, h: art.h, base, at: [put(art)] }] }; };
+flat('sign', sign(), 5);
+flat('logo', meatText('BEEFKART', 1.62, 4.5, 200, 60, 14, true), 0);
+
+const sheet = { w: SHEET, h: py + rowH };
+sheet.data = new Uint8Array(sheet.w * sheet.h * 4);
+for (const [art, x, y] of placed) for (let r = 0; r < art.h; r++) sheet.data.set(art.data.subarray(r * art.w * 4, (r + 1) * art.w * 4), ((y + r) * SHEET + x) * 4);
+writeFileSync(new URL('sprites.png', here), png(sheet));
+writeFileSync(new URL('sprites.js', here), `// Made by make-sprites.mjs: where each picture sits in sprites.png\nexport const RACERS = ${JSON.stringify(RACERS.map((r) => ({ name: r.name, size: r.size })))};\nexport const SPRITES = ${JSON.stringify(info)};\n`);
+// The homepage's cow, seen from the front corner. Each pixel is saved as a 9x9
+// square, so browsers can shrink and tilt it without blurring.
+const hero = draw(racer(RACERS[0]), { w: 84, h: 72, yaw: 142, pitch: 14, base: 13, fine: 6 });
+writeFileSync(new URL('../images/beefkart.png', here), png(enlarge(hero, 9)));
+console.log(`sheet ${sheet.w}x${sheet.h}`);
