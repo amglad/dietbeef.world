@@ -90,8 +90,9 @@ const hit = (p, o, d) => {
     slab([0, 0, 1], 1); slab([0, 0, -1], 1);
     if (p.kind === 'block') {
       slab([1, 0, 0], 1); slab([-1, 0, 0], 1); slab([0, 1, 0], 1); slab([0, -1, 0], 1);
-      for (const [nx, limit] of p.cuts) slab(nx, limit);
-    } else { // tube, maybe narrowing: radius = m + k * z
+    }
+    for (const [nx, limit] of p.cuts || []) slab(nx, limit);
+    if (p.kind === 'tube') { // tube, maybe narrowing: radius = m + k * z
       const m = (1 + p.taper) / 2, k = (p.taper - 1) / 2;
       const R = m + k * oo[2], K = k * dd[2];
       const a = dd[0] ** 2 + dd[1] ** 2 - K * K, b = oo[0] * dd[0] + oo[1] * dd[1] - R * K, c = oo[0] ** 2 + oo[1] ** 2 - R * R;
@@ -376,6 +377,166 @@ const tractor = () => {
   return s;
 };
 
+// ---- Words painted on models: 5x7 letters, one number per column ----
+const FONT = { A: [124, 18, 17, 18, 124], B: [127, 73, 73, 73, 54], C: [62, 65, 65, 65, 34], E: [127, 73, 73, 73, 65], F: [127, 9, 9, 9, 1], K: [127, 8, 20, 34, 65], L: [127, 64, 64, 64, 64], M: [127, 2, 12, 2, 127], N: [127, 4, 8, 16, 127], O: [62, 65, 65, 65, 62], P: [127, 9, 9, 9, 6], S: [70, 73, 73, 73, 49], T: [1, 1, 127, 1, 1], U: [63, 64, 64, 64, 63], G: [62, 65, 65, 81, 114], I: [0, 65, 127, 65, 0], H: [127, 8, 8, 8, 127] };
+// Is a spot on one of the letters? u = right from the word's middle, v = down from its top
+const inWord = (word, u, v, size) => {
+  const col = Math.floor(u / size + (word.length * 6 - 1) / 2), row = Math.floor(v / size);
+  return col >= 0 && row >= 0 && row < 7 && (FONT[word[Math.floor(col / 6)]]?.[col % 6] >> row & 1) === 1;
+};
+const flatColor = (h) => { const c = snap(hex(h)); return [c, c, c, c, c]; }; // lit from inside: no shading
+const mod = (a, b) => ((a % b) + b) % b;
+
+// ---- Backyard Cookout: things on a picnic table, seen by very small cows ----
+const bottle = (body, label, word) => [
+  tube([0, 0, 0], [0, 0, 6], 20, body, 22), tube([0, 0, 6], [0, 0, 62], 22, (p) => {
+    if (p[2] < 16 || p[2] > 48) return body;
+    return p[2] < 19 || p[2] > 45 ? C.gold : inWord(word, p[0], 39 - p[2], 1.9) && p[1] < 0 ? body : label;
+  }),
+  tube([0, 0, 62], [0, 0, 78], 22, body, 9), tube([0, 0, 77], [0, 0, 86], 11, C.white), tube([0, 0, 86], [0, 0, 104], 6.5, C.white, 2),
+];
+const soda = () => [
+  tube([0, 0, 0], [0, 0, 4], 18, C.metal, 21), tube([0, 0, 4], [0, 0, 62], 21, (p) => {
+    if (p[1] < 0 && (inWord('BEEF', p[0], 48 - p[2], 1.5) || inWord('COLA', p[0], 34 - p[2], 1.5))) return C.white;
+    return Math.abs(p[2] - 15 - Math.sin(p[0] / 7) * 4) < 3 ? C.white : C.blue;
+  }),
+  tube([0, 0, 62], [0, 0, 67], 21, C.metal, 18), tube([0, 0, 67], [0, 0, 68.4], 18, C.metal), ball([0, -4, 69], [5, 6, 1.4], C.dark), tube([0, -2, 68], [0, 34, 104], 2.6, (p) => (mod(p[2], 9) < 4.5 ? C.red : C.white)),
+];
+const hamburger = () => [
+  ball([0, 0, 9], [36, 36, 9], C.bun), ball([0, 0, 17], [40, 40, 4], (p) => (blotch(p, 2, 6) > 0.52 ? C.lettuce : C.green)), ball([0, 0, 22], [38, 38, 6], C.patty),
+  block([0, 0, 27], [27, 27, 1.2], C.yellow, [0, 0, 20]), ball([0, 0, 29], [36, 36, 3.4], C.red),
+  ball([0, 0, 33], [37, 37, 21], (p) => (blotch([p[0] * 1.2, p[1] * 1.2, p[2]], 8, 4) > 0.79 ? C.cream : C.bun)),
+  tube([0, 0, 50], [0, 0, 78], 1.2, C.wood), ball([0, 0, 76], [5, 5, 5], C.green),
+];
+const hotdog = () => [
+  ball([-9, 0, 11], [9, 36, 11], C.bun), ball([9, 0, 11], [9, 36, 11], C.bun), ball([0, 0, 7], [13, 35, 7], C.bun),
+  ...Array.from({ length: 9 }, (_, k) => ball([0, -34 + k * 8.5, 17], [7, 8, 7], C.barn)),
+  ...Array.from({ length: 13 }, (_, k) => tube([k % 2 ? 4 : -4, -31 + k * 4.8, 24], [k % 2 ? -4 : 4, -26.2 + k * 4.8, 24], 1.9, C.yellow)),
+];
+const cob = () => [
+  ball([0, 2, 13], [12, 34, 12], (p) => { const a = Math.atan2(p[2] - 13, p[0]); return mod(a * 5.7, 2) < 0.34 || mod(p[1], 5.4) < 1.2 ? C.orange : C.yellow; }),
+  ...[-1, 1].map((m) => ball([m * 9, -26, 8], [6, 17, 5], C.green, [0, 0, m * 22])), ball([0, -30, 11], [8, 13, 7], C.lettuce),
+  tube([0, 34, 13], [0, 48, 13], 3.4, C.white), ball([0, -1, 25], [7, 7, 1.8], C.cream, [0, 0, 10]),
+];
+const melon = () => [
+  { ...tube([-7, 0, 2], [7, 0, 2], 42, (p) => { const r = Math.hypot(p[1], p[2] - 2); return r > 38.6 ? C.leaf : r > 34.6 ? C.lettuce : r > 33 ? C.white : r > 12 && r < 30 && blotch([p[1] * 1.3, p[2] * 1.3, 0], 3, 5) > 0.76 ? C.ink : C.red; }), cuts: [[[0, -1, 0], 0]] }, // (a round slab, with everything below the table cut off)
+];
+const party = () => [tube([0, 0, 0], [0, 0, 52], 15, (p) => (mod(p[2], 13) < 1.6 ? C.barn : C.red), 21), tube([0, 0, 52], [0, 0, 55], 22.4, C.white), tube([0, 0, 54], [0, 0, 55.6], 19.6, C.cream)];
+const shaker = () => [
+  tube([0, 0, 0], [0, 0, 44], 17, (p) => (p[2] < 26 + Math.sin(p[0] / 5) * 2 ? C.white : C.silo), 12), tube([0, 0, 44], [0, 0, 52], 13, C.metal), ball([0, 0, 52], [13, 13, 9], (p) => (p[2] > 55 && mod(p[0], 5) < 2 && mod(p[1], 5) < 2 ? C.ink : C.metal)),
+];
+const ant = () => [ // carrying off a crumb
+  ball([0, -13, 13], [7, 10, 7], C.rust), ball([0, 0, 12], [4.4, 6, 4.4], C.rust), ball([0, 11, 15], [6.4, 6.4, 6], C.rust), ball([0, 6, 29], [10, 9, 7], C.cream),
+  ...[-1, 1].flatMap((m) => [
+    ...[-6, 0, 6].flatMap((y) => [tube([m * 3, y * 0.7, 11], [m * 10, y * 1.4, 15], 1.1, C.dark), tube([m * 10, y * 1.4, 15], [m * 14, y * 1.8, 0], 1.1, C.dark)]),
+    ball([m * 3.6, 15.4, 17.4], [2.2, 1.8, 2.8], C.eye), ball([m * 3.4, 16.8, 17], [1.1, 0.8, 1.6], C.ink), tube([m * 5, 4, 14], [m * 8, 6, 25], 1.1, C.dark),
+  ]),
+];
+const grill = () => { // a kettle grill the size of a house
+  const s = [ball([0, 0, 84], [62, 62, 44], (p) => (p[2] < 84 ? C.barn : C.red)), tube([0, 0, 81], [0, 0, 86], 64, C.metal)];
+  for (const [x, y] of [[-36, -26], [36, -26], [0, 42]]) s.push(tube([x * 1.25, y * 1.25, 0], [x, y, 62], 3.4, C.metal));
+  for (const x of [-45, 45]) s.push(tube([x, -36, 9], [x, -28, 9], 9, C.tire), tube([x, -36.6, 9], [x, -35.8, 9], 4, C.white));
+  s.push(tube([-30, -18, 28], [30, -18, 28], 2.4, C.metal), tube([-12, -67, 76], [12, -67, 76], 3, C.wood));
+  s.push(tube([-9, 0, 126], [-9, 0, 135], 1.8, C.metal), tube([9, 0, 126], [9, 0, 135], 1.8, C.metal), tube([-12, 0, 136], [12, 0, 136], 3.4, C.wood), ball([34, -20, 117], [8, 8, 3], C.metal, [0, 28]));
+  for (const x of [-26, 0, 26]) s.push(ball([x, -57 + Math.abs(x) * 0.18, 66], [6, 6, 3.4], C.ember)); // the coals, through the air holes
+  return s;
+};
+
+// ---- Midnight Butcher: a city that never sleeps ----
+const N8 = { pink: flatColor('#f850a0'), cyan: flatColor('#50e0f8'), lamp: flatColor('#f8e8a0'), lit: flatColor('#f8c850'), lit2: flatColor('#f89848'), red: flatColor('#f84048'), white: flatColor('#f8f0f8'), green: flatColor('#60f890'),
+  brick: ramp('#8c3c4c'), brick2: ramp('#4c3c74'), slate: ramp('#34386c'), slate2: ramp('#28486c'), pane: ramp('#1c2048'), roof: ramp('#30284c'), kerb: ramp('#6c6890'), plum: ramp('#5c3070') };
+const lights = (k, seed) => { const h = Math.sin(k * 91.7 + seed * 37.3) * 43758.5; return h - Math.floor(h); };
+const facade = (wall, trim, seed, { wide = 14, high = 17, from = 34, lit = 0.42 } = {}) => (p, n) => {
+  if (n[2] > 0.5) return N8.roof;
+  const face = Math.abs(n[0]) > 0.7 ? (n[0] > 0 ? 1 : 2) : n[1] > 0 ? 3 : 4, s = (face < 3 ? p[1] : p[0]) + 350, z = p[2] - from;
+  if (z < 0) return mod(p[2], 10) < 1.2 ? trim : wall;
+  const a = s % wide, b = z % high;
+  if (a > wide * 0.24 && a < wide * 0.76 && b > high * 0.26 && b < high * 0.8) {
+    const v = lights(Math.floor(s / wide) * 13 + Math.floor(z / high) * 7 + face * 101, seed);
+    return v < lit * 0.7 ? N8.lit : v < lit ? N8.lit2 : N8.pane;
+  }
+  return b < 1.4 ? trim : wall;
+};
+const brickHouse = () => [
+  block([0, 0, 58], [38, 38, 58], facade(N8.brick, N8.plum, 3)), block([0, 0, 118], [40, 40, 3], N8.kerb),
+  tube([14, 12, 118], [14, 12, 126], 1.4, C.wood), tube([14, 12, 126], [14, 12, 144], 11, C.wood), tube([14, 12, 144], [14, 12, 153], 12.4, N8.roof, 1), // a water tank
+  block([0, 38.8, 15], [9, 1.4, 15], N8.pane), block([0, 41, 31], [13, 5, 1.6], N8.cyan),
+];
+const tower = () => [
+  block([0, 0, 76], [38, 38, 76], facade(N8.slate, N8.slate2, 9, { wide: 9.5, high: 12, from: 20, lit: 0.5 })), block([0, 0, 176], [27, 27, 26], facade(N8.slate2, N8.slate, 5, { wide: 9, high: 12, from: 153, lit: 0.55 })),
+  block([0, 0, 153], [38.6, 38.6, 1.6], (p, n) => (n[2] > 0.5 ? N8.roof : N8.pink)), block([0, 0, 202], [27.6, 27.6, 1.4], (p, n) => (n[2] > 0.5 ? N8.roof : N8.cyan)), tube([0, 0, 202], [0, 0, 232], 1.6, C.metal), ball([0, 0, 232], [3, 3, 3], N8.red),
+  block([0, 0, 9], [38.8, 38.8, 9], (p, n) => (mod(Math.abs(n[0]) > 0.7 ? p[1] : p[0], 13) < 2 || p[2] > 15.6 ? N8.kerb : N8.lit)),
+];
+const shop = () => { // the butcher's
+  const L = 42, W = 34;
+  const s = [block([0, 0, 28], [L, W, 28], (p, n) => {
+    if (n[2] > 0.5) return N8.roof;
+    if (n[1] > 0.7) {
+      const u = -p[0], z = p[2];
+      if (z > 6 && z < 27) {
+        if (Math.abs(u - 26) < 9) return Math.abs(u - 26) > 7.6 || z > 25.4 ? C.white : N8.pane;
+        if (u < 12 && u > -38) return u > 10 || u < -36 || z < 8 || z > 25 ? C.white : [-29, -17, -5, 5].some((x, k) => Math.hypot((u - x) / 3.6, (z - 17 - k % 2 * 2) / 6.6) < 1) ? N8.red : N8.lit;
+      }
+      return C.barn;
+    }
+    return mod(p[2], 9) < 1.2 ? N8.plum : N8.brick;
+  })];
+  s.push(block([0, W + 7, 31], [L + 1, 9, 1.8], (p) => (mod(p[0], 10) < 5 ? C.red : C.white), [-24]));
+  s.push(block([0, W - 3, 66], [36, 3, 13], (p, n) => { // its sign, both sides
+    if (Math.abs(n[1]) < 0.7) return N8.pink;
+    if (Math.abs(p[0]) > 33.6 || Math.abs(p[2] - 66) > 10.8) return N8.pink;
+    return inWord('MEAT', -p[0] * Math.sign(n[1]), 75.6 - p[2], 2.7) ? N8.white : N8.pane;
+  }));
+  s.push(tube([-26, 0, 56], [-26, 0, 68], 5, N8.kerb), block([22, -14, 60], [9, 8, 5], N8.kerb));
+  return s;
+};
+const streetLamp = () => [
+  tube([0, 0, 0], [0, 0, 6], 4.6, N8.roof), tube([0, 0, 4], [0, 0, 92], 1.9, N8.kerb), tube([-20, 0, 96], [20, 0, 96], 1.5, N8.kerb),
+  ...[-1, 1].flatMap((m) => [ball([m * 20, 0, 93.6], [7, 4.4, 3], N8.kerb), ball([m * 20, 0, 91.4], [5.8, 3.6, 2.6], N8.lamp)]),
+];
+const foodCart = () => [
+  block([0, 0, 19], [22, 13, 10], (p, n) => (n[1] > 0.7 && inWord('BUNS', -p[0], 25.4 - p[2], 1.6) ? C.red : p[2] > 27 ? C.metal : C.yellow)), block([0, 0, 30], [24, 15, 1.4], C.metal),
+  ...[-1, 1].map((m) => tube([m * 23, -4, 9], [m * 19, -4, 9], 9, (p) => (Math.hypot(p[1] + 4, p[2] - 9) < 4 ? C.red : C.tire))), tube([-16, -13, 24], [-16, -30, 26], 1.6, C.metal), tube([16, -13, 24], [16, -30, 26], 1.6, C.metal),
+  tube([0, 0, 30], [0, 0, 66], 1.5, C.metal), tube([0, 0, 60], [0, 0, 74], 31, (p) => (mod(Math.atan2(p[1], p[0]) / TAU * 8, 2) < 1 ? C.red : C.white), 3),
+  ball([-10, 4, 34], [5, 7, 3.6], C.bun), ball([4, 4, 34], [5, 7, 3.6], C.bun), tube([15, 4, 31], [15, 4, 41], 3, C.red, 1.4),
+];
+const cone = () => [block([0, 0, 1.4], [10, 10, 1.4], C.orange), tube([0, 0, 2], [0, 0, 28], 7.6, (p) => (mod(p[2] - 4, 12) > 6 ? C.white : C.orange), 1.6)];
+const hydrant = () => [tube([0, 0, 0], [0, 0, 4], 7, C.red), tube([0, 0, 4], [0, 0, 20], 5.4, C.red), ball([0, 0, 20], [6.4, 6.4, 5.4], C.red), ball([0, 0, 26], [2, 2, 2], C.metal), tube([-8.6, 0, 14], [8.6, 0, 14], 3, C.metal), tube([0, -8, 13], [0, 0, 13], 3.6, C.metal)];
+const dumpster = () => [
+  block([0, 0, 17], [25, 14, 13], (p, n) => (Math.abs(n[1]) > 0.7 && mod(p[0], 10) < 1.4 ? C.leaf : Math.abs(n[1]) > 0.7 && inWord('BONES', -p[0] * Math.sign(n[1]), 24 - p[2], 1.2) ? C.white : C.green)),
+  block([0, 0, 31], [26, 15, 2], C.dark, [6]), ball([-12, 4, 33], [3.4, 3.4, 3.4], C.white), ball([-6, 8, 35], [3, 3, 3], C.white), tube([-12, 4, 33], [-3, 6, 36], 2, C.white),
+  ...[-1, 1].flatMap((x) => [-1, 1].map((y) => tube([x * 20 - 1, y * 9, 3], [x * 20 + 1, y * 9, 3], 3, C.tire))),
+];
+
+// ---- Milky Way: up in space ----
+const S = { cheese: ramp('#f4c440'), hole: ramp('#cc8c20'), meat: ramp('#a4583c'), meat2: ramp('#78382c'), onion: ramp('#e8c0f0'), hull: ramp('#a8b8d8'), dome: ramp('#78e8d8'), rim: ramp('#7c58c8') };
+const HOLES = [[-26, -46, 24, 15], [22, -52, 10, 12], [4, -50, -34, 14], [-44, -34, -12, 12], [40, -36, 34, 13], [44, -34, -20, 10], [-8, -40, 48, 11], [-34, -28, -44, 9], [-12, -60, -6, 7]];
+const cheeseMoon = () => [ball([0, 0, 62], [60, 60, 60], (p) => {
+  for (const [x, y, z, r] of HOLES) { const l = Math.hypot(x, y, z) / 60, d = Math.hypot(p[0] - x / l, p[1] - y / l, p[2] - 62 - z / l); if (d < r) return d > r - 2.6 && p[2] - 62 - z / l < 0 ? C.cream : S.hole; }
+  return S.cheese;
+})];
+const planet = () => { // a meatball with an onion ring around it
+  const s = [ball([0, 0, 50], [36, 36, 36], (p) => (blotch(p, 5, 11) > 0.62 ? S.meat2 : blotch(p, 9, 5) > 0.82 ? C.rust : S.meat))], a = (k) => [Math.cos(k * TAU / 30) * 66, Math.sin(k * TAU / 30) * 66, 50 + Math.cos(k * TAU / 30) * 17];
+  for (let k = 0; k < 30; k++) s.push(tube(a(k), a(k + 1.1), 6, k % 5 ? S.onion : C.white));
+  return s;
+};
+const meteor = (seed) => [ball([0, 0, 20], [17, 16, 15], (p) => (blotch(p, seed, 6) > 0.6 ? S.meat2 : S.meat)), ...[[-10, -6, 26, 9], [10, -8, 14, 8], [3, -9, 29, 7]].map(([x, y, z, r]) => ball([seed % 2 ? x : -x, y, z], [r, r, r], (p) => (blotch(p, seed + 3, 5) > 0.64 ? S.meat2 : S.meat)))];
+const ufo = (beat) => [
+  ball([0, 0, 24], [44, 44, 9], S.hull), tube([0, 0, 22.6], [0, 0, 25.4], 45.5, S.rim), ball([0, 0, 28], [20, 20, 17], S.dome), ball([0, 0, 15], [17, 17, 5], N8.green),
+  ...Array.from({ length: 12 }, (_, k) => ball([Math.cos(k * TAU / 12) * 36, Math.sin(k * TAU / 12) * 36, 19.4], [3.4, 3.4, 3.4], (k + beat) % 3 ? N8.lit : N8.red)),
+  ball([0, -13, 33], [5, 4, 6], N8.white), ball([-2, -16.6, 34], [1.6, 1, 2.4], C.ink), ball([2.4, -16.6, 34], [1.6, 1, 2.4], C.ink),
+];
+const star = () => { // five points, and a friendly face
+  const s = [ball([0, 0, 24], [9, 5, 9], C.yellow)];
+  for (let k = 0; k < 5; k++) { const a = (90 + k * 72) * D; s.push(tube([0, 0, 24], [Math.cos(a) * 21, 0, 24 + Math.sin(a) * 21], 8.4, C.yellow, 1)); }
+  for (const y of [-1, 1]) for (const m of [-1, 1]) s.push(ball([m * 3.6, y * 7.4, 26], [1.3, 1.6, 2.8], C.ink));
+  return s;
+};
+const milkRocket = () => [
+  tube([0, 0, 16], [0, 0, 62], 15, (p) => (Math.hypot(p[0], p[2] - 46) < 7 && p[1] < 0 ? (Math.hypot(p[0], p[2] - 46) < 5 ? C.glass : C.metal) : Math.abs(p[2] - 26) < 4 ? C.blue : C.white)), tube([0, 0, 62], [0, 0, 80], 15, C.white, 7), tube([0, 0, 80], [0, 0, 88], 8, C.red), ball([0, 0, 88], [8, 8, 3], C.red),
+  ...[0, 120, 240].map((a) => block([Math.sin(a * D) * 18, -Math.cos(a * D) * 18, 16], [1.6, 8, 12], C.red, [0, 0, a])), tube([0, 0, 10], [0, 0, 16], 11, C.dark, 8), tube([0, 0, 0], [0, 0, 10], 1, N8.lit, 8),
+];
+
 // ---- Items ----
 const crate = () => { // a wooden box with a question mark on every side
   const mark = ['.###.', '#...#', '....#', '...#.', '..#..', '.....', '..#..'];
@@ -481,20 +642,24 @@ const enlarge = ({ w, h, data }, n) => {
 // Pack rows of same-size pictures into one big sheet. Each thing is drawn at full,
 // half and quarter size, so it stays crisp far away.
 const SHEET = 2048;
-const placed = [], info = {};
-let px = 0, py = 0, rowH = 0;
-const put = (art) => {
-  if (px + art.w > SHEET) { px = 0; py += rowH; rowH = 0; }
-  const spot = [px, py];
-  placed.push([art, ...spot]);
-  px += art.w; rowH = Math.max(rowH, art.h);
+// The farm shares its sheet with everything every race needs. The other tracks'
+// scenery has a sheet each, loaded when someone goes there.
+const info = {}, sheets = {};
+let onSheet = 'main';
+const put = (art, name = onSheet) => {
+  const sheet = sheets[name] ||= { placed: [], x: 0, y: 0, rowH: 0 };
+  if (sheet.x + art.w > SHEET) { sheet.x = 0; sheet.y += sheet.rowH; sheet.rowH = 0; }
+  const spot = [sheet.x, sheet.y];
+  sheet.placed.push([art, ...spot]);
+  sheet.x += art.w; sheet.rowH = Math.max(sheet.rowH, art.h);
   return spot;
 };
 const jobs = []; // every picture to draw
 const add = (name, frames, { w, h, base = 6, pitch = 16, sizes = [1, 0.5, 0.25] }) => {
-  info[name] = { sizes: sizes.map((z) => {
+  const from = onSheet;
+  info[name] = { ...(from === 'main' ? {} : { sheet: from }), sizes: sizes.map((z) => {
     const size = { w: Math.round(w * z), h: Math.round(h * z), base: Math.max(1, Math.round(base * z)), at: [] };
-    frames.forEach(({ shapes, yaw }, k) => jobs.push({ keep: (art) => { size.at[k] = put(art); }, run: () => draw(shapes, { ...size, yaw, pitch, zoom: z, fine: z < 0.5 ? 6 : 4 }) }));
+    frames.forEach(({ shapes, yaw }, k) => jobs.push({ keep: (art) => { size.at[k] = put(art, from); }, run: () => draw(shapes, { ...size, yaw, pitch, zoom: z, fine: z < 0.5 ? 6 : 4 }) }));
     return size;
   }) };
 };
@@ -504,6 +669,13 @@ for (const r of RACERS) add(r.file, turns(sitting(r), 16), { w: 60, h: 62, base:
 // Little faces for the map and the results
 for (const r of RACERS) add(`${r.file}-face`, [{ shapes: raised(cowHead(r), -29), yaw: 180 }], { w: 58, h: 38, base: 2, pitch: 4, sizes: [0.38] });
 for (const [name, shapes] of Object.entries(ITEMS)) add(`item-${name}`, [{ shapes, yaw: name === 'herd' ? 180 : 0 }], { w: 26, h: 26, base: name === 'patty' ? 6 : 3, pitch: name === 'patty' ? 40 : 10, sizes: name === 'patty' || name === 'milk' ? [1, 0.5] : [1] });
+// Trophies: a cup with horns for handles
+const trophy = (metal, base) => [
+  tube([0, 0, 0], [0, 0, 6], 11, base, 9.6), block([0, -9.8, 3.4], [4.6, 1, 1.8], metal), tube([0, 0, 6], [0, 0, 9], 7, metal, 3.4), tube([0, 0, 9], [0, 0, 18], 2.6, metal), ball([0, 0, 18], [4, 4, 2], metal),
+  tube([0, 0, 19], [0, 0, 27], 5.4, metal, 11), tube([0, 0, 27], [0, 0, 38], 11, metal, 12.4), tube([0, 0, 37.4], [0, 0, 39.6], 13.6, metal), tube([0, 0, 39], [0, 0, 40], 11, C.trunk),
+  ball([0, -11, 31], [3.4, 2.6, 4.2], C.red), ...[-1, 1].flatMap((m) => [tube([m * 11, 0, 29], [m * 18, 0, 32], 2.6, C.cream, 2.1), tube([m * 17.6, 0, 31.6], [m * 20, 0, 42], 2.2, C.cream, 0.6)]),
+];
+for (const [name, metal] of [['gold', C.gold], ['silver', C.metal], ['bronze', ramp('#c8783c')]]) add(`trophy-${name}`, [{ shapes: trophy(metal, C.wood), yaw: 0 }], { w: 48, h: 50, base: 4, pitch: 10, sizes: [1, 0.5] });
 add('box', Array.from({ length: 8 }, (_, k) => ({ shapes: crate(), yaw: k * 11.25 })), { w: 36, h: 36, base: 5, sizes: [1, 0.5] });
 
 // Every cow in every kart, 32 angles each. Each pairing is its own small file, so
@@ -530,6 +702,37 @@ add('windmill', [0, 9, 18, 27].map((t) => ({ shapes: windmill(t * 2), yaw: 18 })
 add('can', once(milkCan()), { w: 20, h: 34, base: 4 });
 add('corn', once(corn()), { w: 36, h: 52, base: 4 });
 
+onSheet = 'cookout';
+add('ketchup', once(bottle(C.red, C.white, 'BEEF')), { w: 50, h: 118, base: 8 });
+add('mustard', once(bottle(C.yellow, C.red, 'MOO')), { w: 50, h: 118, base: 8 });
+add('soda', once(soda()), { w: 48, h: 122, base: 8 });
+add('burger', once(hamburger()), { w: 86, h: 94, base: 13 });
+add('hotdog', turns(hotdog(), 16), { w: 92, h: 48, base: 16 });
+add('cob', turns(cob(), 16), { w: 104, h: 48, base: 18 });
+add('melon', turns(melon(), 16), { w: 90, h: 62, base: 14 });
+add('party', once(party()), { w: 50, h: 70, base: 8 });
+add('shaker', once(shaker()), { w: 40, h: 72, base: 8 });
+add('ant', turns(ant(), 16), { w: 52, h: 48, base: 9 });
+add('grill', once(grill()), { w: 136, h: 158, base: 18, sizes: [1, 0.5] });
+onSheet = 'butcher';
+add('shop', turns(shop(), 16), { w: 116, h: 112, base: 20 });
+add('brick', turns(brickHouse(), 16), { w: 118, h: 174, base: 20, sizes: [1, 0.5] });
+add('tower', turns(tower(), 16), { w: 116, h: 254, base: 20, sizes: [1, 0.5] });
+add('lamp', turns(streetLamp(), 8), { w: 60, h: 106, base: 4 });
+add('cart', turns(foodCart(), 16), { w: 70, h: 92, base: 14 });
+add('cone', once(cone()), { w: 26, h: 36, base: 5 });
+add('hydrant', turns(hydrant(), 8), { w: 26, h: 36, base: 5 });
+add('dumpster', turns(dumpster(), 16), { w: 64, h: 50, base: 11 });
+onSheet = 'milkyway';
+add('moon', once(cheeseMoon()), { w: 126, h: 126, base: 2, sizes: [1, 0.5] });
+add('planet', once(planet()), { w: 154, h: 104, base: 4, sizes: [1, 0.5] });
+add('meteor1', once(meteor(1)), { w: 48, h: 46, base: 4 });
+add('meteor2', once(meteor(2)), { w: 48, h: 46, base: 4 });
+add('ufo', [0, 1, 2].map((beat) => ({ shapes: ufo(beat), yaw: 0 })), { w: 96, h: 62, base: 10 });
+add('star', turns(star(), 16), { w: 48, h: 50, base: 3 });
+add('rocket', once(milkRocket()), { w: 52, h: 100, base: 4 });
+onSheet = 'main';
+
 // Share the drawing out over all of the computer's cores: each helper runs this
 // same file, draws every n-th picture and sends them back
 if (!isMainThread) {
@@ -545,7 +748,7 @@ await Promise.all(Array.from({ length: helpers }, (_, helper) => new Promise((do
 })));
 jobs.forEach((job, k) => job.keep(drawn[k]));
 
-const flat = (name, art, base) => { info[name] = { sizes: [{ w: art.w, h: art.h, base, at: [put(art)] }] }; };
+const flat = (name, art, base) => { info[name] = { ...(onSheet === 'main' ? {} : { sheet: onSheet }), sizes: [{ w: art.w, h: art.h, base, at: [put(art)] }] }; };
 flat('sign', sign(), 5);
 flat('logo', meatText('BEEFKART', 1.62, 4.5, 200, 60, 14, true), 0);
 
@@ -554,13 +757,31 @@ const assemble = (w, h, arts) => {
   for (const [art, x, y] of arts) for (let r = 0; r < art.h; r++) data.set(art.data.subarray(r * art.w * 4, (r + 1) * art.w * 4), ((y + r) * w + x) * 4);
   return { w, h, data };
 };
-const sheet = assemble(SHEET, py + rowH, placed);
+// The neon signs: glowing tubes on a dark board
+const neon = () => {
+  const art = draw([block([0, 0, 58], [42, 2, 22], N8.pane), tube([-24, 1, 0], [-24, 1, 40], 2.4, N8.kerb), tube([24, 1, 0], [24, 1, 40], 2.4, N8.kerb)], { w: 92, h: 90, base: 5, pitch: 4 });
+  const put2 = (x, y, c) => { if (x >= 0 && y >= 0 && x < 92 && y < 90) art.data.set([...c, 255], (Math.round(y) * 92 + Math.round(x)) * 4); };
+  const lines = [...'BEEF'].flatMap((ch, k) => STROKES[ch].map((l) => [l.map((v, j) => (j % 2 ? 12 + v * 0.8 : 14 + k * 17 + v)), 'pink'])); // the word, then a steak under it
+  const steak = Array.from({ length: 24 }, (_, k) => { const at = (j) => { const a = j * TAU / 24, r = 1 + 0.18 * Math.sin(a * 2 + 0.6) + 0.1 * Math.cos(a * 3); return [46 + Math.cos(a) * 17 * r, 38 + Math.sin(a) * 6.4 * r]; }; return [[...at(k), ...at(k + 1)], 'cyan']; });
+  const all = [...lines, ...steak, [[46, 34, 46, 42], 'cyan'], [[39, 34, 53, 34], 'cyan']];
+  for (let y = 8; y < 48; y++) for (let x = 6; x < 86; x++) {
+    let best = 9, which = 'pink';
+    for (const [[x1, y1, x2, y2], c] of all) { const bx = x2 - x1, by = y2 - y1, t = Math.max(0, Math.min(1, ((x - x1) * bx + (y - y1) * by) / (bx * bx + by * by || 1))), d = Math.hypot(x - x1 - bx * t, y - y1 - by * t); if (d < best) { best = d; which = c; } }
+    if (best < 0.75) put2(x, y, which === 'pink' ? [248, 208, 232] : [216, 248, 248]); else if (best < 1.6) put2(x, y, N8[which][0]); else if (best < 2.7) put2(x, y, which === 'pink' ? [112, 32, 96] : [32, 88, 128]);
+  }
+  return art;
+};
+onSheet = 'butcher';
+flat('neon', neon(), 5);
 mkdirSync(new URL('karts/', here), { recursive: true });
 for (const pair of pairs) writeFileSync(new URL(`karts/${pair.file}.png`, here), png(assemble(CELL.w * 8, CELL.h * 5.25, pair.arts)));
-writeFileSync(new URL('sprites.png', here), png(sheet));
+for (const [name, { placed, y, rowH }] of Object.entries(sheets)) {
+  const sheet = assemble(SHEET, y + rowH, placed);
+  writeFileSync(new URL(name === 'main' ? 'sprites.png' : `sprites-${name}.png`, here), png(sheet));
+  console.log(`${name}: ${sheet.w}x${sheet.h}`);
+}
 writeFileSync(new URL('sprites.js', here), `// Made by make-sprites.mjs: where each picture sits in sprites.png\nexport const RACERS = ${JSON.stringify(RACERS.map(({ name, file, drives, size }) => ({ name, file, drives, size })))};\nexport const KARTS = ${JSON.stringify(KARTS.map(({ name, file }) => ({ name, file })))};\nexport const CELL = ${JSON.stringify(CELL)}; // one full-size picture in karts/\nexport const SPRITES = ${JSON.stringify(info)};\n`);
 // The homepage's cow, seen from the front corner. Each pixel is saved as a 9x9
 // square, so browsers can shrink and tilt it without blurring.
 const hero = draw(racer(RACERS[0], KARTS[0]), { w: 84, h: 72, yaw: 142, pitch: 14, base: 13, fine: 6 });
 writeFileSync(new URL('../images/beefkart.png', here), png(enlarge(hero, 9)));
-console.log(`sheet ${sheet.w}x${sheet.h}`);
