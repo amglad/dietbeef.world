@@ -6,9 +6,9 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=19';
-import { AROUND, EDGE, LENS, LETTERS, SPACE, STEP, TRACKS, buildTrack, clamp, newCanvas, randomFrom, turnTo } from './tracks.js?v=19';
-const VERSION = '?v=19'; // raise all four (here, the two lines above, and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=20';
+import { AROUND, EDGE, LENS, LETTERS, SPACE, STEP, TRACKS, buildTrack, clamp, newCanvas, randomFrom, turnTo } from './tracks.js?v=20';
+const VERSION = '?v=20'; // raise all four (here, the two lines above, and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -618,12 +618,12 @@ export const mount = async (section) => {
   // Where things sit on the select screens, in game pixels
   const tall = () => H > W;
   const cowSpots = () => {
-    const w = Math.min(64, Math.floor((W - 16) / 4)), h = tall() ? 60 : Math.min(64, Math.floor((H - 78) / 2)), x = Math.round((W - w * 4) / 2), y = tall() ? 40 : 28;
+    const w = Math.min(64, Math.floor((W - 16) / 4)), h = tall() ? clamp(Math.floor((H - 232) / 2), 60, 66) : Math.min(67, Math.floor((H - 78) / 2)), x = Math.round((W - w * 4) / 2), y = tall() ? 40 : 28;
     return RACERS.map((_, k) => ({ id: 'cow', pick: k, x: x + (k % 4) * w + 1, y: y + (k >> 2) * h + 1, w: w - 2, h: h - 2 }));
   };
   const kartSpots = () => {
-    const w = tall() ? Math.min(62, Math.floor((W - 16) / 3)) : 46, h = 42;
-    const x = tall() ? Math.round((W - w * 3) / 2) : Math.round(W * 0.75 - w * 1.5 - 5), y = tall() ? H - 178 : 32;
+    const w = tall() ? Math.min(62, Math.floor((W - 16) / 3)) : 46, h = tall() || H >= 212 ? 46 : 42;
+    const x = tall() ? Math.round((W - w * 3) / 2) : Math.round(W * 0.75 - w * 1.5 - 5), y = tall() ? H - 186 : 32;
     return KARTS.map((_, k) => ({ id: 'kart', pick: k, x: x + (k % 3) * w + 1, y: y + Math.floor(k / 3) * h + 1, w: w - 2, h: h - 2 }));
   };
   const rowSpots = (id, count) => {
@@ -1067,6 +1067,32 @@ export const mount = async (section) => {
     pen.drawImage(image, (frame % across) * w, CELL.h * [0, 4, 5][n] + Math.floor(frame / across) * h, w, h,
       Math.round(x - w * z / 2), Math.round(y - (h - below) * z - lift), Math.max(1, Math.round(w * z)), Math.max(1, Math.round(h * z)));
   };
+  // For icons in boxes: where a picture's feet go so that what's drawn in it, not
+  // counting the empty space around it, sits in the middle of its box
+  const drawnRows = new Map();
+  const rowsOf = (key, image, x, y, w, h) => { // the first and last rows with anything in them
+    if (!drawnRows.has(key)) {
+      const [, look] = newCanvas(w, h);
+      look.drawImage(image, x, y, w, h, 0, 0, w, h);
+      const { data } = look.getImageData(0, 0, w, h), used = Array.from({ length: h }, (_, j) => j).filter((j) => { for (let i = 0; i < w; i++) if (data[(j * w + i) * 4 + 3] > 100) return true; });
+      drawnRows.set(key, [used[0], used.at(-1) + 1]);
+    }
+    return drawnRows.get(key);
+  };
+  const boxMiddle = (s) => s.y + (s.h - 1) / 2; // (a box has a thicker bottom edge)
+  const spriteFoot = (name, frame, s, zoom) => {
+    const { sizes: [{ w, h, base, at }], sheet = 'main' } = SPRITES[name];
+    if (!sheets[sheet]) return s.y + s.h;
+    const [top, bottom] = rowsOf(`${name} ${frame}`, sheets[sheet], ...at[frame], w, h);
+    const room = s.h - 5 - (bottom - top) * zoom; // (if it's too tall for its box, the horns stick out of the top)
+    return Math.round(boxMiddle(s) + Math.min(0, room / 2) + (h - base - (top + bottom) / 2) * zoom);
+  };
+  const kartFoot = (cow, karts, s) => { // the same for all of these karts, so their wheels line up. Drawn at half size
+    const w = CELL.w / 2, h = CELL.h / 2, rows = karts.filter((k) => pairing(cow, k)).map((k) => rowsOf(`${cow} ${k}`, pairing(cow, k), 13 * w, CELL.h * 4, w, h));
+    if (!rows.length) return s.y + s.h;
+    const top = Math.min(...rows.map((a) => a[0])), bottom = Math.max(...rows.map((a) => a[1]));
+    return Math.round(boxMiddle(s) + Math.min(0, (s.h - 5 - bottom + top) / 2) + h - CELL.base / 2 - (top + bottom) / 2);
+  };
   const drawShadow = (x, y, r) => {
     pen.fillStyle = 'rgb(40 20 30 / 0.4)';
     const tall = Math.max(1, Math.round(r * 0.3));
@@ -1375,11 +1401,11 @@ export const mount = async (section) => {
     else if (mode === 'type') {
       for (const s of spots()) {
         box(s, s.pick === picks.type);
-        const { id, name, note } = TYPES[s.pick], x = s.x + s.w - (tall() ? 20 : 24), foot = Math.round(s.y + s.h / 2 + 15);
+        const { id, name, note } = TYPES[s.pick], x = s.x + s.w - (tall() ? 20 : 24), icon = id === 'cup' ? 'trophy-gold' : 'stopwatch', zoom = id === 'cup' ? 0.5 : 1;
         pen.drawImage(lettering(name, PLAIN, 2), s.x + (tall() ? 9 : 12), Math.round(s.y + s.h / 2 - (note ? 14 : 8)));
         if (note) pen.drawImage(lettering(note, RED, 1), s.x + (tall() ? 9 : 12), Math.round(s.y + s.h / 2 + 5));
-        if (id === 'quick') drawKart(RACERS[0].file, RACERS[0].drives, 13, x, foot, 0.5);
-        else drawSprite(id === 'cup' ? 'trophy-gold' : 'stopwatch', 0, x, id === 'cup' ? foot - 4 : foot, id === 'cup' ? 0.5 : 1);
+        if (id === 'quick') drawKart(RACERS[0].file, RACERS[0].drives, 13, x, kartFoot(RACERS[0].file, [RACERS[0].drives], s), 0.5);
+        else drawSprite(icon, 0, x, spriteFoot(icon, 0, s, zoom), zoom);
       }
     } else if (mode === 'level') {
       for (const s of spots()) {
@@ -1398,7 +1424,7 @@ export const mount = async (section) => {
       for (const s of list) box(s, s.pick === picks.cow);
       for (const s of list) {
         const on = s.pick === picks.cow, r = RACERS[s.pick];
-        drawSprite(r.file, on ? (7 + Math.floor(spin * 9)) % 16 : 7, s.x + s.w / 2, s.y + s.h - 5, 1, on && !calm ? Math.abs(Math.sin(clock * 6)) * 3 : 0);
+        drawSprite(r.file, on ? (7 + Math.floor(spin * 9)) % 16 : 7, s.x + s.w / 2, spriteFoot(r.file, 7, s, 1), 1, on && !calm ? Math.abs(Math.sin(clock * 6)) * 3 : 0);
       }
       const below = list[7].y + list[7].h;
       if (tall()) {
@@ -1415,7 +1441,7 @@ export const mount = async (section) => {
     } else {
       const list = kartSpots();
       for (const s of list) box(s, s.pick === picks.kart);
-      for (const s of list) drawKart(cow.file, KARTS[s.pick].file, 13, s.x + s.w / 2, s.y + s.h - 4, 0.5);
+      for (const s of list) drawKart(cow.file, KARTS[s.pick].file, 13, s.x + s.w / 2, kartFoot(cow.file, KARTS.map((k) => k.file), s), 0.5);
       // The live preview, turning on a patch of dirt
       const side = tall() ? middle : Math.round(W * 0.25) + 8, foot = tall() ? list[0].y - 16 : H - 52, room = foot - (tall() ? 30 : 24), big = room >= 120 ? 2 : 1;
       for (const [color, r, dy] of [['#180c1c', 45, 2], ['#805030', 44, 2], ['#c89058', 44, 0], ['#dcac70', 36, -1]]) {
