@@ -6,9 +6,9 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=13';
-import { AROUND, EDGE, LENS, LETTERS, SPACE, STEP, TRACKS, buildTrack, clamp, newCanvas, randomFrom, turnTo } from './tracks.js?v=13';
-const VERSION = '?v=13'; // raise all four (here, the two lines above, and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=14';
+import { AROUND, EDGE, LENS, LETTERS, SPACE, STEP, TRACKS, buildTrack, clamp, newCanvas, randomFrom, turnTo } from './tracks.js?v=14';
+const VERSION = '?v=14'; // raise all four (here, the two lines above, and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -122,14 +122,14 @@ export const mount = async (section) => {
     mapArt = art;
     if (skyStrip) paintSky();
   };
-  // Midnight Butcher changes as the race goes on. The rain gets heavier each lap. When
+  // Neo Beef City changes as the race goes on. The rain gets heavier each lap. When
   // you start the last one, lightning cuts the power: only headlights and a few
   // flickering signs are left, and the meat locker opens up as a shortcut.
   const storm = {};
   const calmStorm = () => {
     Object.assign(storm, { open: false, dark: 0, flash: 0, again: 0, next: 4, rain: 0.45, inside: 0, bolt: null });
     for (const b of track.beefs || []) b.sway = b.swing = 0;
-    // Backyard Cookout's last lap. (In a race, each thing lands on either side. In a time
+    // Picnic Park's last lap. (In a race, each thing lands on either side. In a time
     // trial they're always the same, to keep it fair)
     for (const d of track.drops || []) { d.side = d.plan * (field.length > 1 && Math.abs(d.plan) < 1 && Math.random() < 0.5 ? -1 : 1); Object.assign(d, track.beside(d.at, d.side * track.road), { time: -1, gone: false }); }
   };

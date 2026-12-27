@@ -247,7 +247,7 @@ const paintClouds = (colors = ['#a8c8f0', '#d8e8f8', '#f8f8f8']) => {
 
 const wave = (x, parts) => parts.reduce((sum, [n, size, start]) => sum + Math.sin(x / AROUND * TAU * n + start) * size, 0);
 
-// ==== 1. The cow farm ====
+// ==== 1. Diet Meadows, the cow farm ====
 const farmHills = () => {
   const [canvas, pen] = newCanvas(AROUND, 64), random = randomFrom(5);
   const layer = (base, parts, colors) => {
@@ -287,7 +287,7 @@ const FIELDS = [ // painted on the ground: ploughed soil, or rows of crops
   { x1: 780, y1: 1650, x2: 1060, y2: 1960, kind: 'crop' }, { x1: 1500, y1: 440, x2: 1660, y2: 660, kind: 'crop' },
 ];
 const FARM = {
-  id: 'farm', name: 'COW FARM', road: 58,
+  id: 'farm', name: 'DIET MEADOWS', road: 58,
   rough: 0.5, // top speed off the road, compared to on it
   route: curve([
     [290, 1240], [290, 900], [290, 560], [410, 310], [680, 230], [890, 370], [970, 600], [1150, 690], [1310, 540],
@@ -396,7 +396,7 @@ const FARM = {
   },
 };
 
-// ==== 2. Backyard Cookout: checkered cloth laid on a wooden picnic table. It crosses itself at a short loop on
+// ==== 2. Picnic Park: checkered cloth laid on a wooden picnic table. It crosses itself at a short loop on
 // one side, so the front of the pack meets the back of it ====
 const cookoutHorizon = () => { // the garden on a sunny day: a white fence, with houses and trees behind it
   const [canvas, pen] = newCanvas(AROUND, 64), random = randomFrom(8);
@@ -467,7 +467,7 @@ const SERVED = {
 };
 const COURSES = [[0.081, 0.5, 'party'], [0.154, -0.45, 'burger'], [0.238, 0.5, 'soda'], [0.313, 1.55, 'shaker'], [0.372, -0.45, 'pie'], [0.468, -0.5, 'party'], [0.563, -1.55, 'soda'], [0.672, 0.45, 'burger'], [0.749, -0.5, 'party'], [0.883, 0.45, 'hotdog'], [0.955, 0.5, 'soda']]; // (all where you can see them coming)
 const COOKOUT = {
-  id: 'cookout', times: 'cookout-4', name: 'BACKYARD COOKOUT', road: 58, unit: 1, skip: 0.1, rough: 0.55, sheet: true,
+  id: 'cookout', times: 'cookout-4', name: 'PICNIC PARK', road: 58, unit: 1, skip: 0.1, rough: 0.55, sheet: true,
   route: curve([
     [847, 1835], [1082, 1849], [1308, 1816], [1440, 1656], [1355, 1478], [1195, 1355], [1214, 1167], [1385, 1080], [1600, 1130], [1800, 1075], [1850, 890], [1775, 730], [1845, 565],
     [1826, 311], [1628, 198], [1431, 301], [1412, 527], [1271, 678], [1101, 565], [1064, 348], [894, 202], [678, 226], [602, 405], [734, 565], [800, 734], [701, 847],
@@ -582,7 +582,7 @@ const COOKOUT = {
   },
 };
 
-// ==== 3. Midnight Butcher: wide avenues between tall buildings, in the rain ====
+// ==== 3. Neo Beef City: wide avenues between tall buildings, in the rain ====
 const cityHorizon = () => {
   const [canvas, pen] = newCanvas(AROUND, 64), random = randomFrom(31);
   for (const [color, lit, low, high, chance] of [['#141a30', '#2c3450', 30, 32, 0.08], ['#0c1020', '#8c6c38', 12, 34, 0.09]]) for (let x = 0; x < AROUND;) {
@@ -715,7 +715,7 @@ const CORNERS = [[340, 1500], [340, 340], [1500, 340], [1500, 1240], [2740, 1240
 // The way through the meat locker, from the street at the top of the block to the one below it
 const LOCKER = { x: 2300, x1: 2238, x2: 2362, y1: 1358, y2: 2622, high: 120, street: 118, join: 1800, round: 116, line: [[1600, 1240], [2300, 1240], [2300, 2740], [1600, 2740]] };
 const BUTCHER = {
-  id: 'butcher', times: 'butcher-3', short: LOCKER, blackout: true, name: 'MIDNIGHT BUTCHER', road: 74, unit: 1.5, rough: 0.62, sheet: true, rain: true,
+  id: 'butcher', times: 'butcher-3', short: LOCKER, blackout: true, name: 'NEO BEEF CITY', road: 74, unit: 1.5, rough: 0.62, sheet: true, rain: true,
   route: streets(CORNERS, 190),
   boxRows: [0.27, 0.74],
   dust: ['#506890', '#90a8d0', '#304060'], clods: ['#506890', '#7080a0', '#384060'],
@@ -840,14 +840,14 @@ const BUTCHER = {
   },
 };
 
-// ==== 4. Milky Way: a ribbon of milk through space, and nothing to stop you falling off ====
+// ==== 4. Milk Way Raceway: a ribbon of milk through space, and nothing to stop you falling off ====
 const FLAVORS = ['#f8c0d0', '#f8dcc0', '#f8f4c0', '#c8f0c8', '#c0e0f8', '#d8c8f8']; // strawberry, vanilla, banana, mint, blueberry, taro
 const spaceBackdrop = () => { // stars and glowing clouds, all the way around and far below
   const [canvas, pen] = newCanvas(AROUND, SPACE), random = randomFrom(4), art = pen.createImageData(AROUND, SPACE), px = new Uint32Array(art.data.buffer);
   const deep = ['#080818', '#0c0c24', '#141034', '#201448', '#341c60', '#4c2878'].map(ink), pink = ink('#743880'), foam = ink('#a05098');
   const soft = (x, y, s) => { const ease = (v) => { const f = v - Math.floor(v); return Math.floor(v) + f * f * (3 - 2 * f); }; return rough(ease(x / s + 40), ease(y / s + 40), 1); }; // rounder bumps
   for (let y = 0; y < SPACE; y++) for (let x = 0; x < AROUND; x++) {
-    // The Milky Way itself: a slanting band of brighter cloud. (x wraps around, so mix the two ends)
+    // The Milk Way Raceway itself: a slanting band of brighter cloud. (x wraps around, so mix the two ends)
     const at = (u) => soft(u, y, 74) * 0.52 + soft(u + 500, y + 200, 31) * 0.28 + soft(u + 900, y + 700, 12) * 0.2, near = x > AROUND - 120 ? (x - AROUND + 120) / 120 : 0;
     const cloud = at(x) * (1 - near) + at(x - AROUND) * near, line = Math.abs(y - 240 - Math.sin(x / AROUND * TAU) * 170) / 130;
     const v = (cloud * 1.55 - line * 0.6 + 0.1) * 5 + ((x + y & 1) ? 0.22 : 0); // the checkered dots soften each step
@@ -863,7 +863,7 @@ const spaceBackdrop = () => { // stars and glowing clouds, all the way around an
   return { canvas, pixels: px };
 };
 const MILKYWAY = {
-  id: 'milkyway', name: 'MILKY WAY', road: 62, rough: 0.8, sheet: true, fall: true,
+  id: 'milkyway', name: 'MILK WAY RACEWAY', road: 62, rough: 0.8, sheet: true, fall: true,
   overhang: 9, // how far past the edge the middle of a kart can be before it drops: two wheels over is fine
   route: curve([
     [1300, 1780], [1000, 1800], [650, 1780], [320, 1640], [240, 1330], [420, 1100], [700, 1080], [860, 900], [760, 660], [480, 600], [270, 420], [420, 230], [760, 230], [1080, 330],

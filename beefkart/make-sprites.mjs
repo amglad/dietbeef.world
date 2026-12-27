@@ -387,7 +387,7 @@ const inWord = (word, u, v, size) => {
 const flatColor = (h) => { const c = snap(hex(h)); return [c, c, c, c, c]; }; // lit from inside: no shading
 const mod = (a, b) => ((a % b) + b) % b;
 
-// ---- Backyard Cookout: things on a picnic table, seen by very small cows ----
+// ---- Picnic Park: things on a picnic table, seen by very small cows ----
 const bottle = (body, label, word) => [
   tube([0, 0, 0], [0, 0, 6], 20, body, 22), tube([0, 0, 6], [0, 0, 62], 22, (p) => {
     if (p[2] < 16 || p[2] > 48) return body;
@@ -491,7 +491,7 @@ const hand = (skin, sleeve, cuff, open) => {
 const plaid = (a, b, c) => (p) => (mod(p[2], 22) < 5 ? c : mod(Math.atan2(p[1] - 5, p[0]) * 23, 16) < 4 ? b : a);
 const HANDS = [[ramp('#f0b898'), plaid(C.blue, C.white, C.teal), C.white], [ramp('#8c5434'), plaid(C.yellow, C.orange, C.white), C.orange], [ramp('#c88858'), plaid(C.green, C.leaf, C.cream), C.cream]];
 
-// ---- Midnight Butcher: a city that never sleeps ----
+// ---- Neo Beef City: a city that never sleeps ----
 const N8 = { pink: flatColor('#f850a0'), cyan: flatColor('#50e0f8'), lamp: flatColor('#f8e8a0'), lit: flatColor('#f8c850'), lit2: flatColor('#f89848'), red: flatColor('#f84048'), white: flatColor('#f8f0f8'), green: flatColor('#60f890'),
   pane: ramp('#0c1020'), roof: ramp('#1c1c30'), kerb: ramp('#444a64') };
 const streetLamp = () => [
@@ -517,7 +517,7 @@ const beefSide = () => { // half a cow on a hook: ribs and red meat on one side,
   ];
 };
 
-// ---- Milky Way: up in space ----
+// ---- Milk Way Raceway: up in space ----
 const S = { cheese: ramp('#f4c440'), hole: ramp('#cc8c20'), meat: ramp('#a4583c'), meat2: ramp('#78382c'), onion: ramp('#e8c0f0'), hull: ramp('#a8b8d8'), dome: ramp('#78e8d8'), rim: ramp('#7c58c8') };
 const HOLES = [[-26, -46, 24, 15], [22, -52, 10, 12], [4, -50, -34, 14], [-44, -34, -12, 12], [40, -36, 34, 13], [44, -34, -20, 10], [-8, -40, 48, 11], [-34, -28, -44, 9], [-12, -60, -6, 7]];
 const cheeseMoon = () => [ball([0, 0, 62], [60, 60, 60], (p) => {
