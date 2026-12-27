@@ -6,8 +6,8 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=4';
-const VERSION = '?v=4'; // raise all three (here, the line above, and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=5';
+const VERSION = '?v=5'; // raise all three (here, the line above, and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // farm units per second (the farm is 2048 across)
@@ -15,13 +15,13 @@ const PICKUP = 210;        // how hard a kart accelerates
 const GRASS = 0.5;         // top speed on grass, compared to dirt
 const TURNING = 2.05;      // how sharply karts steer
 const ROAD = 58;           // half the width of the track
-// How each cow and kart differs, from -2 to 2: [speed, pickup, turning]. Your cow
+// How each cow and kart differs, from -2 to 2: [speed, acceleration, handling]. Your cow
 // and your kart add up. Heavier cows also shove harder.
 const STATS = {
   dietbeef: [0, 0, 0], sirloin: [2, -2, 0], chuck: [1, -1, 0], patty: [-1, 1, 0], tbone: [1, 0, -1], brisket: [0, 1, -1], slider: [-2, 2, 0], mignon: [-1, -1, 2],
   classic: [0, 0, 0], tractor: [-1, 2, -1], burger: [-1, 1, 0], milk: [2, -1, -1], hay: [-1, -1, 2], grill: [1, -1, 0],
 };
-const PER_POINT = [0.012, 0.09, 0.05]; // how much one point changes speed, pickup and turning
+const PER_POINT = [0.012, 0.09, 0.05]; // how much one point changes speed, acceleration and handling
 // engine = how fast everyone goes. cpu = the CPU cows' top speed compared to yours.
 // chase = how far they'll slow down to wait for you, or hurry to catch you.
 const CLASSES = [
@@ -963,16 +963,16 @@ export const mount = async (section) => {
     pen.fillStyle = on ? '#fff0a0' : '#fffaf4'; pen.fillRect(b.x + 1, b.y + 1, b.w - 2, 1);
     pen.fillStyle = on ? '#c89018' : '#b0a4b0'; pen.fillRect(b.x + 1, b.y + b.h - 3, b.w - 2, 2);
   };
-  const LABELS = ['SPEED', 'PICKUP', 'TURNING'];
+  const LABELS = ['SPEED', 'ACCELERATION', 'HANDLING'];
   const drawStats = (stats, x, y) => stats.forEach((v, k) => { // three rows of nine little blocks
     const label = lettering(LABELS[k], '#f8f8f8', 1);
     pen.drawImage(label, x, y + k * 11 - 1);
     for (let n = 0; n < 9; n++) {
-      pen.fillStyle = '#180c1c'; pen.fillRect(x + 47 + n * 7, y + k * 11, 7, 8);
-      pen.fillStyle = n < 5 + v ? ['#f86048', '#f8d838', '#70d048'][k] : '#604050'; pen.fillRect(x + 48 + n * 7, y + k * 11 + 1, 5, 6);
+      pen.fillStyle = '#180c1c'; pen.fillRect(x + 76 + n * 6, y + k * 11, 6, 8);
+      pen.fillStyle = n < 5 + v ? ['#f86048', '#f8d838', '#70d048'][k] : '#604050'; pen.fillRect(x + 77 + n * 6, y + k * 11 + 1, 4, 6);
     }
   });
-  const STATS_WIDTH = 111;
+  const STATS_WIDTH = 130;
   const drawMenu = () => {
     const slide = calm ? 0 : Math.floor(performance.now() / 90) % 32;
     for (let y = slide - 32; y < H; y += 32) for (let x = slide - 32; x < W; x += 32) pen.drawImage(cloth, x, y);
@@ -1016,7 +1016,7 @@ export const mount = async (section) => {
       const side = tall() ? middle : Math.round(W * 0.25) + 8, foot = tall() ? list[0].y - 16 : H - 52, room = foot - (tall() ? 30 : 24), big = room >= 120 ? 2 : 1;
       for (const [color, r, dy] of [['#180c1c', 45, 2], ['#805030', 44, 2], ['#c89058', 44, 0], ['#dcac70', 36, -1]]) {
         pen.fillStyle = color;
-        const wide = r * big * 0.95, high = wide * 0.3;
+        const wide = r * big * 0.88, high = wide * 0.3;
         for (let j = -Math.floor(high); j <= high; j++) { const w = Math.round(wide * Math.sqrt(1 - (j / (high + 0.5)) ** 2)); pen.fillRect(side - w, foot - 8 + j + dy, w * 2, 1); }
       }
       drawShadow(side, foot - 6, 24 * big * cow.size);
