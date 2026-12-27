@@ -6,9 +6,9 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=21';
-import { AROUND, EDGE, LENS, LETTERS, SPACE, STEP, TRACKS, buildTrack, clamp, newCanvas, randomFrom, turnTo } from './tracks.js?v=21';
-const VERSION = '?v=21'; // raise all four (here, the two lines above, and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=22';
+import { AROUND, EDGE, LENS, LETTERS, SPACE, STEP, TRACKS, buildTrack, clamp, newCanvas, randomFrom, turnTo } from './tracks.js?v=22';
+const VERSION = '?v=22'; // raise all four (here, the two lines above, and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -136,25 +136,44 @@ export const mount = async (section) => {
   // Giant hands come down and set the table while you race on it
   const DOWN = 1.45, LET_GO = 0.3, AWAY = 1.1; // seconds
   const landed = (d) => d.time >= DOWN && !d.gone;
-  const obstacles = () => (track.drops && storm.open ? [...track.solids, ...track.drops.filter(landed)] : track.solids);
+  const obstacles = () => (track.drops && storm.open && !track.space ? [...track.solids, ...track.drops.filter(landed)] : track.solids);
   const knock = (d, k) => { // a herd or a golden cow goes right through
     d.gone = true;
     for (let n = 0; n < 26; n++) bits.push({ x: d.x, y: d.y, up: 8 + Math.random() * 20, rise: 40 + Math.random() * 70, vx: k.vx * 0.7 + (Math.random() - 0.5) * 160, vy: k.vy * 0.7 + (Math.random() - 0.5) * 160, life: 0.5 + Math.random() * 0.4, size: 2 + Math.random() * 2.5, color: ['#f8f8f8', '#d83028', '#e6bc50', '#70c83c'][n % 4] });
   };
+  // Milky Way Raceway's last lap: a shower of milk comets. The ones aimed at the road
+  // leave craters, and others streak past it into space
+  let shower = [], nextStreak = 0;
+  const splash = (d) => {
+    for (let n = 0; n < 34; n++) { const a = n / 34 * TAU, fast = 40 + Math.random() * 70; bits.push({ x: d.x + Math.cos(a) * d.r * 0.6, y: d.y + Math.sin(a) * d.r * 0.6, up: 2, rise: 50 + Math.random() * 90, vx: Math.cos(a) * fast, vy: Math.sin(a) * fast, life: 0.5 + Math.random() * 0.4, size: 2 + Math.random() * 2.6, color: ['#f8f8f8', '#a8dcf8', '#f8f8f8', '#f8b0d0'][n % 4] }); }
+  };
+  const streaks = (dt) => {
+    if (!track.space) return;
+    for (const c of shower) c.time += dt;
+    shower = shower.filter((c) => c.time < 1.5);
+    if (!storm.open || calm || mode === 'title' || (nextStreak -= dt) > 0) return;
+    nextStreak = 0.35 + Math.random() * 0.5;
+    const p = pathAt(you.at + 40 + Math.random() * 90), m = (Math.random() < 0.5 ? -1 : 1) * (track.road + 110 + Math.random() * 300), x = p.x - Math.sin(p.angle) * m, y = p.y + Math.cos(p.angle) * m;
+    if (Math.abs(offTrack(x, y)) > track.road + 70) shower.push({ x, y, time: 0, scale: 0.35 + Math.random() * 0.3 });
+  };
   const serve = (dt) => {
+    streaks(dt);
     if (!track.drops) return;
     if (mode === 'race' && you.lap === LAPS) storm.open = true;
     if (!storm.open) return;
-    const come = N * (LAPS - 1) - topSpeed / STEP * 2.4; // each hand starts down when you're this far from it
+    const come = N * (LAPS - 1) - topSpeed / STEP * (track.space ? 2.9 : 2.4); // each one starts down when you're this far from it
     for (const d of track.drops) {
       if (d.time < 0) {
         if (you.at < come + d.at || you.done) continue;
         d.time = 0;
-        if (d === track.drops[0]) say('DINNER IS SERVED!', '#f8d838', tall() ? 1 : 2);
+        if (d === track.drops[0]) say(d.comet ? 'MILK COMETS!' : 'DINNER IS SERVED!', '#f8d838', tall() ? 1 : 2);
       }
       const before = d.time;
       d.time += dt;
-      if (before < DOWN && d.time >= DOWN) {
+      if (d.comet) { // (hitting one is like hitting spilled milk, but it doesn't go away)
+        if (before < DOWN && landed(d)) splash(d);
+        if (landed(d)) for (const k of field) if (k.up < 5 && Math.hypot(k.x - d.x, k.y - d.y) < d.r + 2) spinOut(k, MILK);
+      } else if (before < DOWN && d.time >= DOWN) {
         for (let n = 0; n < 16; n++) { const a = n / 16 * TAU; bits.push({ x: d.x + Math.cos(a) * d.r, y: d.y + Math.sin(a) * d.r, up: 1, rise: 14 + Math.random() * 16, vx: Math.cos(a) * 60, vy: Math.sin(a) * 60, life: 0.35 + Math.random() * 0.2, size: 2.4, color: track.dust[n % 3] }); }
         for (const k of field) if (Math.hypot(k.x - d.x, k.y - d.y) < d.r + 4) { if (tough(k)) knock(d, k); else spinOut(k, track.dust); }
       }
@@ -287,7 +306,7 @@ export const mount = async (section) => {
         item: null, roll: 0, wait: 0, spin: 0, safe: 0, bell: 0, herd: 0, fall: 0, rescue: 0, slick: 0, laps: [], lane: side, wander: place * 1.7,
       });
     });
-    bits = []; spills = []; flying = []; raceTime = 0; record = null; calmStorm();
+    bits = []; spills = []; flying = []; shower = []; raceTime = 0; record = null; calmStorm();
     for (const b of boxes) b.gone = 0; news = null; wrongWay = 0;
     rank();
     Object.assign(camera, { angle: you.angle, x: you.x - Math.cos(you.angle) * BEHIND, y: you.y - Math.sin(you.angle) * BEHIND });
@@ -590,7 +609,7 @@ export const mount = async (section) => {
       if (d.time >= 0 && !d.gone && Math.abs(d.side) < 1 && ahead > -3 && ahead < 34) {
         const m = Math.sign(d.side), at = Math.abs(d.side * track.road);
         lane = m > 0 ? Math.min(lane, spare) : Math.max(lane, -spare);
-        if (ahead < 9 && offTrack(k.x, k.y) * m > at) squeeze = m * (at + d.r + 12);
+        if (ahead < 9 && offTrack(k.x, k.y) * m > at && !track.fall) squeeze = m * (at + d.r + 12);
       }
     }
     if (k.via !== null) lane *= 0.4;
@@ -1207,10 +1226,13 @@ export const mount = async (section) => {
     pen.fillStyle = '#5888c8'; pen.fillRect(x + 3, y + 3, 24, 24);
     if (item) drawIcon(item, x + 15, y + 15);
   };
-  const drawSpill = (s, far, side) => { // milk on the ground, row by row like the ground itself
-    const grow = Math.min(1, 0.3 + s.age * 4), r = s.r * grow;
+  const PUDDLE = [['#a8b8d0', 1], ['#f8f8f8', 0.88]];
+  const CRATER = [['#5878d0', 1.36], ['#f8f8f8', 1.28], ['#a8c8f0', 0.86], ['#5060b0', 0.76], ['#282860', 0.6]]; // splashed milk, the rim, and the hole
+  const drawSpill = (s, far, side, layers = PUDDLE) => { // milk on the ground, row by row like the ground itself
+    const grow = Math.min(1, 0.3 + s.age * 4), r = s.r * grow * Math.max(1, layers[0][1]);
     const from = Math.max(horizon + 1, Math.floor(horizon + EYE * LENS / (far + r))), to = Math.min(H, Math.ceil(horizon + EYE * LENS / Math.max(8, far - r)));
-    for (const [color, part] of [['#a8b8d0', 1], ['#f8f8f8', 0.88]]) {
+    for (const [color, share] of layers) {
+      const part = share / Math.max(1, layers[0][1]);
       pen.fillStyle = color;
       for (let y = from; y < to; y++) {
         const z = EYE * LENS / (y + 0.5 - horizon), d = (z - far) / (r * part);
@@ -1523,7 +1545,22 @@ export const mount = async (section) => {
     for (const b of bits) { const [side, far] = see(b.x, b.y); if (far > 45) list.push({ far, side, bit: b }); }
     for (const s of track.glints || []) if (storm.open ? s.open : !s.open) { const [side, far] = see(s.x, s.y); if (far > 40 && far < 1500) drawGlint(s, W / 2 + side * LENS / far, horizon + EYE * LENS / far, LENS / far); }
     // The hands, what they're holding, and its shadow on the table
+    const falling = (c, side, far, u) => { // a comet, u = how much of its fall is done
+      const near = LENS / far, up = (1 - u) * 420;
+      list.push({ far, side: side + up * 0.75, prop: { name: 'comet', frame: Math.floor(beat * 12) % 3, scale: c.scale || c.r / 17, lift: up, still: true } });
+      return near;
+    };
+    for (const c of shower) { const [side, far] = see(c.x, c.y); if (far > 60 && far < 1500) falling(c, side, far, c.time / 1.45); }
     if (track.drops && storm.open) track.drops.forEach((d, k) => {
+      if (d.comet) {
+        const [side, far] = see(d.x, d.y);
+        if (d.time < 0 || far > 1500) return;
+        if (d.time >= DOWN) { if (far > 14 - d.r) drawSpill({ r: d.r, age: d.time - DOWN, seed: d.seed }, Math.max(far, 15), side, CRATER); return; }
+        if (far < 24) return;
+        const near = falling(d, side, far, d.time / DOWN);
+        drawShadow(W / 2 + side * near, horizon + EYE * near, d.r * near * (0.5 + 0.7 * d.time / DOWN)); // where it's going to land
+        return;
+      }
       if (d.time < 0) return;
       const [side, far] = see(d.x, d.y), high = 300 * (1 - Math.min(1, d.time / DOWN)) ** 1.6, away = Math.max(0, d.time - DOWN - LET_GO) / AWAY;
       if (far < 24 || far > 1500) return;

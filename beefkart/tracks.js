@@ -857,10 +857,10 @@ const BUTCHER = {
 };
 
 // ==== 4. Milky Way Raceway: a ribbon of milk through space, and nothing to stop you falling off ====
-const FLAVORS = ['#f8c0d0', '#f8dcc0', '#f8f4c0', '#c8f0c8', '#c0e0f8', '#d8c8f8']; // strawberry, vanilla, banana, mint, blueberry, taro
+const FLAVORS = ['#f8acc6', '#f8ce9e', '#f8ee9e', '#aeedb6', '#a0d4f8', '#caacf8']; // strawberry, vanilla, banana, mint, blueberry, taro
 const spaceBackdrop = () => { // stars and glowing clouds, all the way around and far below
   const [canvas, pen] = newCanvas(AROUND, SPACE), random = randomFrom(4), art = pen.createImageData(AROUND, SPACE), px = new Uint32Array(art.data.buffer);
-  const deep = ['#080818', '#0c0c24', '#141034', '#201448', '#341c60', '#4c2878'].map(ink), pink = ink('#743880'), foam = ink('#a05098');
+  const deep = ['#04040e', '#070718', '#0c0a24', '#150e34', '#241448', '#381c5c'].map(ink), pink = ink('#4c2460'), foam = ink('#6c3474');
   const soft = (x, y, s) => { const ease = (v) => { const f = v - Math.floor(v); return Math.floor(v) + f * f * (3 - 2 * f); }; return rough(ease(x / s + 40), ease(y / s + 40), 1); }; // rounder bumps
   for (let y = 0; y < SPACE; y++) for (let x = 0; x < AROUND; x++) {
     // The Milky Way Raceway itself: a slanting band of brighter cloud. (x wraps around, so mix the two ends)
@@ -878,8 +878,11 @@ const spaceBackdrop = () => { // stars and glowing clouds, all the way around an
   pen.putImageData(art, 0, 0);
   return { canvas, pixels: px };
 };
+// On the last lap, milk comets crash into the road and leave craters full of milk:
+// part of a lap, side, and the crater's size
+const COMETS = [[0.1, -0.42, 21], [0.142, 0.4, 18], [0.193, -0.45, 20], [0.325, 0.42, 18], [0.429, -0.45, 21], [0.476, 0.4, 19], [0.552, -0.42, 20], [0.66, 0.42, 18], [0.712, -0.45, 20], [0.863, 0.42, 21], [0.91, -0.4, 19], [0.957, 0.45, 20]];
 const MILKYWAY = {
-  id: 'milkyway', name: 'MILKY WAY RACEWAY', road: 62, rough: 0.8, sheet: true, fall: true,
+  id: 'milkyway', times: 'milkyway-2', name: 'MILKY WAY RACEWAY', road: 62, rough: 0.8, sheet: true, fall: true,
   overhang: 9, // how far past the edge the middle of a kart can be before it drops: two wheels over is fine
   route: curve([
     [1300, 1780], [1000, 1800], [650, 1780], [320, 1640], [240, 1330], [420, 1100], [700, 1080], [860, 900], [760, 660], [480, 600], [270, 420], [420, 230], [760, 230], [1080, 330],
@@ -890,6 +893,7 @@ const MILKYWAY = {
   space: spaceBackdrop,
   furnish(t, { place, outsides }) {
     const random = randomFrom(62), { path, road } = t;
+    t.drops = COMETS.map(([part, side, r]) => ({ at: Math.round(part * t.N), plan: side, r, comet: true, seed: part * 60 }));
     const room = (x, y) => Math.min(...path.map((p) => Math.hypot(p.x - x, p.y - y))), far = (x, y, r) => t.things.every((o) => Math.hypot(o.x - x, o.y - y) > r);
     // Little stars light the outside of the corners
     outsides(0.0034, 8, 14, (x, y, p, k) => place('star', x, y, { scale: 0.42, lift: 9, spin: 2, start: k }));
