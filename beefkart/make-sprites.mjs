@@ -96,15 +96,17 @@ const hit = (p, o, d) => {
       const m = (1 + p.taper) / 2, k = (p.taper - 1) / 2;
       const R = m + k * oo[2], K = k * dd[2];
       const a = dd[0] ** 2 + dd[1] ** 2 - K * K, b = oo[0] * dd[0] + oo[1] * dd[1] - R * K, c = oo[0] ** 2 + oo[1] ** 2 - R * R;
-      const q = b * b - a * c;
-      if (q < 0) return null;
-      if (Math.abs(a) > 1e-9) {
-        const t1 = (-b - Math.sqrt(q)) / a, t2 = (-b + Math.sqrt(q)) / a;
-        if (a > 0) {
-          if (t1 > near) { near = t1; const h = oo.map((v, j) => v + dd[j] * t1); n = [h[0], h[1], -k * (m + k * h[2])]; }
-          far = Math.min(far, t2);
+      const q = b * b - a * c, enter = (t1) => { if (t1 > near) { near = t1; const h = oo.map((v, j) => v + dd[j] * t1); n = [h[0], h[1], -k * (m + k * h[2])]; } };
+      if (a > 1e-9) {
+        if (q < 0) return null;
+        enter((-b - Math.sqrt(q)) / a);
+        far = Math.min(far, (-b + Math.sqrt(q)) / a);
+      } else if (a < -1e-9) { // looking almost straight down a narrowing tube: it's inside before the first crossing, or after the second
+        if (q >= 0) {
+          const first = (-b + Math.sqrt(q)) / a, second = (-b - Math.sqrt(q)) / a;
+          if (near <= first) far = Math.min(far, first); else enter(second);
         }
-      } else if (c > 0) return null;
+      } else if (Math.abs(b) < 1e-9) { if (c > 0) return null; } else if (b > 0) far = Math.min(far, -c / b / 2); else enter(-c / b / 2);
     }
     if (near > far || !n) return null;
     t = near;
@@ -692,11 +694,13 @@ const stopwatch = () => [
 add('stopwatch', [{ shapes: stopwatch(), yaw: 0 }], { w: 34, h: 38, base: 2, pitch: 0 });
 for (const [name, shapes] of Object.entries(ITEMS)) add(`item-${name}`, [{ shapes, yaw: name === 'herd' ? 180 : 0 }], { w: 26, h: 26, base: name === 'patty' ? 6 : 3, pitch: name === 'patty' ? 40 : 10, sizes: name === 'patty' || name === 'milk' ? [1, 0.5] : [1] });
 // Trophies: a cup with horns for handles
-const trophy = (metal, base) => [
+const trophy = (metal, base, horn = C.cream) => [
   tube([0, 0, 0], [0, 0, 6], 11, base, 9.6), block([0, -9.8, 3.4], [4.6, 1, 1.8], metal), tube([0, 0, 6], [0, 0, 9], 7, metal, 3.4), tube([0, 0, 9], [0, 0, 18], 2.6, metal), ball([0, 0, 18], [4, 4, 2], metal),
   tube([0, 0, 19], [0, 0, 27], 5.4, metal, 11), tube([0, 0, 27], [0, 0, 38], 11, metal, 12.4), tube([0, 0, 37.4], [0, 0, 39.6], 13.6, metal), tube([0, 0, 39], [0, 0, 40], 11, C.trunk),
-  ball([0, -11, 31], [3.4, 2.6, 4.2], C.red), ...[-1, 1].flatMap((m) => [tube([m * 11, 0, 29], [m * 18, 0, 32], 2.6, C.cream, 2.1), tube([m * 17.6, 0, 31.6], [m * 20, 0, 42], 2.2, C.cream, 0.6)]),
+  ball([0, -11, 31], [3.4, 2.6, 4.2], C.red), ...[-1, 1].flatMap((m) => [tube([m * 11, 0, 29], [m * 18, 0, 32], 2.6, horn, 2.1), tube([m * 17.6, 0, 31.6], [m * 20, 0, 42], 2.2, horn, 0.6)]),
 ];
+// The special one, for winning every race: blue diamond and gold, with a star on it
+add('trophy-star', [{ shapes: [...trophy(ramp('#68d0f8'), C.gold, C.gold).filter((s) => s.color !== C.red), ...Array.from({ length: 5 }, (_, k) => { const a = (90 + k * 72) * D; return tube([0, -12.6, 31], [Math.cos(a) * 7.4, -12.6, 31 + Math.sin(a) * 7.4], 2.9, C.yellow, 0.8); }), ball([0, -12.6, 31], [3.4, 2.4, 3.4], C.yellow)], yaw: 0 }], { w: 48, h: 50, base: 4, pitch: 10, sizes: [1, 0.5] });
 for (const [name, metal] of [['gold', C.gold], ['silver', C.metal], ['bronze', ramp('#c8783c')]]) add(`trophy-${name}`, [{ shapes: trophy(metal, C.wood), yaw: 0 }], { w: 48, h: 50, base: 4, pitch: 10, sizes: [1, 0.5] });
 add('box', Array.from({ length: 8 }, (_, k) => ({ shapes: crate(), yaw: k * 11.25 })), { w: 36, h: 36, base: 5, sizes: [1, 0.5] });
 

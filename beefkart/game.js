@@ -6,9 +6,9 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=23';
-import { AROUND, EDGE, LENS, LETTERS, SPACE, STEP, TRACKS, buildTrack, clamp, newCanvas, randomFrom, turnTo } from './tracks.js?v=23';
-const VERSION = '?v=23'; // raise all four (here, the two lines above, and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=24';
+import { AROUND, EDGE, LENS, LETTERS, SPACE, STEP, TRACKS, buildTrack, clamp, newCanvas, randomFrom, turnTo } from './tracks.js?v=24';
+const VERSION = '?v=24'; // raise all four (here, the two lines above, and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -266,7 +266,7 @@ export const mount = async (section) => {
   let cup = null; // the grand prix being raced: which race, and everyone's points
   // Best times and trophies, kept in this browser
   const saved = (() => { try { return JSON.parse(localStorage.getItem('beefkart')) || {}; } catch { return {}; } })();
-  saved.times ||= {}; saved.cups ||= {};
+  saved.times ||= {}; saved.cups ||= {}; saved.perfect ||= {};
   const keep = () => { try { localStorage.setItem('beefkart', JSON.stringify(saved)); } catch { /* private window: they last until it closes */ } };
   const timesFor = (id) => `${TRACKS.find((t) => t.id === id).times || id}-150cc`; // (a track that's been redrawn starts a new list)
   const bestTimes = (id) => saved.times[timesFor(id)] || [];
@@ -706,14 +706,17 @@ export const mount = async (section) => {
     fetchSheet(TRACKS[heading]);
     enter('loading');
   };
-  const begin = () => { cup = type() === 'cup' ? { race: 0, points: Object.fromEntries(RACERS.map((r) => [r.file, 0])), won: {}, table: [] } : null; go(); };
+  const begin = () => { cup = type() === 'cup' ? { race: 0, points: Object.fromEntries(RACERS.map((r) => [r.file, 0])), won: {}, table: [], wins: 0 } : null; go(); };
   const pause = () => { if (mode === 'race' || mode === 'ready') { resumeTo = mode; mode = 'paused'; choice = 0; keys.clear(); fingers.clear(); show(); } };
   // After a grand prix race: hand out points, and sort everyone by their total
+  const perfect = () => cup.wins === TRACKS.length; // won every single race
   const score = () => {
     order.forEach((k, place) => { cup.won[k.cow] = POINTS[place]; cup.points[k.cow] += POINTS[place]; });
     cup.table = [...order].sort((a, b) => cup.points[b.cow] - cup.points[a.cow]); // (a tie goes to whoever just did better)
+    if (order[0] === you) cup.wins++;
     const place = cup.table.indexOf(you), before = saved.cups[picks.level];
     if (cup.race === TRACKS.length - 1 && place < 3 && !(before <= place)) { saved.cups[picks.level] = place; keep(); }
+    if (perfect()) { saved.perfect[picks.level] = true; keep(); }
     choice = 0; enter('standings');
   };
   const pickOption = (id) => {
@@ -1376,10 +1379,30 @@ export const mount = async (section) => {
       pen.drawImage(total, left + wide - total.width - 6, line);
     });
   };
+  // The special trophy has three gold stars under it
+  const STAR = ['...#...', '...#...', '#######', '.#####.', '..###..', '.##.##.', '.#...#.'];
+  const drawStars = (x, y, size) => { // x = the middle, y = the top
+    for (const edge of [1, 0]) for (const m of [-1, 0, 1]) STAR.forEach((row, j) => [...row].forEach((c, i) => {
+      if (c === '.') return;
+      pen.fillStyle = edge ? '#180c1c' : j < 3 ? '#f8e070' : '#f0b020';
+      pen.fillRect(Math.round(x) + (m * 9 + i - 3) * size - edge, Math.round(y) + j * size - edge, size + edge * 2, size + edge * 2);
+    }));
+  };
+  // Where a trophy will go once it's won
+  const [shapeArt, shapePen] = newCanvas(24, 25);
+  const drawCupSpot = (s, on) => { // on the right of a speed's button: your best trophy so far, or its outline
+    const won = saved.cups[s.pick], special = saved.perfect[s.pick], name = special ? 'trophy-star' : `trophy-${METALS[won ?? 0]}`, x = s.x + s.w - 24, foot = spriteFoot(name, 0, s, 0.5);
+    if (special) { drawSprite(name, 0, x, foot - 4, 0.5); drawStars(x, foot - 2, 1); return; }
+    if (won !== undefined) { drawSprite(name, 0, x, foot, 0.5); return; }
+    const { w, h, base, at: [[sx, sy]] } = SPRITES[name].sizes[1];
+    shapePen.globalCompositeOperation = 'source-over'; shapePen.clearRect(0, 0, w, h); shapePen.drawImage(sheet, sx, sy, w, h, 0, 0, w, h);
+    shapePen.globalCompositeOperation = 'source-in'; shapePen.fillStyle = on ? '#d8b428' : '#d0c4c0'; shapePen.fillRect(0, 0, w, h);
+    pen.drawImage(shapeArt, Math.round(x - w / 2), Math.round(foot - (h - base)));
+  };
   const drawPodium = () => { // the top three, and the trophy if you're one of them
     spreadCloth();
     const place = cup.table.indexOf(you), foot = H - (tall() ? 118 : 50), middle = Math.round(W / 2), wide = Math.min(62, Math.floor((W - 12) / 3)), won = place < 3;
-    write(won ? `${METALS[place].toUpperCase()} TROPHY!` : `${PLACES[place]} PLACE`, middle, tall() ? 18 : 6, { size: 2, color: MEDALS[place] || '#f8f8f8' });
+    write(perfect() ? 'PERFECT CUP!' : won ? `${METALS[place].toUpperCase()} TROPHY!` : `${PLACES[place]} PLACE`, middle, tall() ? 18 : 6, { size: 2, color: MEDALS[place] || '#f8f8f8' });
     for (const [n, m, high] of [[1, -1, 34], [2, 1, 22], [0, 0, 50]]) {
       const k = cup.table[n], x = middle + m * wide, top = foot - high;
       pen.fillStyle = '#180c1c'; pen.fillRect(x - (wide >> 1) - 1, top - 1, wide + 2, high + 2);
@@ -1390,13 +1413,15 @@ export const mount = async (section) => {
       drawSprite(k.cow, 7 + (calm ? 0 : Math.round(Math.sin(clock * 3 + n * 2) * 1.4)), x, top + 3, 1, calm ? 0 : Math.abs(Math.sin(clock * 5 + n * 1.3)) * (n ? 4 : 9));
     }
     if (won) {
-      const name = `trophy-${METALS[place]}`, shine = calm ? 0 : Math.sin(clock * 2.4) * 2;
-      if (tall()) drawSprite(name, 0, middle, 104, 1, shine);
-      else for (const m of [-1, 1]) drawSprite(name, 0, middle + m * (wide * 1.5 + (W - wide * 3) / 4), foot - 30, 1, shine);
+      const name = perfect() ? 'trophy-star' : `trophy-${METALS[place]}`, shine = calm ? 0 : Math.sin(clock * 2.4) * 2;
+      for (const [x, y] of tall() ? [[middle, perfect() ? 92 : 104]] : [-1, 1].map((m) => [middle + m * (wide * 1.5 + (W - wide * 3) / 4), foot - 30])) {
+        drawSprite(name, 0, x, y, 1, shine);
+        if (perfect()) drawStars(x, y + 5, tall() ? 2 : 1);
+      }
       // Confetti
       if (!calm) { const random = randomFrom(6); for (let k = 0; k < 90; k++) { const x = random() * W + Math.sin(clock * 2 + k) * 6, y = ((random() + clock * (0.12 + random() * 0.14)) % 1) * (H + 10) - 5; pen.fillStyle = ['#f8d838', '#f86048', '#70d048', '#58b8f8', '#f8f8f8'][k % 5]; pen.fillRect(Math.round(x), Math.round(y), 2, 2 + (k & 1)); } }
     }
-    write(won ? `YOU WON ${place ? '' : 'THE '}${place ? PLACES[place] : CUP}${place ? ` IN THE ${CUP}` : ''}` : `${cup.table[0].name} WINS THE ${CUP}`, middle, foot + 6, { color: '#f8f8f8' });
+    write(perfect() ? 'YOU WON ALL 4 RACES' : won ? `YOU WON ${place ? '' : 'THE '}${place ? PLACES[place] : CUP}${place ? ` IN THE ${CUP}` : ''}` : `${cup.table[0].name} WINS THE ${CUP}`, middle, foot + 6, { color: '#f8f8f8' });
   };
   const drawTracks = () => {
     for (const s of trackSpots()) {
@@ -1438,12 +1463,13 @@ export const mount = async (section) => {
         const c = CLASSES[s.pick], on = s.pick === picks.level, y = s.y + s.h / 2;
         box(s, on);
         const name = lettering(c.name, PLAIN, 2);
-        pen.drawImage(name, s.x + 10, Math.round(y - 8));
-        write(c.cut, s.x + (tall() ? 106 : 118), y - 5, { color: RED });
+        pen.drawImage(name, s.x + 10, Math.round(y - (tall() ? 14 : 8)));
+        if (tall()) pen.drawImage(lettering(c.cut, RED, 1), s.x + 10, Math.round(y + 5));
+        else write(c.cut, s.x + 118, y - 5, { color: RED });
         // Steaks: one, two or three
-        for (let k = 0; k <= s.pick; k++) drawSteak(s.x + s.w - 14 - k * 11, y - 1, s.pick);
-        const won = saved.cups[s.pick]; // your best trophy at this speed
-        if (type() === 'cup' && won !== undefined) drawSprite(`trophy-${METALS[won]}`, 0, s.x + s.w - (tall() ? 14 : 66), y + (tall() ? 24 : 9), 0.5);
+        const prize = type() === 'cup';
+        for (let k = 0; k <= s.pick; k++) drawSteak(s.x + s.w - (prize ? 56 : 14) - k * 11, y - 1, s.pick);
+        if (prize) drawCupSpot(s, on);
       }
     } else if (mode === 'cow') {
       const list = cowSpots();
@@ -1659,7 +1685,7 @@ export const mount = async (section) => {
     } else if (mode === 'ready') {
       write(String(3 - Math.floor(Math.min(clock, 2.99))), W / 2, horizon - 46, { size: 5, color: '#f8d838' });
       write(track.name, W / 2, horizon + 6);
-      if (!touch) { write('ARROW KEYS DRIVE', W / 2, H - 26); write(field.length > 1 ? 'SPACE DRIFTS - X USES ITEMS' : 'SPACE DRIFTS', W / 2, H - 14); }
+      if (!touch && !cup?.race) { write('ARROW KEYS DRIVE', W / 2, H - 26); write(field.length > 1 ? 'SPACE DRIFTS - X USES ITEMS' : 'SPACE DRIFTS', W / 2, H - 14); }
     }
     else if (mode === 'race' && clock < 1.1) write('MOOO!', W / 2, tall() ? 34 + MAP + 4 : horizon - 46, { size: tall() ? 4 : 5, color: '#f8f8f8' });
     if (mode === 'paused') { pen.fillStyle = 'rgb(24 12 28 / 0.55)'; pen.fillRect(0, 0, W, H); write('PAUSED', W / 2, H * 0.4 - 36, { size: 3, color: '#f8d838' }); }
