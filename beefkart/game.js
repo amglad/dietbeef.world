@@ -6,7 +6,8 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { RACERS, SPRITES } from './sprites.js';
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=2';
+const VERSION = '?v=2'; // raise all three (here, the line above, and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // farm units per second (the farm is 2048 across)
@@ -14,7 +15,21 @@ const PICKUP = 210;        // how hard a kart accelerates
 const GRASS = 0.5;         // top speed on grass, compared to dirt
 const TURNING = 2.05;      // how sharply karts steer
 const ROAD = 58;           // half the width of the track
-const CPU_SKILL = [0.965, 0.95, 0.985, 0.94, 0.975, 0.93, 0.955]; // CPU top speeds compared to yours
+// How each cow and kart differs, from -2 to 2: [speed, pickup, turning]. Your cow
+// and your kart add up. Heavier cows also shove harder.
+const STATS = {
+  dietbeef: [0, 0, 0], sirloin: [2, -2, 0], chuck: [1, -1, 0], patty: [-1, 1, 0], tbone: [1, 0, -1], brisket: [0, 1, -1], slider: [-2, 2, 0], mignon: [-1, -1, 2],
+  classic: [0, 0, 0], tractor: [-1, 2, -1], burger: [-1, 1, 0], milk: [2, -1, -1], hay: [-1, -1, 2], grill: [1, -1, 0],
+};
+const PER_POINT = [0.012, 0.09, 0.05]; // how much one point changes speed, pickup and turning
+// engine = how fast everyone goes. cpu = the CPU cows' top speed compared to yours.
+// chase = how far they'll slow down to wait for you, or hurry to catch you.
+const CLASSES = [
+  { name: '50CC', cut: 'RARE', about: 'EASY', engine: 0.8, cpu: 0.9, chase: [0.86, 1.04] },
+  { name: '100CC', cut: 'MEDIUM', about: 'NORMAL', engine: 1, cpu: 0.955, chase: [0.9, 1.08] },
+  { name: '150CC', cut: 'WELL DONE', about: 'HARD', engine: 1.2, cpu: 0.99, chase: [0.95, 1.1] },
+];
+const CPU_MIX = { sirloin: 0.01, chuck: -0.005, patty: 0.02, tbone: -0.015, brisket: 0.01, slider: -0.01, mignon: 0, dietbeef: 0.015 }; // some are a bit better than others
 // The track: points along its middle, joined by a smooth curve. The race starts
 // on the left side, going up.
 const COURSE = [
@@ -298,9 +313,9 @@ const paintClouds = () => {
 };
 
 // ---- Pixel lettering: each letter is 5 columns, one bit per pixel ----
-const LETTERS = Object.fromEntries(`A7c1211127c B7f49494936 C3e41414122 D7f4141413e E7f49494941 F7f09090901 G3e41415172 H7f0808087f I00417f4100 J2040413f01 K7f08142241 L7f40404040 M7f020c027f N7f0408107f O3e4141413e P7f09090906 Q3e4151215e R7f09192946 S4649494931 T01017f0101 U3f4040403f V1f2040201f W3f4038403f X6314081463 Y0304780403 Z6151494543 100427f4000 24261514946 32141454b31 !00005f0000 .0060600000 -0808080808`
+const LETTERS = Object.fromEntries(`A7c1211127c B7f49494936 C3e41414122 D7f4141413e E7f49494941 F7f09090901 G3e41415172 H7f0808087f I00417f4100 J2040413f01 K7f08142241 L7f40404040 M7f020c027f N7f0408107f O3e4141413e P7f09090906 Q3e4151215e R7f09192946 S4649494931 T01017f0101 U3f4040403f V1f2040201f W3f4038403f X6314081463 Y0304780403 Z6151494543 03e5149453e 100427f4000 52745454539 24261514946 32141454b31 !00005f0000 .0060600000 -0808080808`
   .split(' ').map((s) => [s[0], s.slice(1).match(/../g).map((v) => parseInt(v, 16))]));
-const PLAIN = '#301828'; // dark letters for light buttons, with no outline
+const PLAIN = '#301828', RED = '#b01c20'; // letters for light buttons, with no outline
 const words = new Map();
 const lettering = (text, color, size) => {
   const key = `${text}|${color}|${size}`;
@@ -308,7 +323,7 @@ const lettering = (text, color, size) => {
   const [canvas, pen] = newCanvas((text.length * 6 + 1) * size + 2, 9 * size + 2);
   const dots = [...text].flatMap((ch, k) => (LETTERS[ch] || []).flatMap((bits, x) => [0, 1, 2, 3, 4, 5, 6].filter((y) => bits >> y & 1).map((y) => [1 + (k * 6 + x + 1) * size - size + 1, 1 + y * size + 1])));
   pen.fillStyle = '#180c1c';
-  if (color !== PLAIN) for (const [x, y] of dots) pen.fillRect(x - 1, y - 1, size + 2, size + 2 + (size > 1 ? size >> 1 : 0));
+  if (color !== PLAIN && color !== RED) for (const [x, y] of dots) pen.fillRect(x - 1, y - 1, size + 2, size + 2 + (size > 1 ? size >> 1 : 0));
   pen.fillStyle = color;
   for (const [x, y] of dots) pen.fillRect(x, y, size, size);
   words.set(key, canvas);
@@ -320,41 +335,86 @@ export const mount = async (section) => {
   const canvas = section.querySelector('canvas'), pen = canvas.getContext('2d', { alpha: false });
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const sheet = new Image();
-  sheet.src = new URL('./sprites.png', import.meta.url);
+  sheet.src = new URL('./sprites.png' + VERSION, import.meta.url);
   await sheet.decode();
+  // Cow-and-kart pictures load as they're needed: null until one is ready
+  const pictures = new Map();
+  const pairing = (cow, kart) => {
+    const file = `${cow}-${kart}`;
+    if (!pictures.has(file)) {
+      const image = new Image();
+      const loaded = new Promise((done) => { image.onload = done; image.onerror = () => { pictures.delete(file); done(); }; }); // (a failed one is tried again)
+      pictures.set(file, { image, loaded });
+      image.src = new URL(`./karts/${file}.png${VERSION}`, import.meta.url);
+    }
+    const { image } = pictures.get(file);
+    return image.complete && image.naturalWidth ? image : null;
+  };
+  for (const r of RACERS) pairing(r.file, r.drives);
+  await Promise.all([...pictures.values()].map((p) => p.loaded));
   const ground = paintGround(), hills = paintHills(), clouds = paintClouds();
 
-  let W = 0, H = 0, horizon = 0, scale = 1, safe = 0;
+  let W = 0, H = 0, horizon = 0, scale = 1;
   let floor = null, floorPixels = null, skyStrip = null;
+  // The game's window: as big as fits with some sky around it and the "back to diet
+  // beef" link below. Wide windows get an old TV's shape or a bit wider, upright
+  // phones a tall one with room for the thumbs.
   const measure = () => {
-    const ratio = devicePixelRatio || 1, w = section.clientWidth * ratio, h = section.clientHeight * ratio;
-    if (!w || !h) return;
+    const ratio = devicePixelRatio || 1, style = getComputedStyle(section), link = section.querySelector('.back');
+    const w = (section.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)) * ratio;
+    const h = (section.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom) - parseFloat(style.rowGap) - link.offsetHeight) * ratio;
+    if (w <= 0 || h <= 0) return;
     // Every game pixel is a whole number of screen pixels, so they're all square and even
-    scale = Math.max(1, Math.round(h > w ? w / 216 : Math.min(h / 224, w / 300)));
-    W = Math.ceil(w / scale); H = Math.ceil(h / scale);
+    const tall = h > w * 1.1;
+    scale = Math.max(1, tall ? Math.round(w / 216) : Math.min(Math.round(h / 224), Math.floor(h / 200), Math.floor(w / 300)));
+    if (tall) scale = Math.max(1, Math.min(scale, Math.floor(w / 208), Math.floor(h / 300)));
+    H = Math.floor(h / scale); W = Math.floor(w / scale);
+    if (tall) { W = Math.min(W, 260); H = Math.min(H, Math.round(W * 1.62)); } else { H = Math.min(H, 280); W = Math.min(W, Math.round(H * 1.5)); }
     canvas.width = W; canvas.height = H;
     canvas.style.width = W * scale / ratio + 'px';
     canvas.style.height = H * scale / ratio + 'px';
+    // Start on a whole screen pixel too: centering can leave it half a pixel off.
+    // (Worked out from the leftover space, as the page may be mid-zoom right now.)
+    const half = (space, size) => { const v = space * ratio / 2 - size * scale / 2; return (Math.round(v) - v) / ratio; };
+    canvas.style.translate = `${half(section.clientWidth + parseFloat(style.paddingLeft) - parseFloat(style.paddingRight), W)}px ${half(section.clientHeight + parseFloat(style.paddingTop) - parseFloat(style.paddingBottom) - link.offsetHeight - parseFloat(style.rowGap), H)}px`;
     pen.imageSmoothingEnabled = false;
-    horizon = Math.round(H * (h > w ? 0.33 : 0.42));
+    horizon = Math.round(H * (tall ? 0.33 : 0.4));
     floor = new ImageData(W, H - horizon);
     floorPixels = new Uint32Array(floor.data.buffer);
     skyStrip = newCanvas(1, horizon);
     SKY.forEach((color, k) => { skyStrip[1].fillStyle = color; skyStrip[1].fillRect(0, Math.round(horizon * k / SKY.length), 1, horizon); });
-    safe = parseFloat(getComputedStyle(section).paddingBottom) * ratio / scale || 0;
   };
 
   // ---- Karts ----
-  const karts = RACERS.map((r, k) => ({
-    name: r.name, player: k === 0, size: r.size, skill: k ? CPU_SKILL[k - 1] : 1,
+  const karts = RACERS.map((r) => ({
+    name: r.name, cow: r.file, kart: r.drives, size: r.size, weight: r.size ** 3,
     input: { steer: 0, gas: false, brake: false, hop: false },
   }));
-  const you = karts[0];
-  let mode = 'title'; // title, ready (counting down), race, paused
+  let you = karts[0]; // the kart the camera follows
+  // What's been picked on the select screens
+  const picks = { level: 1, cow: 0, kart: 0 };
+  let level = CLASSES[1], topSpeed = TOP_SPEED;
+  const points = (cow, kart) => STATS[cow].map((v, k) => v + STATS[kart][k]);
+  const suitUp = () => { // hand out karts, and work out what each cow can do
+    level = CLASSES[picks.level];
+    topSpeed = TOP_SPEED * level.engine;
+    you = karts[picks.cow];
+    karts.forEach((k, n) => {
+      k.player = k === you;
+      k.kart = k.player ? KARTS[picks.kart].file : RACERS[n].drives;
+      const [speed, pickup, turning] = points(k.cow, k.kart).map((v, j) => 1 + v * PER_POINT[j]);
+      k.skill = k.player ? speed : (level.cpu + CPU_MIX[k.cow]) * (1 + (speed - 1) / 2);
+      k.pickup = PICKUP * level.engine * pickup;
+      k.turning = TURNING * turning * (0.5 + level.engine / 2);
+    });
+  };
+  // Screens: title, level, cow, kart, then ready (counting down), race, paused
+  let mode = 'title';
   let resumeTo = 'race', clock = 0, camera = { x: 0, y: 0, angle: 0 }, bits = [];
+  const MENUS = ['level', 'cow', 'kart'];
   const lineUp = () => {
     // Two by two behind the start line, you at the back so you can see everyone
-    const order = [...karts.slice(1), you];
+    const order = [...karts.filter((k) => k !== you), you];
     order.forEach((k, place) => {
       const p = pathAt(-4 - place * 4), side = place % 2 ? 22 : -22;
       Object.assign(k, {
@@ -373,11 +433,11 @@ export const mount = async (section) => {
     let ahead = k.vx * cos + k.vy * sin, slide = k.vy * cos - k.vx * sin;
     const wet = Math.hypot(k.x - POND.x, k.y - POND.y) < POND.r;
     k.onRoad = Math.abs(offTrack(k.x, k.y)) < ROAD + 3;
-    let top = TOP_SPEED * k.skill * (k.pace || 1) * (wet ? 0.28 : k.onRoad || k.up > 0 ? 1 : GRASS);
-    if (k.boost > 0) { k.boost -= dt; top = Math.max(top, TOP_SPEED * (k.onRoad ? 1.22 : 0.9)); }
+    let top = topSpeed * k.skill * (k.pace || 1) * (wet ? 0.28 : k.onRoad || k.up > 0 ? 1 : GRASS);
+    if (k.boost > 0) { k.boost -= dt; top = Math.max(top, topSpeed * (k.onRoad ? 1.22 : 0.9)); }
 
     if (input.brake) ahead = Math.max(ahead - (ahead > 0 ? 430 : 160) * dt, -70);
-    else if (input.gas) ahead += ahead < top ? Math.min(PICKUP * (k.boost > 0 ? 3 : 1) * (1.12 - ahead / top) * dt, top - ahead) : (top - ahead) * 2.6 * dt;
+    else if (input.gas) ahead += ahead < top ? Math.min(k.pickup * (k.boost > 0 ? 3 : 1) * (1.12 - ahead / top) * dt, top - ahead) : (top - ahead) * 2.6 * dt;
     else ahead -= ahead * 0.8 * dt;
 
     // Hop; land with the button still held while steering, and the kart drifts
@@ -387,19 +447,19 @@ export const mount = async (section) => {
       k.rise -= 380 * dt; k.up += k.rise * dt;
       if (k.up <= 0) {
         k.up = 0;
-        if (input.hop && Math.abs(input.steer) > 0.3 && ahead > TOP_SPEED * 0.45) { k.drift = Math.sign(input.steer); k.charge = 0; }
+        if (input.hop && Math.abs(input.steer) > 0.3 && ahead > topSpeed * 0.45) { k.drift = Math.sign(input.steer); k.charge = 0; }
       }
     }
     if (k.drift) {
       k.charge += dt * (k.onRoad ? 1 : 0.3);
-      if (!input.hop || ahead < TOP_SPEED * 0.35) {
+      if (!input.hop || ahead < topSpeed * 0.35) {
         if (!input.hop && k.charge > 0.9) k.boost = 0.75; // a good long drift ends in a burst of speed
         k.drift = 0;
       }
     }
     k.steer += (input.steer - k.steer) * Math.min(1, dt * 10);
-    const grip = Math.min(1, Math.abs(ahead) / 80) * Math.sign(ahead) * (1.2 - 0.3 * Math.max(0, ahead) / TOP_SPEED);
-    const turn = k.drift ? k.drift * 1.15 + k.steer * 0.9 : k.steer * TURNING * grip;
+    const grip = Math.min(1, Math.abs(ahead) / 80) * Math.sign(ahead) * (1.2 - 0.3 * Math.max(0, ahead) / topSpeed);
+    const turn = k.drift ? (k.drift * 1.15 + k.steer * 0.9) * k.turning / TURNING : k.steer * k.turning * grip;
     k.angle = turnTo(k.angle + turn * dt);
     k.turned = turn;
     // Dirt is slippery: sideways motion dies away, slower while drifting
@@ -447,7 +507,7 @@ export const mount = async (section) => {
       const a = karts[i], b = karts[j], dx = b.x - a.x, dy = b.y - a.y, room = 7.4 * (a.size + b.size), d = Math.hypot(dx, dy) || 1;
       if (d >= room || Math.abs(a.up - b.up) > 9) continue;
       // Heavy cows shove light ones
-      const nx = dx / d, ny = dy / d, heavy = a.size ** 3 / (a.size ** 3 + b.size ** 3), over = room - d;
+      const nx = dx / d, ny = dy / d, heavy = a.weight / (a.weight + b.weight), over = room - d;
       a.x -= nx * over * (1 - heavy); a.y -= ny * over * (1 - heavy);
       b.x += nx * over * heavy; b.y += ny * over * heavy;
       const closing = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
@@ -474,10 +534,10 @@ export const mount = async (section) => {
     const want = Math.atan2(p.y + Math.cos(p.angle) * lane - k.y, p.x - Math.sin(p.angle) * lane - k.x);
     k.input.steer = clamp(turnTo(want - k.angle) * 3.2, -1, 1);
     const bend = Math.max(...[4, 10, 16, 22].map((j) => Math.abs(pathAt(k.at + j).bend)));
-    k.input.brake = going > 120 && going * bend > TURNING * 0.98;
+    k.input.brake = going > 120 && going * bend > k.turning * 0.96;
     k.input.gas = true;
     // Nobody gets out of sight: those far ahead of you ease off, stragglers hurry
-    k.pace = mode === 'title' ? 1 : clamp(1 - (k.at - you.at) * STEP / 7000, 0.9, 1.1);
+    k.pace = mode === 'title' ? 1 : clamp(1 - (k.at - you.at) * STEP / 7000, ...level.chase);
     // Wedged against something: get set back on the track
     k.stuck = Math.abs(going) < 25 ? k.stuck + dt : 0;
     if (k.stuck > 1.6) {
@@ -490,57 +550,115 @@ export const mount = async (section) => {
   const keys = new Set(), fingers = new Map();
   let touch = matchMedia('(hover: none) and (pointer: coarse)').matches, choice = 0;
   const KEYS = { ArrowUp: 'gas', KeyW: 'gas', ArrowDown: 'brake', KeyS: 'brake', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Space: 'hop', ShiftLeft: 'hop', ShiftRight: 'hop' };
-  // On-screen buttons, in game pixels
+  // Where things sit on the select screens, in game pixels
+  const tall = () => H > W;
+  const cowSpots = () => {
+    const w = Math.min(64, Math.floor((W - 16) / 4)), h = tall() ? 60 : Math.min(64, Math.floor((H - 78) / 2)), x = Math.round((W - w * 4) / 2), y = tall() ? 40 : 28;
+    return RACERS.map((_, k) => ({ id: 'cow', pick: k, x: x + (k % 4) * w + 1, y: y + (k >> 2) * h + 1, w: w - 2, h: h - 2 }));
+  };
+  const kartSpots = () => {
+    const w = tall() ? Math.min(62, Math.floor((W - 16) / 3)) : 46, h = 42;
+    const x = tall() ? Math.round((W - w * 3) / 2) : Math.round(W * 0.75 - w * 1.5 - 5), y = tall() ? H - 178 : 32;
+    return KARTS.map((_, k) => ({ id: 'kart', pick: k, x: x + (k % 3) * w + 1, y: y + Math.floor(k / 3) * h + 1, w: w - 2, h: h - 2 }));
+  };
+  const levelSpots = () => {
+    const w = tall() ? W - 32 : Math.min(270, W - 40), h = tall() ? 56 : 40, x = Math.round((W - w) / 2), y = Math.round(H / 2 - h * 1.5 - 4);
+    return CLASSES.map((_, k) => ({ id: 'level', pick: k, x, y: y + k * (h + 4), w, h }));
+  };
+  // On-screen buttons
   const buttons = () => {
-    if (mode === 'paused') return ['RESUME', 'RESTART'].map((label, k) => ({ id: label, label, x: Math.round(W / 2) - 45, y: Math.round(H * 0.42) + k * 32, w: 90, h: 24, on: k === choice }));
+    if (mode === 'paused') return ['RESUME', 'RESTART', 'NEW RACE'].map((label, k) => ({ id: label, label, x: Math.round(W / 2) - 45, y: Math.round(H * 0.4) + k * 30, w: 90, h: 24, on: k === choice }));
+    if (MENUS.includes(mode)) return [{ id: 'back', label: 'BACK', x: 8, y: H - 30, w: 52, h: 22 }, { id: 'next', label: mode === 'kart' ? 'RACE!' : 'NEXT', x: W - 60, y: H - 30, w: 52, h: 22, on: true }];
     if (mode !== 'race' && mode !== 'ready') return [];
-    const list = [{ id: 'pause', x: W - 28, y: 8 + (H > W ? 20 : 0), w: 20, h: 20 }];
+    const list = [{ id: 'pause', x: W - 28, y: 8, w: 20, h: 20 }];
     if (touch) {
-      const b = H > W ? 46 : 42, y = Math.round(H - safe - b - (H > W ? 40 : 12));
-      list.push({ id: 'left', x: 10, y, w: b, h: b }, { id: 'right', x: 10 + b + 8, y, w: b, h: b });
-      list.push({ id: 'hop', label: 'DRIFT', x: W - 10 - b, y, w: b, h: b }, { id: 'brake', label: 'BRAKE', x: W - 10 - b, y: y - 34, w: b, h: 26 });
+      const b = tall() ? 46 : 42, y = H - b - (tall() ? 14 : 8);
+      list.push({ id: 'left', x: 8, y, w: b, h: b }, { id: 'right', x: 8 + b + 8, y, w: b, h: b });
+      list.push({ id: 'hop', label: 'DRIFT', x: W - 8 - b, y, w: b, h: b }, { id: 'brake', label: 'BRAKE', x: W - 8 - b, y: y - 34, w: b, h: 26 });
     }
     return list;
   };
-  const under = (x, y, extra = 0) => buttons().find((b) => x >= b.x - extra && y >= b.y - extra && x < b.x + b.w + extra && y < b.y + b.h + extra);
+  const under = (x, y, extra = 0, list = buttons()) => list.find((b) => x >= b.x - extra && y >= b.y - extra && x < b.x + b.w + extra && y < b.y + b.h + extra);
   const spot = (event) => {
     const box = canvas.getBoundingClientRect();
     return [(event.clientX - box.left) / box.width * W, (event.clientY - box.top) / box.height * H];
   };
-  const go = () => { lineUp(); mode = 'ready'; clock = 0; keys.clear(); show(); };
+  // Moving between screens
+  const show = () => section.classList.toggle('driving', touch && (mode === 'race' || mode === 'ready')); // hides the link below while thumbs are busy
+  const enter = (to) => {
+    mode = to; clock = 0; keys.clear(); fingers.clear();
+    // Fetch the pictures this screen, or the next one, is about to need
+    if (to === 'cow' || to === 'kart') KARTS.forEach((k) => pairing(RACERS[picks.cow].file, k.file));
+    show();
+  };
+  const go = () => { suitUp(); lineUp(); enter('ready'); };
   const pause = () => { if (mode === 'race' || mode === 'ready') { resumeTo = mode; mode = 'paused'; choice = 0; keys.clear(); fingers.clear(); show(); } };
-  const pick = (id) => { if (id === 'RESTART') go(); else { mode = resumeTo; show(); } };
-  // The page's "back to diet beef" link shows on the title and pause screens only
-  const show = () => section.classList.toggle('driving', mode === 'race' || mode === 'ready');
-  section.addEventListener('pointerdown', (event) => {
-    if (event.target.closest('a')) return;
+  const pickPaused = (id) => { if (id === 'RESTART') go(); else if (id === 'NEW RACE') enter('level'); else { mode = resumeTo; show(); } };
+  const next = () => { if (mode === 'kart') go(); else enter(MENUS[MENUS.indexOf(mode) + 1]); };
+  const back = () => { if (mode === 'level') reset(); else enter(MENUS[MENUS.indexOf(mode) - 1]); };
+  const choose = (n) => { // on whichever select screen is showing
+    if (picks[mode] === n) return;
+    picks[mode] = n; clock = 0;
+    if (mode === 'cow') KARTS.forEach((k) => pairing(RACERS[n].file, k.file));
+  };
+  const spots = () => ({ level: levelSpots, cow: cowSpots, kart: kartSpots })[mode]();
+  canvas.addEventListener('pointerdown', (event) => {
     touch = event.pointerType === 'touch';
-    const at = spot(event), button = under(...at);
-    if (mode === 'title') return; // starts when the finger lifts (see click)
-    if (mode === 'paused') return;
-    if (button?.id === 'pause') return pause();
+    pressed = mode;
+    if (mode !== 'race' && mode !== 'ready') return; // menus answer when the finger lifts (see click)
+    const at = spot(event);
+    if (under(...at)?.id === 'pause') return pause();
     if (touch) fingers.set(event.pointerId, at);
+    show();
   });
   addEventListener('pointermove', (event) => { if (fingers.has(event.pointerId)) fingers.set(event.pointerId, spot(event)); });
   for (const type of ['pointerup', 'pointercancel']) addEventListener(type, (event) => fingers.delete(event.pointerId));
-  section.addEventListener('click', (event) => {
-    if (event.target.closest('a')) return;
-    if (mode === 'title') go();
-    else if (mode === 'paused') { const b = under(...spot(event), 3); if (b) pick(b.id); }
+  let pressed = ''; // the screen the press began on, so the tap that pauses doesn't also press what appears under it
+  canvas.addEventListener('click', (event) => {
+    const at = spot(event);
+    if (pressed !== mode) return;
+    if (mode === 'title') enter('level');
+    else if (mode === 'paused') { const b = under(...at, 3); if (b) pickPaused(b.id); }
+    else if (MENUS.includes(mode)) {
+      const b = under(...at, 3), s = under(...at, 0, spots());
+      if (b?.id === 'back') back();
+      else if (b?.id === 'next') next();
+      else if (s) { if (s.pick === picks[mode] && mode === 'level') next(); else choose(s.pick); }
+    }
+  });
+  canvas.addEventListener('pointermove', (event) => { // a hand over anything clickable
+    const at = spot(event);
+    canvas.style.cursor = mode === 'title' || under(...at) || (MENUS.includes(mode) && under(...at, 0, spots())) ? 'pointer' : '';
   });
   section.addEventListener('contextmenu', (event) => event.preventDefault()); // long presses
   addEventListener('keydown', (event) => {
     if (!running || event.metaKey || event.ctrlKey || event.altKey) return;
-    const link = document.activeElement?.closest?.('a'), enter = event.code === 'Enter' || event.code === 'Space';
-    if (link && enter) return; // the back link was picked with the keyboard
-    if (KEYS[event.code]) { event.preventDefault(); touch = false; keys.add(KEYS[event.code]); }
-    if (event.repeat) return;
-    if (mode === 'title') { if (enter) { event.preventDefault(); go(); } }
+    const link = document.activeElement?.closest?.('a'), yes = event.code === 'Enter' || event.code === 'Space', no = event.code === 'Escape';
+    if (link && yes) return; // the back link was picked with the keyboard
+    const does = KEYS[event.code];
+    if (does || yes) event.preventDefault();
+    if (does) touch = false;
+    if (mode === 'race' || mode === 'ready') {
+      if (does) keys.add(does);
+      if (!event.repeat && (no || event.code === 'KeyP')) pause();
+      return;
+    }
+    if (event.repeat && yes) return;
+    const move = { left: -1, right: 1, gas: -2, brake: 2 }[does] || 0;
+    if (mode === 'title') { if (yes) enter('level'); }
     else if (mode === 'paused') {
-      if (KEYS[event.code] === 'gas' || KEYS[event.code] === 'brake') choice = 1 - choice;
-      if (enter) { event.preventDefault(); pick(['RESUME', 'RESTART'][choice]); }
-      if (event.code === 'Escape' || event.code === 'KeyP') pick('RESUME');
-    } else if (event.code === 'Escape' || event.code === 'KeyP') pause();
+      if (move) choice = (choice + Math.sign(move) + 3) % 3;
+      if (yes) pickPaused(['RESUME', 'RESTART', 'NEW RACE'][choice]);
+      else if (no || event.code === 'KeyP') pickPaused('RESUME');
+    } else if (yes) next();
+    else if (no || event.code === 'Backspace') back();
+    else if (move) {
+      if (mode === 'level') choose(clamp(picks.level + Math.sign(move), 0, 2));
+      else { // the grid: left and right along the rows, up and down between them
+        const across = mode === 'cow' ? 4 : 3, count = across * 2, now = picks[mode];
+        choose(Math.abs(move) === 1 ? (now + move + count) % count : (now + across) % count);
+      }
+    }
   });
   addEventListener('keyup', (event) => {
     const does = KEYS[event.code];
@@ -558,6 +676,7 @@ export const mount = async (section) => {
   // ---- One moment of the game ----
   const update = (dt) => {
     clock += dt;
+    if (MENUS.includes(mode)) return;
     if (mode === 'ready' && clock > 3) { mode = 'race'; clock = 0; }
     if (mode !== 'ready') {
       for (const k of karts) if (k.player && mode === 'race') { steerYou(); k.pace = 1; } else think(k, dt);
@@ -600,6 +719,15 @@ export const mount = async (section) => {
     const s = sizes[pickSize], [sx, sy] = s.at[frame % s.at.length], z = zoom * sizes[0].w / s.w;
     const w = Math.max(1, Math.round(s.w * z)), h = Math.max(1, Math.round(s.h * z));
     pen.drawImage(sheet, sx, sy, s.w, s.h, Math.round(x - w / 2), Math.round(y - (s.h - s.base) * z - lift), w, h);
+  };
+  // One cow in one kart. All those pictures share a layout (see make-sprites.mjs)
+  const drawKart = (cow, kart, frame, x, y, zoom, lift = 0) => {
+    const image = pairing(cow, kart);
+    if (!image) return;
+    const n = zoom <= 0.275 ? 2 : zoom <= 0.55 ? 1 : 0, part = 1 / 2 ** n, across = 8 << n, z = zoom / part;
+    const w = CELL.w * part, h = CELL.h * part, below = Math.round(CELL.base * part);
+    pen.drawImage(image, (frame % across) * w, CELL.h * [0, 4, 5][n] + Math.floor(frame / across) * h, w, h,
+      Math.round(x - w * z / 2), Math.round(y - (h - below) * z - lift), Math.max(1, Math.round(w * z)), Math.max(1, Math.round(h * z)));
   };
   const drawShadow = (x, y, r) => {
     pen.fillStyle = 'rgb(40 20 30 / 0.4)';
@@ -655,8 +783,93 @@ export const mount = async (section) => {
     else write(b.label, cx, cy - 4, { color: PLAIN });
   };
 
+  // ---- The select screens ----
+  // A picnic tablecloth slides by behind them
+  const [cloth, clothPen] = newCanvas(32, 32);
+  for (const [color, x, y, w, h] of [['#a82430', 0, 0, 32, 32], ['#c85050', 16, 0, 16, 16], ['#c85050', 0, 16, 16, 16], ['#e09890', 16, 16, 16, 16]]) { clothPen.fillStyle = color; clothPen.fillRect(x, y, w, h); }
+  const box = (b, on) => {
+    pen.fillStyle = '#180c1c';
+    pen.fillRect(b.x + 1, b.y, b.w - 2, b.h); pen.fillRect(b.x, b.y + 1, b.w, b.h - 2);
+    pen.fillStyle = on ? '#f8d838' : '#f0e8e0'; pen.fillRect(b.x + 1, b.y + 1, b.w - 2, b.h - 2);
+    pen.fillStyle = on ? '#fff0a0' : '#fffaf4'; pen.fillRect(b.x + 1, b.y + 1, b.w - 2, 1);
+    pen.fillStyle = on ? '#c89018' : '#b0a4b0'; pen.fillRect(b.x + 1, b.y + b.h - 3, b.w - 2, 2);
+  };
+  const LABELS = ['SPEED', 'PICKUP', 'TURNING'];
+  const drawStats = (stats, x, y) => stats.forEach((v, k) => { // three rows of nine little blocks
+    const label = lettering(LABELS[k], '#f8f8f8', 1);
+    pen.drawImage(label, x, y + k * 11 - 1);
+    for (let n = 0; n < 9; n++) {
+      pen.fillStyle = '#180c1c'; pen.fillRect(x + 47 + n * 7, y + k * 11, 7, 8);
+      pen.fillStyle = n < 5 + v ? ['#f86048', '#f8d838', '#70d048'][k] : '#604050'; pen.fillRect(x + 48 + n * 7, y + k * 11 + 1, 5, 6);
+    }
+  });
+  const STATS_WIDTH = 111;
+  const drawMenu = () => {
+    const slide = calm ? 0 : Math.floor(performance.now() / 90) % 32;
+    for (let y = slide - 32; y < H; y += 32) for (let x = slide - 32; x < W; x += 32) pen.drawImage(cloth, x, y);
+    const middle = W / 2, spin = calm ? 0 : clock, cow = RACERS[picks.cow], kart = KARTS[picks.kart];
+    const title = { level: 'PICK A SPEED', cow: 'PICK A COW', kart: 'PICK A KART' }[mode];
+    write(title, middle, tall() ? 12 : 6, { size: 2, color: '#f8d838' });
+    if (mode === 'level') {
+      for (const s of levelSpots()) {
+        const c = CLASSES[s.pick], on = s.pick === picks.level, y = s.y + s.h / 2;
+        box(s, on);
+        const name = lettering(c.name, PLAIN, 2);
+        pen.drawImage(name, s.x + 10, Math.round(y - 8));
+        write(c.cut, s.x + (tall() ? 106 : 118), y - 10, { color: RED });
+        write(c.about, s.x + (tall() ? 106 : 118), y + 1, { color: PLAIN });
+        // Steaks: one, two or three
+        for (let k = 0; k <= s.pick; k++) drawSteak(s.x + s.w - 14 - k * 11, y - 1, s.pick);
+      }
+    } else if (mode === 'cow') {
+      const list = cowSpots();
+      for (const s of list) box(s, s.pick === picks.cow);
+      for (const s of list) {
+        const on = s.pick === picks.cow, r = RACERS[s.pick];
+        drawSprite(r.file, on ? (7 + Math.floor(spin * 9)) % 16 : 7, s.x + s.w / 2, s.y + s.h - 5, 1, on && !calm ? Math.abs(Math.sin(clock * 6)) * 3 : 0);
+      }
+      const below = list[7].y + list[7].h;
+      if (tall()) {
+        const y = H - 88;
+        drawShadow(middle, y - 6, 36);
+        drawSprite(cow.file, (7 + Math.floor(spin * 9)) % 16, middle, y, y - below > 104 ? 2 : 1);
+        write(cow.name, middle, H - 80, { size: 1, color: '#f8d838' });
+        drawStats(STATS[cow.file], Math.round(middle - STATS_WIDTH / 2), H - 67);
+      } else {
+        const y = below + Math.max(3, Math.round((H - below - 46) / 2));
+        write(cow.name, middle, y, { color: '#f8d838' });
+        drawStats(STATS[cow.file], Math.round(middle - STATS_WIDTH / 2), y + 12);
+      }
+    } else {
+      const list = kartSpots();
+      for (const s of list) box(s, s.pick === picks.kart);
+      for (const s of list) drawKart(cow.file, KARTS[s.pick].file, 13, s.x + s.w / 2, s.y + s.h - 4, 0.5);
+      // The live preview, turning on a patch of dirt
+      const side = tall() ? middle : Math.round(W * 0.25) + 8, foot = tall() ? list[0].y - 16 : H - 52, room = foot - (tall() ? 30 : 24), big = room >= 120 ? 2 : 1;
+      for (const [color, r, dy] of [['#180c1c', 45, 2], ['#805030', 44, 2], ['#c89058', 44, 0], ['#dcac70', 36, -1]]) {
+        pen.fillStyle = color;
+        const wide = r * big * 0.95, high = wide * 0.3;
+        for (let j = -Math.floor(high); j <= high; j++) { const w = Math.round(wide * Math.sqrt(1 - (j / (high + 0.5)) ** 2)); pen.fillRect(side - w, foot - 8 + j + dy, w * 2, 1); }
+      }
+      drawShadow(side, foot - 6, 24 * big * cow.size);
+      drawKart(cow.file, kart.file, (13 + Math.floor(spin * 12)) % 32, side, foot, big);
+      const x = tall() ? Math.round(middle - STATS_WIDTH / 2) : Math.round(W * 0.75 - 5 - STATS_WIDTH / 2), y = list[5].y + list[5].h + 5;
+      write(kart.name, x + STATS_WIDTH / 2, y, { color: '#f8d838' });
+      drawStats(points(cow.file, kart.file), x, y + 13);
+    }
+    for (const b of buttons()) drawButton(b);
+  };
+  const drawSteak = (x, y, done) => { // a little T-bone, cooked to match
+    const meat = ['#e85060', '#b84c3c', '#6c3824'][done];
+    pen.fillStyle = '#180c1c'; pen.fillRect(x - 5, y - 5, 10, 11); pen.fillRect(x - 4, y - 6, 8, 13);
+    pen.fillStyle = '#fce4cc'; pen.fillRect(x - 4, y - 5, 8, 11);
+    pen.fillStyle = meat; pen.fillRect(x - 3, y - 3, 7, 8);
+    pen.fillStyle = '#fce4cc'; pen.fillRect(x - 1, y - 3, 2, 6); pen.fillRect(x - 3, y - 4, 6, 2);
+  };
+
   const draw = () => {
     if (!W) return;
+    if (MENUS.includes(mode)) return drawMenu();
     const cos = Math.cos(camera.angle), sin = Math.sin(camera.angle);
     // Sky, clouds and hills turn with the camera
     pen.drawImage(skyStrip[0], 0, 0, W, horizon);
@@ -702,7 +915,7 @@ export const mount = async (section) => {
         const moving = Math.hypot(kart.vx, kart.vy) > 40 && kart.up === 0;
         const shake = moving ? (Math.floor(clock * (kart.onRoad ? 14 : 24) + kart.size * 9) & 1) * Math.max(1, zoom) * (kart.onRoad ? 0.5 : 1.2) : 0;
         drawShadow(x, y - 2 * zoom, 24 * zoom * kart.size);
-        drawSprite(kart.name, frame, x, y, zoom, kart.up * near + shake);
+        drawKart(kart.cow, kart.kart, frame, x, y, zoom, kart.up * near + shake);
       } else {
         const s = clamp(Math.round(bit.size * near), 1, 6);
         pen.fillStyle = bit.color;
@@ -712,13 +925,15 @@ export const mount = async (section) => {
 
     // Words and buttons
     if (mode === 'title') {
-      const { w, h, at: [[sx, sy]] } = SPRITES.logo.sizes[0], big = W > 460 && H > 230 ? 2 : 1;
-      pen.drawImage(sheet, sx, sy, w, h, Math.round((W - w * big) / 2), Math.round(H * (H > W ? 0.13 : 0.06)), w * big, h * big);
-      if (calm || clock % 1 < 0.65) write(touch ? 'TAP TO START' : 'PRESS ENTER TO START', W / 2, H * (H > W ? 0.66 : 0.82), { color: '#f8d838' });
-      if (!touch) write('ARROW KEYS DRIVE. HOLD SPACE TO DRIFT', W / 2, H * 0.82 + 13);
-    } else if (mode === 'ready') write(String(3 - Math.floor(Math.min(clock, 2.99))), W / 2, horizon - 46, { size: 5, color: '#f8d838' });
+      const { w, h, at: [[sx, sy]] } = SPRITES.logo.sizes[0];
+      pen.drawImage(sheet, sx, sy, w, h, Math.round((W - w) / 2), Math.round(H * (H > W ? 0.07 : 0.05)), w, h);
+      if (calm || clock % 1 < 0.65) write(touch ? 'TAP TO START' : 'PRESS ENTER OR CLICK TO START', W / 2, H * (H > W ? 0.72 : 0.9), { color: '#f8d838' });
+    } else if (mode === 'ready') {
+      write(String(3 - Math.floor(Math.min(clock, 2.99))), W / 2, horizon - 46, { size: 5, color: '#f8d838' });
+      if (!touch) { write('ARROW KEYS DRIVE', W / 2, H - 26); write('HOLD SPACE TO DRIFT', W / 2, H - 14); }
+    }
     else if (mode === 'race' && clock < 1.1) write('MOOO!', W / 2, horizon - 46, { size: 5, color: '#f8f8f8' });
-    if (mode === 'paused') { pen.fillStyle = 'rgb(24 12 28 / 0.55)'; pen.fillRect(0, 0, W, H); write('PAUSED', W / 2, H * 0.42 - 44, { size: 3, color: '#f8d838' }); }
+    if (mode === 'paused') { pen.fillStyle = 'rgb(24 12 28 / 0.55)'; pen.fillRect(0, 0, W, H); write('PAUSED', W / 2, H * 0.4 - 36, { size: 3, color: '#f8d838' }); }
     for (const b of buttons()) drawButton(b);
   };
 
@@ -737,18 +952,17 @@ export const mount = async (section) => {
   };
   new ResizeObserver(() => { measure(); if (running) draw(); }).observe(section);
   const reset = () => { // the title screen: everyone already out on the track, driving themselves
-    lineUp();
-    mode = 'title'; clock = 0;
+    suitUp(); lineUp();
+    enter('title');
     for (const k of karts) k.pace = 1;
     camera.angle = you.angle + Math.PI;
-    show();
     update(0.001);
   };
   reset();
   return {
     open() { if (running) return; running = true; measure(); reset(); last = performance.now(); requestAnimationFrame(loop); },
-    close() { running = false; keys.clear(); fingers.clear(); },
+    close() { running = false; keys.clear(); fingers.clear(); canvas.style.cursor = ''; },
     // For testing from the browser's console
-    debug: { karts, camera, path, ground, update, draw, get mode() { return mode; }, set mode(m) { mode = m; }, offTrack, stop() { running = false; } },
+    debug: { karts, picks, camera, go, path, ground, update, draw, get mode() { return mode; }, set mode(m) { mode = m; }, offTrack, stop() { running = false; } },
   };
 };

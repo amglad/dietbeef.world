@@ -1,6 +1,9 @@
 // Draws every BEEFKART picture. Nothing here runs on the website: after changing
-// a cow, a kart or a farm building, run "node beefkart/make-sprites.mjs" and it
-// writes sprites.png, sprites.js and the homepage's cow (images/beefkart.png).
+// a cow, a kart or a farm building, run "node beefkart/make-sprites.mjs" (about a
+// minute). It writes sprites.png, sprites.js, the homepage's cow
+// (images/beefkart.png), and one picture in karts/ for each cow in each kart. To
+// redo only some of those, name them: "node beefkart/make-sprites.mjs patty burger"
+// draws every pairing with Patty or the burger in it.
 //
 // Each thing is a small 3D model made of balls, cylinders and blocks. It gets
 // turned to every angle and drawn at pixel size with a few flat shades and a dark
@@ -8,7 +11,7 @@
 //
 // Model directions: x = right, y = forward, z = up. One unit = one pixel.
 import { deflateSync, crc32 } from 'node:zlib';
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 
@@ -31,6 +34,7 @@ const C = {
   orange: ramp('#f07c20'), teal: ramp('#20b0b0'), hotpink: ramp('#f05c9c'), leaf: ramp('#3c9038'), trunk: ramp('#805030'),
   barn: ramp('#c43428'), roof: ramp('#6c6478'), silo: ramp('#c0c8d4'), paint: ramp('#f4f0e8'), glass: ramp('#40587c'),
   tan: ramp('#cc9458'), ginger: ramp('#c86428'), rust: ramp('#a04424'), grey: ramp('#a8a4b0'), rose: ramp('#f4b8c4'), berry: ramp('#d8507c'), hoof: ramp('#7a6a64'),
+  bun: ramp('#e09848'), patty: ramp('#7c4428'), lettuce: ramp('#70c83c'), ember: ramp('#f86820'),
 };
 const OUTLINE = [24, 12, 28];
 
@@ -117,22 +121,23 @@ const draw = (shapes, { w, h, yaw = 0, pitch = 16, zoom = 1, base = 6, fine = 4 
   const d = spin([0, cp, -sp]), up = spin([0, sp, cp]), right = spin([1, 0, 0]);
   const light = unit(spin([-0.5, -0.45, 0.85]));
   const cells = new Array(w * h).fill(null);
-  // Only test shapes near each pixel
+  // Only test shapes near each pixel: this is how far each one reaches
   const boxes = shapes.map((p) => {
-    const r = Math.hypot(...p.size) * Math.max(1, p.taper || 1);
+    const r = p.kind === 'ball' ? Math.max(...p.size) : p.kind === 'tube' ? Math.hypot(p.size[0] * Math.max(1, p.taper), p.size[2]) : Math.hypot(...p.size);
     return [dot(p.at, right) - r, dot(p.at, right) + r, dot(p.at, up) - r, dot(p.at, up) + r];
   });
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const votes = new Map();
     let count = 0;
     const u0 = (x - w / 2) / zoom, v0 = (h - base - y - 1) / zoom, pad = 1 / zoom;
-    const close = shapes.filter((_, k) => boxes[k][0] < u0 + pad && boxes[k][1] > u0 && boxes[k][2] < v0 + pad && boxes[k][3] > v0);
+    const close = shapes.map((p, k) => [p, boxes[k]]).filter((_, k) => boxes[k][0] < u0 + pad && boxes[k][1] > u0 && boxes[k][2] < v0 + pad && boxes[k][3] > v0);
     if (!close.length) continue;
     for (let j = 0; j < fine; j++) for (let i = 0; i < fine; i++) {
       const u = u0 + (i + 0.5) / fine / zoom, v = v0 + (j + 0.5) / fine / zoom;
       const o = [0, 1, 2].map((k) => right[k] * u + up[k] * v - d[k] * 500);
       let best = null, shape = null;
-      for (const p of close) {
+      for (const [p, box] of close) {
+        if (u < box[0] || u > box[1] || v < box[2] || v > box[3]) continue;
         const r = hit(p, o, d);
         if (r && (!best || r[0] < best[0])) { best = r; shape = p; }
       }
@@ -178,35 +183,81 @@ const blotch = (p, seed, size) => {
 };
 const spots = (a, b, seed, amount = 0.5, size = 8) => (p) => (blotch(p, seed, size) > 1 - amount ? b : a);
 
-// Every racer. size = whole kart, coat = body color, head = head color if different
+// Every racer. drives = its kart when the computer plays it, size = whole kart,
+// coat = body color, head = head color if different, kart and trim = kart colors
 const RACERS = [
-  { name: 'DIET BEEF', size: 1, coat: spots(C.white, C.black, 4, 0.5), kart: C.red, trim: C.white, horns: 'short', extra: 'bell' },
-  { name: 'SIR LOIN', size: 1.16, coat: C.black, kart: C.purple, trim: C.gold, horns: 'bull', snout: C.grey, extra: 'ring', wide: 1.12 },
-  { name: 'CHUCK', size: 1.08, coat: C.ginger, kart: C.green, trim: C.cream, horns: 'long', extra: 'fringe', wide: 1.06 },
-  { name: 'PATTY', size: 0.92, coat: spots(C.rose, C.berry, 9, 0.46), kart: C.hotpink, trim: C.white, horns: 'short', extra: 'bow' },
-  { name: 'T-BONE', size: 1.04, coat: C.rust, head: C.white, kart: C.blue, trim: C.yellow, horns: 'short', extra: 'cowboy' },
-  { name: 'BRISKET', size: 1, coat: (p) => (p[2] > 14 && p[2] < 25 ? C.white : C.black), head: C.black, kart: C.orange, trim: C.black, horns: 'none', extra: 'shades' },
-  { name: 'SLIDER', size: 0.76, coat: spots(C.cream, C.tan, 2, 0.5), kart: C.yellow, trim: C.red, horns: 'nubs', extra: 'cap', headSize: 1.14 },
-  { name: 'MIGNON', size: 0.98, coat: C.tan, kart: C.teal, trim: C.white, horns: 'short', extra: 'straw', snout: C.cream },
+  { name: 'DIET BEEF', file: 'dietbeef', drives: 'classic', size: 1, coat: spots(C.white, C.black, 4, 0.5), kart: C.red, trim: C.white, horns: 'short', extra: 'bell' },
+  { name: 'SIR LOIN', file: 'sirloin', drives: 'tractor', size: 1.16, coat: C.black, kart: C.purple, trim: C.gold, horns: 'bull', snout: C.grey, extra: 'ring', wide: 1.12 },
+  { name: 'CHUCK', file: 'chuck', drives: 'hay', size: 1.08, coat: C.ginger, kart: C.green, trim: C.cream, horns: 'long', extra: 'fringe', wide: 1.06 },
+  { name: 'PATTY', file: 'patty', drives: 'milk', size: 0.92, coat: spots(C.rose, C.berry, 9, 0.46), kart: C.hotpink, trim: C.white, horns: 'short', extra: 'bow' },
+  { name: 'T-BONE', file: 'tbone', drives: 'grill', size: 1.04, coat: C.rust, head: C.white, kart: C.blue, trim: C.yellow, horns: 'short', extra: 'cowboy' },
+  { name: 'BRISKET', file: 'brisket', drives: 'classic', size: 1, coat: (p) => (p[2] > 14 && p[2] < 25 ? C.white : C.black), head: C.black, kart: C.orange, trim: C.black, horns: 'none', extra: 'shades' },
+  { name: 'SLIDER', file: 'slider', drives: 'burger', size: 0.76, coat: spots(C.cream, C.tan, 2, 0.5), kart: C.yellow, trim: C.red, horns: 'nubs', extra: 'cap', headSize: 1.14 },
+  { name: 'MIGNON', file: 'mignon', drives: 'milk', size: 0.98, coat: C.tan, kart: C.teal, trim: C.white, horns: 'short', extra: 'straw', snout: C.cream },
 ];
 
-const kart = (body, trim) => {
-  const s = [];
-  for (const m of [-1, 1]) {
-    s.push(tube([m * 14, -15, 8.5], [m * 23, -15, 8.5], 8.5, C.tire), tube([m * 20, -15, 8.5], [m * 23.6, -15, 8.5], 4, trim));
-    s.push(tube([m * 14, 17, 7], [m * 21, 17, 7], 7, C.tire), tube([m * 19, 17, 7], [m * 21.6, 17, 7], 3.2, trim));
-    s.push(ball([m * 14, 1, 9], [6, 12, 5], body)); // side pods
-    s.push(tube([m * 5, -20, 11], [m * 6, -28, 14], 2.4, C.metal, 3), tube([m * 6, -27.6, 13.9], [m * 6.05, -28.4, 14.2], 2, C.ink)); // exhausts
-  }
-  s.push(block([0, 0, 7], [13, 20, 3], body));
-  s.push(ball([0, 20, 10], [10, 12, 6], (p) => (Math.abs(p[0]) < 2.6 ? trim : body))); // nose
-  s.push(tube([-13, 30, 7], [13, 30, 7], 2.4, C.metal));
-  s.push(block([0, -11, 16], [10.5, 2.6, 8], (p) => (p[2] > 21 ? trim : body), [-10])); // seat back
-  s.push(block([0, -19, 11], [9, 4.5, 4], C.metal)); // engine
-  s.push(tube([-12, -24, 7], [12, -24, 7], 2, trim));
-  s.push(tube([0, 9.4, 20], [0, 10.6, 21], 5.5, C.metal)); // steering wheel
-  return s;
-};
+// ---- Karts ----
+// Each takes the cow's two colors. "lift" is how much higher than usual the cow sits.
+const wheel = (x, y, r, wide, hub, tire = C.tire) => [-1, 1].flatMap((m) => [
+  tube([m * (x - wide), y, r], [m * x, y, r], r, tire), tube([m * (x - 2), y, r], [m * (x + 0.6), y, r], r * 0.47, hub),
+]);
+const exhausts = (y, z) => [-1, 1].flatMap((m) => [
+  tube([m * 5, y, z], [m * 6, y - 8, z + 3], 2.4, C.metal, 3), tube([m * 6, y - 7.6, z + 2.9], [m * 6.05, y - 8.4, z + 3.2], 2, C.ink),
+]);
+const steering = (z = 20) => tube([0, 9.4, z], [0, 10.6, z + 1], 5.5, C.metal);
+const seat = (body, trim, z = 16) => block([0, -11, z], [10.5, 2.6, 8], (p) => (p[2] > z + 5 ? trim : body), [-10]);
+const grain = (p, a, b, size, amount) => (blotch(p, 3, size) > 1 - amount ? b : a);
+
+const KARTS = [
+  { name: 'BEEFKART', file: 'classic', build: (body, trim) => [
+    ...wheel(23, -15, 8.5, 9, trim), ...wheel(21, 17, 7, 7, trim), ...exhausts(-20, 11), steering(), seat(body, trim),
+    ball([-14, 1, 9], [6, 12, 5], body), ball([14, 1, 9], [6, 12, 5], body), block([0, 0, 7], [13, 20, 3], body),
+    ball([0, 20, 10], [10, 12, 6], (p) => (Math.abs(p[0]) < 2.6 ? trim : body)), tube([-13, 30, 7], [13, 30, 7], 2.4, C.metal),
+    block([0, -19, 11], [9, 4.5, 4], C.metal), tube([-12, -24, 7], [12, -24, 7], 2, trim),
+  ] },
+  { name: 'TRACTOR', file: 'tractor', lift: 4, build: (body, trim) => [
+    ...wheel(24, -11, 13, 9, trim), ...wheel(18, 21, 7, 6, trim), steering(25), seat(body, trim, 20),
+    block([0, -4, 11], [11, 15, 4], body), block([0, 19, 15], [7.5, 13, 6.5], (p, n) => (n[1] > 0.8 ? (Math.abs(p[0]) < 5.6 && p[2] > 10 && p[2] < 20 && p[2] % 3 < 1.5 ? C.dark : C.metal) : Math.abs(p[2] - 15) < 1.3 ? trim : body)),
+    ball([-5, 32, 19.5], [2.2, 1.4, 2.2], C.yellow), ball([5, 32, 19.5], [2.2, 1.4, 2.2], C.yellow),
+    tube([-6, 25, 20], [-6, 25, 33], 1.6, C.metal), tube([-6, 25, 33], [-6, 24, 36], 1.7, C.dark),
+    block([-19, -11, 26], [5, 9, 1.4], body), block([19, -11, 26], [5, 9, 1.4], body), block([0, -18, 12], [8, 3, 4], C.metal),
+  ] },
+  { name: 'BIG BUN', file: 'burger', lift: 3, build: (body, trim) => {
+    const top = (p) => { const s = blotch([p[0] * 1.3, p[1], 0], 8, 2.6); return s > 0.8 ? C.cream : C.bun; };
+    return [
+      ...wheel(24, -15, 8.5, 7, body), ...wheel(22, 17, 7, 6, body), ...exhausts(-21, 8), steering(24),
+      block([0, 0, 5], [15, 20, 2], body), ball([0, 1, 9], [18, 25, 5.5], C.bun),
+      ball([0, 1, 13], [21, 27.5, 2.2], (p) => (blotch(p, 2, 4) > 0.55 ? C.lettuce : C.green)), ball([0, 1, 15.5], [19, 26, 3], C.patty),
+      block([0, 2, 18], [14, 14, 0.8], C.yellow, [0, 0, 45]), ball([0, 17, 19], [13, 11, 7], top), ball([0, -15, 20], [14, 7.5, 9], top),
+      tube([-6, 28, 17.5], [6, 28, 17.5], 1.5, C.red),
+    ];
+  } },
+  { name: 'MILK ROCKET', file: 'milk', lift: 2, build: (body, trim) => [
+    ...wheel(22, -15, 8.5, 8, trim), ...wheel(19, 16, 7, 7, trim), steering(23), seat(body, trim, 19),
+    tube([0, -21, 12], [0, 20, 12], 11, (p) => (Math.abs(p[1] - 15) < 2 || Math.abs(p[1] + 17) < 2 ? body : C.metal)),
+    tube([0, 20, 12], [0, 27, 12], 11, C.metal, 6.5), tube([0, 27, 12], [0, 31, 12], 8, body), ball([0, 31, 12], [6.5, 1.6, 6.5], trim),
+    tube([0, -21, 12], [0, -26, 12], 7, C.dark, 9), tube([0, -25.4, 12], [0, -26.6, 12], 6.4, C.ember),
+    block([-14, -19, 17], [1.4, 6, 8], body, [-24, -30]), block([14, -19, 17], [1.4, 6, 8], body, [-24, 30]),
+  ] },
+  { name: 'HAY RIDE', file: 'hay', lift: 3, build: (body, trim) => {
+    const hay = (p) => (Math.abs(Math.abs(p[1]) - 12) < 1.1 ? body : grain([p[0], p[1], p[2] * 2.5], C.straw, C.wood, 3.4, 0.3));
+    const spokes = (y, r) => (p) => { const a = Math.atan2(p[2] - r, p[1] - y), d = Math.hypot(p[1] - y, p[2] - r); return d > r * 0.72 || d < r * 0.25 || Math.abs(Math.sin(a * 3)) < 0.42 ? C.wood : C.trunk; };
+    return [
+      ...wheel(22, -14, 9.5, 5, trim, spokes(-14, 9.5)), ...wheel(20, 18, 8, 5, trim, spokes(18, 8)), steering(24),
+      block([0, 1, 6], [14, 25, 1.8], C.trunk), block([0, 1, 13], [13, 22, 6], hay),
+      ball([0, -13, 21], [12, 6, 8], (p) => grain(p, C.straw, C.wood, 3, 0.36)), ball([-7, 18, 19], [6, 5, 3], C.straw), ball([6, 19, 19], [6, 5, 3.4], C.straw),
+      tube([-14, 26, 9], [14, 26, 9], 2.2, C.wood), block([0, 27.6, 14], [6, 0.8, 4], (p) => (Math.abs(p[0]) > 4.6 || Math.abs(p[2] - 14) > 2.8 ? trim : body)),
+      tube([-13, -24, 8], [13, -24, 8], 1.8, C.wood),
+    ];
+  } },
+  { name: 'SMOKER', file: 'grill', lift: 3, build: (body, trim) => [
+    ...wheel(23, -15, 8.5, 8, trim), ...wheel(21, 18, 7, 7, trim), steering(24), block([0, -2, 7], [13, 19, 3], C.dark),
+    ball([0, 8, 15], [15.5, 18, 10], (p) => (p[2] > 13.4 && p[2] < 15.4 ? C.metal : body), []), tube([0, 13, 17], [0, 13, 24.6], 11.5, (p, n) => (n[2] > 0.8 ? (((p[0] % 3.2) + 3.2) % 3.2 < 1.5 ? C.dark : C.ember) : C.metal)),
+    ball([-5, 17, 26], [4, 4.6, 1.8], C.patty), ball([5, 18, 26], [4, 4.4, 1.8], C.patty), ball([0, 9.6, 26], [3.4, 3, 1.6], C.red),
+    ball([0, -14, 21], [14, 5.5, 13], (p) => (p[2] < 13 ? C.metal : body)), tube([-4, -20.5, 25], [4, -20.5, 25], 1.7, trim), tube([8, -15, 30], [8, -15, 38], 1.8, C.metal),
+    block([0, -19, 9], [8, 4, 3], C.metal),
+  ] },
+];
 
 const cowHead = (r) => {
   const coat = r.head || r.coat, s = [];
@@ -232,17 +283,23 @@ const cowHead = (r) => {
   return s;
 };
 
-const racer = (r) => {
-  const wide = r.wide || 1, coat = r.coat;
+const cowBody = (r) => {
+  const wide = r.wide || 1, coat = r.coat, tuft = r.extra === 'fringe' ? C.ginger : C.dark;
   const cow = [ball([0, -2, 20], [11 * wide, 9, 13], coat)];
   for (const m of [-1, 1]) {
     cow.push(tube([m * 10 * wide, 0, 27], [m * 8.5, 7, 21.5], 3.6, coat, 3), ball([m * 10 * wide, 0, 27], [4.2, 4.2, 4.2], coat), tube([m * 8.5, 7, 21.5], [m * 6.6, 11.5, 21.5], 3, C.hoof, 3.2));
   }
-  cow.push(tube([4, -12, 17], [12, -17, 25], 1.5, coat), ball([13, -17.5, 28], [2.6, 2.4, 4], r.extra === 'fringe' ? C.ginger : C.dark, [0, 20])); // tail
+  cow.push(tube([4, -12, 17], [12, -17, 25], 1.5, coat), ball([13, -17.5, 28], [2.6, 2.4, 4], tuft, [0, 20])); // tail
   if (r.extra === 'bell') cow.push(ball([0, 0, 31.5], [8, 8.4, 1.8], C.red), ball([0, 9, 28.5], [3, 2.4, 3.4], C.gold));
-  const head = scaled(cowHead(r), r.headSize || 1, [0, 0, 33]);
-  return scaled([...kart(r.kart, r.trim), ...cow, ...head], r.size);
+  return [...cow, ...scaled(cowHead(r), r.headSize || 1, [0, 0, 33])];
 };
+const racer = (r, k) => scaled([...k.build(r.kart, r.trim), ...cowBody(r).map((p) => (k.lift ? {
+  ...p, at: [p.at[0], p.at[1], p.at[2] + k.lift], color: typeof p.color === 'function' ? (q, n) => p.color([q[0], q[1], q[2] - k.lift], n) : p.color,
+} : p))], r.size);
+// Sitting on its own, with legs out in front, for the cow select screen
+const sitting = (r) => scaled([...cowBody(r), ...[-1, 1].flatMap((m) => [
+  tube([m * 6, 0, 10], [m * 9, 11, 9.5], 4.6, r.coat, 4), tube([m * 9, 11, 9.5], [m * 9.8, 15, 9.6], 4.2, C.hoof, 4.4),
+])].map((p) => ({ ...p, at: [p.at[0], p.at[1], p.at[2] - 6] })), r.size);
 
 // ---- Farm things ----
 const grazing = (coat, headDown) => {
@@ -416,13 +473,24 @@ const jobs = []; // every picture to draw
 const add = (name, frames, { w, h, base = 6, pitch = 16, sizes = [1, 0.5, 0.25] }) => {
   info[name] = { sizes: sizes.map((z) => {
     const size = { w: Math.round(w * z), h: Math.round(h * z), base: Math.max(1, Math.round(base * z)), at: [] };
-    frames.forEach(({ shapes, yaw }, k) => jobs.push({ size, k, run: () => draw(shapes, { ...size, yaw, pitch, zoom: z, fine: z < 0.5 ? 6 : 4 }) }));
+    frames.forEach(({ shapes, yaw }, k) => jobs.push({ keep: (art) => { size.at[k] = put(art); }, run: () => draw(shapes, { ...size, yaw, pitch, zoom: z, fine: z < 0.5 ? 6 : 4 }) }));
     return size;
   }) };
 };
 const turns = (shapes, n) => Array.from({ length: n }, (_, k) => ({ shapes, yaw: k * 360 / n }));
 
-for (const r of RACERS) add(r.name, turns(racer(r), 32), { w: 80, h: 76, base: 13 });
+for (const r of RACERS) add(r.file, turns(sitting(r), 16), { w: 60, h: 62, base: 8, pitch: 8, sizes: [1] });
+
+// Every cow in every kart, 32 angles each. Each pairing is its own small file, so
+// the game only loads the ones it needs. All are laid out alike: 8 to a row at full
+// size, then 16 to a row at half size, then 32 to a row at quarter size.
+const CELL = { w: 88, h: 88, base: 14 };
+const wanted = isMainThread ? process.argv.slice(2) : workerData.wanted;
+const pairs = RACERS.flatMap((r) => KARTS.filter((k) => !wanted.length || wanted.includes(r.file) || wanted.includes(k.file)).map((k) => ({ file: `${r.file}-${k.file}`, shapes: racer(r, k), arts: [] })));
+for (const pair of pairs) for (const [n, z] of [1, 0.5, 0.25].entries()) for (let k = 0; k < 32; k++) {
+  const size = { w: CELL.w * z, h: CELL.h * z, base: Math.round(CELL.base * z) };
+  jobs.push({ keep: (art) => pair.arts.push([art, (k % (8 << n)) * size.w, CELL.h * [0, 4, 5][n] + Math.floor(k / (8 << n)) * size.h]), run: () => draw(pair.shapes, { ...size, yaw: k * 11.25, zoom: z, fine: z < 0.5 ? 6 : 4 }) });
+}
 add('barn', turns(barn(), 16), { w: 128, h: 104, base: 20, sizes: [1, 0.5] });
 add('tractor', turns(tractor(), 16), { w: 84, h: 72, base: 14, sizes: [1, 0.5] });
 const patched = spots(C.white, C.black, 11, 0.5), brown = spots(C.white, C.rust, 6, 0.55);
@@ -446,23 +514,28 @@ if (!isMainThread) {
 }
 const helpers = availableParallelism(), drawn = [];
 await Promise.all(Array.from({ length: helpers }, (_, helper) => new Promise((done, fail) => {
-  const worker = new Worker(new URL(import.meta.url), { workerData: { helper, helpers } });
+  const worker = new Worker(new URL(import.meta.url), { workerData: { helper, helpers, wanted } });
   worker.on('message', (arts) => { for (const [k, art] of arts) drawn[k] = art; done(); });
   worker.on('error', fail);
 })));
-jobs.forEach((job, k) => { job.size.at[job.k] = put(drawn[k]); });
+jobs.forEach((job, k) => job.keep(drawn[k]));
 
 const flat = (name, art, base) => { info[name] = { sizes: [{ w: art.w, h: art.h, base, at: [put(art)] }] }; };
 flat('sign', sign(), 5);
 flat('logo', meatText('BEEFKART', 1.62, 4.5, 200, 60, 14, true), 0);
 
-const sheet = { w: SHEET, h: py + rowH };
-sheet.data = new Uint8Array(sheet.w * sheet.h * 4);
-for (const [art, x, y] of placed) for (let r = 0; r < art.h; r++) sheet.data.set(art.data.subarray(r * art.w * 4, (r + 1) * art.w * 4), ((y + r) * SHEET + x) * 4);
+const assemble = (w, h, arts) => {
+  const data = new Uint8Array(w * h * 4);
+  for (const [art, x, y] of arts) for (let r = 0; r < art.h; r++) data.set(art.data.subarray(r * art.w * 4, (r + 1) * art.w * 4), ((y + r) * w + x) * 4);
+  return { w, h, data };
+};
+const sheet = assemble(SHEET, py + rowH, placed);
+mkdirSync(new URL('karts/', here), { recursive: true });
+for (const pair of pairs) writeFileSync(new URL(`karts/${pair.file}.png`, here), png(assemble(CELL.w * 8, CELL.h * 5.25, pair.arts)));
 writeFileSync(new URL('sprites.png', here), png(sheet));
-writeFileSync(new URL('sprites.js', here), `// Made by make-sprites.mjs: where each picture sits in sprites.png\nexport const RACERS = ${JSON.stringify(RACERS.map((r) => ({ name: r.name, size: r.size })))};\nexport const SPRITES = ${JSON.stringify(info)};\n`);
+writeFileSync(new URL('sprites.js', here), `// Made by make-sprites.mjs: where each picture sits in sprites.png\nexport const RACERS = ${JSON.stringify(RACERS.map(({ name, file, drives, size }) => ({ name, file, drives, size })))};\nexport const KARTS = ${JSON.stringify(KARTS.map(({ name, file }) => ({ name, file })))};\nexport const CELL = ${JSON.stringify(CELL)}; // one full-size picture in karts/\nexport const SPRITES = ${JSON.stringify(info)};\n`);
 // The homepage's cow, seen from the front corner. Each pixel is saved as a 9x9
 // square, so browsers can shrink and tilt it without blurring.
-const hero = draw(racer(RACERS[0]), { w: 84, h: 72, yaw: 142, pitch: 14, base: 13, fine: 6 });
+const hero = draw(racer(RACERS[0], KARTS[0]), { w: 84, h: 72, yaw: 142, pitch: 14, base: 13, fine: 6 });
 writeFileSync(new URL('../images/beefkart.png', here), png(enlarge(hero, 9)));
 console.log(`sheet ${sheet.w}x${sheet.h}`);
