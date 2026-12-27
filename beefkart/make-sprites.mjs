@@ -43,7 +43,7 @@ const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const unit = (a) => { const l = Math.hypot(...a) || 1; return a.map((v) => v / l); };
-const D = Math.PI / 180;
+const D = Math.PI / 180, TAU = Math.PI * 2;
 // Three axes for a shape turned by rx, ry, rz degrees
 const axes = (rx = 0, ry = 0, rz = 0) => {
   const turn = ([x, y, z]) => {
@@ -376,6 +376,25 @@ const tractor = () => {
   return s;
 };
 
+// ---- Items ----
+const crate = () => { // a wooden box with a question mark on every side
+  const mark = ['.###.', '#...#', '....#', '...#.', '..#..', '.....', '..#..'];
+  return [block([0, 0, 13], [11, 11, 11], (p, n) => {
+    const side = Math.abs(n[0]) > 0.7 ? p[1] * Math.sign(n[0]) : Math.abs(n[1]) > 0.7 ? -p[0] * Math.sign(n[1]) : null, up = p[2] - 13;
+    if (side === null) return Math.max(Math.abs(p[0]), Math.abs(p[1])) > 8.6 ? C.trunk : C.straw;
+    if (Math.max(Math.abs(side), Math.abs(up)) > 8.6) return C.trunk;
+    return mark[Math.floor((7 - up) / 2)]?.[Math.floor((side + 5) / 2)] === '#' ? C.red : C.straw;
+  })];
+};
+const ITEMS = {
+  milk: [tube([0, 0, 0], [0, 0, 12], 5.6, (p) => (p[2] > 3.4 && p[2] < 9 ? (Math.abs(p[2] - 6.2) < 1.2 ? C.white : C.blue) : C.white)), tube([0, 0, 12], [0, 0, 16], 5.6, C.white, 2.8), tube([0, 0, 16], [0, 0, 18.6], 2.8, C.white), tube([0, 0, 18], [0, 0, 20.4], 3.5, C.red)],
+  patty: [ball([0, 0, 7], [10, 10, 5], (p) => (p[2] > 8 && ((p[0] + p[1]) % 5 + 5) % 5 < 1.8 ? C.dark : C.patty))],
+  sauce: [tube([0, 0, 0], [0, 0, 12], 5.4, (p) => (Math.hypot(p[0] + 1.4, (p[2] - 6) * 0.8) < 3 && p[1] < 0 ? C.yellow : C.red)), tube([0, 0, 12], [0, 0, 16], 5.4, C.red, 2.4), tube([0, 0, 15.6], [0, 0, 20.6], 3, C.green, 1.8)],
+  lasso: [...Array.from({ length: 14 }, (_, k) => { const at = (j) => [Math.cos(j * TAU / 14) * 8, -1, 11 + Math.sin(j * TAU / 14) * 7.4]; return tube(at(k), at(k + 1), 2, k % 2 ? C.tan : C.straw); }), tube([-6, -2, 6], [-9, -2, 0.6], 2, C.tan), ball([5, -2, 16.4], [2.8, 2.8, 2.8], C.trunk)],
+  bell: [tube([0, 0, 2.4], [0, 0, 14], 9, C.gold, 5.4), tube([0, 0, 1.4], [0, 0, 3.6], 9.8, C.gold), ball([0, 0, 14], [5.4, 5.4, 2.4], C.gold), ball([0, -1, 1], [2.6, 2.6, 2.4], C.trunk), block([0, 0, 18], [4.4, 1.6, 2.6], (p) => (Math.abs(p[0]) < 2.4 && p[2] < 19 ? C.dark : C.red))],
+  herd: scaled(raised([...cowHead({ coat: C.black, snout: C.grey, horns: 'bull', extra: 'ring' }), block([-5, 11, 47.4], [4, 1.2, 1.3], C.black, [0, 24]), block([5, 11, 47.4], [4, 1.2, 1.3], C.black, [0, -24])], -29), 0.6),
+};
+
 // ---- Flat pictures: letters ----
 // Bold round letters made of thick strokes (x 0-10, y 0-14, from the top left)
 const STROKES = {
@@ -484,6 +503,8 @@ const turns = (shapes, n) => Array.from({ length: n }, (_, k) => ({ shapes, yaw:
 for (const r of RACERS) add(r.file, turns(sitting(r), 16), { w: 60, h: 62, base: 8, pitch: 8, sizes: [1] });
 // Little faces for the map and the results
 for (const r of RACERS) add(`${r.file}-face`, [{ shapes: raised(cowHead(r), -29), yaw: 180 }], { w: 58, h: 38, base: 2, pitch: 4, sizes: [0.38] });
+for (const [name, shapes] of Object.entries(ITEMS)) add(`item-${name}`, [{ shapes, yaw: name === 'herd' ? 180 : 0 }], { w: 26, h: 26, base: name === 'patty' ? 6 : 3, pitch: name === 'patty' ? 40 : 10, sizes: name === 'patty' || name === 'milk' ? [1, 0.5] : [1] });
+add('box', Array.from({ length: 8 }, (_, k) => ({ shapes: crate(), yaw: k * 11.25 })), { w: 36, h: 36, base: 5, sizes: [1, 0.5] });
 
 // Every cow in every kart, 32 angles each. Each pairing is its own small file, so
 // the game only loads the ones it needs. All are laid out alike: 8 to a row at full

@@ -581,7 +581,7 @@
        loads when someone opens it. -->
   <section class="product game" id="beefkart" data-path="/beefkart/" data-title="BEEFKART - diet beef" inert>
     <h1 class="hidden-title" tabindex="-1">BEEFKART</h1>
-    <canvas role="img" aria-label="BEEFKART, a cow racing game. Choose with the arrow keys and Enter, drive with the arrow keys, hold Space to drift, Escape to pause or go back."></canvas>
+    <canvas role="img" aria-label="BEEFKART, a cow racing game. Choose with the arrow keys and Enter, drive with the arrow keys, hold Space to drift, press X to use an item, Escape to pause or go back."></canvas>
     <p class="loading" role="status">loading the cows...</p>
     <a class="back" href="/">back to diet beef</a>
   </section>
@@ -1052,7 +1052,7 @@
         try {
           // After changing the game, raise this number here and at the top of game.js,
           // so browsers don't mix old saved files with new ones
-          const { mount } = await import('/beefkart/game.js?v=6');
+          const { mount } = await import('/beefkart/game.js?v=7');
           game = await mount(section);
           section.classList.add('ready');
           if (section.classList.contains('shown')) game.open();
