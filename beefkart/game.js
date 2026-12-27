@@ -6,8 +6,8 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=3';
-const VERSION = '?v=3'; // raise all three (here, the line above, and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=4';
+const VERSION = '?v=4'; // raise all three (here, the line above, and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // farm units per second (the farm is 2048 across)
@@ -423,7 +423,7 @@ export const mount = async (section) => {
       Object.assign(k, {
         x: p.x - Math.sin(p.angle) * side, y: p.y + Math.cos(p.angle) * side, angle: p.angle, vx: 0, vy: 0,
         steer: 0, up: 0, rise: 0, drift: 0, charge: 0, boost: 0, held: false, turned: 0, stuck: 0,
-        at: -4 - place * 4, done: 0, lap: 1, ready: 0, popped: 9, lane: side, wander: place * 1.7,
+        at: -4 - place * 4, done: 0, lap: 1, popped: 9, lane: side, wander: place * 1.7,
       });
     });
     bits = []; raceTime = 0; news = null; wrongWay = 0;
@@ -458,7 +458,6 @@ export const mount = async (section) => {
     const wet = Math.hypot(k.x - POND.x, k.y - POND.y) < POND.r;
     k.onRoad = Math.abs(offTrack(k.x, k.y)) < ROAD + 3;
     let top = topSpeed * k.skill * (k.pace || 1) * (wet ? 0.28 : k.onRoad || k.up > 0 ? 1 : GRASS);
-    k.ready = Math.max(0, k.ready - dt);
     k.popped = (k.popped ?? 9) + dt;
     if (k.boost > 0) { k.boost -= dt; top = Math.max(top, topSpeed * (k.onRoad ? 1.22 : 0.9)); }
 
@@ -479,7 +478,7 @@ export const mount = async (section) => {
     if (k.drift) {
       const before = k.charge;
       k.charge += dt * (k.onRoad ? 1 : 0.3);
-      if (before <= 0.9 && k.charge > 0.9) { k.ready = 0.6; sparks(k, 10); } // fully charged: a pop of sparks says so
+      if (before <= 0.9 && k.charge > 0.9) sparks(k, 10); // fully charged: a pop of sparks says so
       if (!input.hop || ahead < topSpeed * 0.35) {
         if (!input.hop && k.charge > 0.9) { // a good long drift ends in a burst of speed
           k.boost = BOOST; k.popped = 0;
@@ -603,7 +602,7 @@ export const mount = async (section) => {
     const w = tall() ? W - 32 : Math.min(270, W - 40), h = tall() ? 56 : 40, x = Math.round((W - w) / 2), y = Math.round(H / 2 - h * 1.5 - 4);
     return CLASSES.map((_, k) => ({ id: 'level', pick: k, x, y: y + k * (h + 4), w, h }));
   };
-  const OPTIONS = { paused: ['RESUME', 'RESTART', 'NEW RACE'], finish: ['RACE AGAIN', 'NEW RACE'] };
+  const OPTIONS = { paused: ['RESUME', 'RESTART', 'MAIN MENU'], finish: ['RACE AGAIN', 'MAIN MENU'] };
   const resultsUp = () => clock > 3;
   // On-screen buttons
   const buttons = () => {
@@ -637,7 +636,7 @@ export const mount = async (section) => {
   };
   const go = () => { suitUp(); lineUp(); enter('ready'); };
   const pause = () => { if (mode === 'race' || mode === 'ready') { resumeTo = mode; mode = 'paused'; choice = 0; keys.clear(); fingers.clear(); show(); } };
-  const pickPaused = (id) => { if (id === 'RESTART' || id === 'RACE AGAIN') go(); else if (id === 'NEW RACE') enter('level'); else { mode = resumeTo; show(); } };
+  const pickPaused = (id) => { if (id === 'RESTART' || id === 'RACE AGAIN') go(); else if (id === 'MAIN MENU') reset(); else { mode = resumeTo; show(); } };
   const next = () => { if (mode === 'kart') go(); else enter(MENUS[MENUS.indexOf(mode) + 1]); };
   const back = () => { if (mode === 'level') reset(); else enter(MENUS[MENUS.indexOf(mode) - 1]); };
   const choose = (n) => { // on whichever select screen is showing
@@ -649,8 +648,9 @@ export const mount = async (section) => {
   canvas.addEventListener('pointerdown', (event) => {
     touch = event.pointerType === 'touch';
     pressed = mode;
-    if (mode !== 'race' && mode !== 'ready') return; // menus answer when the finger lifts (see click)
     const at = spot(event);
+    if (mode !== 'race' && mode !== 'ready') { pressAt = at; return; } // menus answer when the finger lifts
+   
     if (under(...at)?.id === 'pause') return pause();
     if (touch) fingers.set(event.pointerId, at);
     show();
@@ -658,8 +658,24 @@ export const mount = async (section) => {
   addEventListener('pointermove', (event) => { if (fingers.has(event.pointerId)) fingers.set(event.pointerId, spot(event)); });
   for (const type of ['pointerup', 'pointercancel']) addEventListener(type, (event) => fingers.delete(event.pointerId));
   let pressed = ''; // the screen the press began on, so the tap that pauses doesn't also press what appears under it
-  canvas.addEventListener('click', (event) => {
-    const at = spot(event);
+  let pressAt = null;
+  // iPhones start selecting things when a finger rests or slides on the page. Turning
+  // off what the browser normally does with a touch stops that, anywhere on the page
+  // while the game is open. It also stops clicks, so taps are handled below instead.
+  // (The "back to diet beef" link still works as usual.)
+  const onLink = (event) => event.target.closest?.('a');
+  document.addEventListener('touchstart', (event) => { if (running && !onLink(event) && event.cancelable) event.preventDefault(); }, { passive: false });
+  for (const type of ['selectstart', 'dragstart', 'contextmenu']) document.addEventListener(type, (event) => { if (running) event.preventDefault(); });
+  let tapped = -1e9;
+  canvas.addEventListener('pointerup', (event) => {
+    if (event.pointerType !== 'touch' || !pressAt) return;
+    const at = spot(event), moved = Math.hypot(at[0] - pressAt[0], at[1] - pressAt[1]);
+    pressAt = null;
+    tapped = performance.now();
+    if (moved < 12) press(at);
+  });
+  canvas.addEventListener('click', (event) => { if (performance.now() - tapped > 700) press(spot(event)); });
+  const press = (at) => {
     if (pressed !== mode) return;
     if (mode === 'title') enter('level');
     else if (OPTIONS[mode]) { const b = under(...at, 3); if (b) pickPaused(b.id); }
@@ -669,12 +685,11 @@ export const mount = async (section) => {
       else if (b?.id === 'next') next();
       else if (s) { if (s.pick === picks[mode] && mode === 'level') next(); else choose(s.pick); }
     }
-  });
+  };
   canvas.addEventListener('pointermove', (event) => { // a hand over anything clickable
     const at = spot(event);
     canvas.style.cursor = mode === 'title' || under(...at) || (MENUS.includes(mode) && under(...at, 0, spots())) ? 'pointer' : '';
   });
-  section.addEventListener('contextmenu', (event) => event.preventDefault()); // long presses
   addEventListener('keydown', (event) => {
     if (!running || event.metaKey || event.ctrlKey || event.altKey) return;
     const link = document.activeElement?.closest?.('a'), yes = event.code === 'Enter' || event.code === 'Space', no = event.code === 'Escape';
@@ -1074,7 +1089,6 @@ export const mount = async (section) => {
         drawKart(kart.cow, kart.kart, frame, x, y, zoom, kart.up * near + shake);
         const flames = () => drawFlames(x, y - kart.up * near, zoom, Math.min(1, kart.boost * 4) * (kart.popped < 0.15 ? 1.5 : 1));
         if (kart.boost > 0 && Math.cos(kart.angle - toward) > 0.3) flames();
-        if (kart.ready > 0 && kart === you) write('READY', x, y - 82 * zoom, { color: Math.floor(kart.ready * 20) % 2 ? '#f8f8f8' : '#f8d838' });
       } else {
         const s = clamp(Math.round(bit.size * near), 1, 6);
         pen.fillStyle = bit.color;
@@ -1083,10 +1097,7 @@ export const mount = async (section) => {
     }
 
     // Words and buttons
-    if (you.boost > 0 && mode === 'race') {
-      if (!calm) drawStreaks(Math.min(1, you.boost * 3));
-      if (you.popped < 0.75) write('BOOST!', W / 2, horizon + 2 - Math.min(18, you.popped * 90), { size: 3, color: Math.floor(you.popped * 16) % 2 ? '#f8f8f8' : '#f8b020' });
-    }
+    if (you.boost > 0 && mode === 'race' && !calm) drawStreaks(Math.min(1, you.boost * 3));
     if (mode === 'race' || mode === 'ready' || mode === 'paused') { drawPlace(); drawMap(); }
     const newsAt = tall() ? 34 + MAP + 8 : horizon - 40; // clear of the map
     if (mode === 'race' && wrongWay > 0.8 && clock % 0.6 < 0.4) write('WRONG WAY!', W / 2, newsAt, { size: 2, color: '#f86048' });
@@ -1128,8 +1139,8 @@ export const mount = async (section) => {
   };
   reset();
   return {
-    open() { if (running) return; running = true; measure(); reset(); last = performance.now(); requestAnimationFrame(loop); },
-    close() { running = false; keys.clear(); fingers.clear(); canvas.style.cursor = ''; },
+    open() { if (running) return; running = true; document.documentElement.classList.add('playing'); getSelection()?.removeAllRanges(); measure(); reset(); last = performance.now(); requestAnimationFrame(loop); },
+    close() { running = false; document.documentElement.classList.remove('playing'); keys.clear(); fingers.clear(); canvas.style.cursor = ''; },
     // For testing from the browser's console
     debug: { karts, picks, camera, go, get order() { return order; }, get news() { return news; }, get you() { return you; }, path, ground, update, draw, get mode() { return mode; }, set mode(m) { mode = m; }, offTrack, stop() { running = false; } },
   };

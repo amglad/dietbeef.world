@@ -409,6 +409,8 @@
       -webkit-touch-callout: none;
       -webkit-tap-highlight-color: transparent;
     }
+    /* Nothing on the page can be selected while the game is open, not just the game itself */
+    html.playing, html.playing * { -webkit-user-select: none !important; user-select: none !important; -webkit-touch-callout: none !important; }
     .game canvas { display: none; image-rendering: pixelated; box-shadow: 0 8px 28px rgb(10 25 70 / 0.35); }
     .game.ready canvas { display: block; }
     .game.ready .loading { display: none; }
@@ -1050,7 +1052,7 @@
         try {
           // After changing the game, raise this number here and at the top of game.js,
           // so browsers don't mix old saved files with new ones
-          const { mount } = await import('/beefkart/game.js?v=3');
+          const { mount } = await import('/beefkart/game.js?v=4');
           game = await mount(section);
           section.classList.add('ready');
           if (section.classList.contains('shown')) game.open();
