@@ -383,78 +383,77 @@ const FARM = {
   },
 };
 
-// ==== 2. Backyard Cookout: a figure 8 around the picnic, laid out on one huge tablecloth ====
-const cookoutHorizon = () => { // the garden fence, with houses and trees behind it
+// ==== 2. Backyard Cookout: a figure 8 of checkered cloth, laid on a wooden picnic table ====
+const cookoutHorizon = () => { // the garden on a sunny day: a white fence, with houses and trees behind it
   const [canvas, pen] = newCanvas(AROUND, 64), random = randomFrom(8);
-  for (let x = 0; x < AROUND; x++) { // far trees
-    const h = Math.round(35 + wave(x, [[5, 6, 1], [11, 4, 2], [23, 2, 0]]));
-    pen.fillStyle = '#583060'; pen.fillRect(x, 64 - h, 1, h);
-    pen.fillStyle = '#804068'; pen.fillRect(x, 64 - h, 1, 2);
-  }
-  for (const [x, wall, roof] of [[90, '#b86868', '#582848'], [390, '#c88868', '#483058'], [700, '#a86080', '#502848'], [1010, '#c87860', '#583050']]) {
-    pen.fillStyle = '#381838'; pen.fillRect(x - 1, 24, 76, 40);
-    pen.fillStyle = wall; pen.fillRect(x, 25, 74, 39);
+  const trees = (base, parts, light, dark) => {
+    for (let x = 0; x < AROUND; x++) {
+      const h = Math.round(base + wave(x, parts) + Math.abs(Math.sin(x * 0.21)) * 3);
+      pen.fillStyle = dark; pen.fillRect(x, 64 - h, 1, h);
+      pen.fillStyle = light; pen.fillRect(x, 64 - h, 1, 3);
+    }
+  };
+  trees(34, [[5, 5, 1], [11, 3, 2]], '#a0d0b0', '#80b8a0');
+  for (const [x, wall, shade, roof] of [[150, '#f8f0d8', '#d8c8b0', '#b86050'], [780, '#c8e0f0', '#a0c0d8', '#687898']]) {
+    pen.fillStyle = shade; pen.fillRect(x - 1, 24, 76, 40);
+    pen.fillStyle = wall; pen.fillRect(x, 25, 70, 39);
     pen.fillStyle = roof; for (let j = 0; j < 20; j++) pen.fillRect(x - 6 + j * 1.5 | 0, 24 - j, 86 - j * 3, 1);
     pen.fillRect(x + 54, 0, 9, 18);
-    for (const w of [10, 30, 50]) { pen.fillStyle = '#381838'; pen.fillRect(x + w, 31, 14, 12); pen.fillStyle = '#f8d868'; pen.fillRect(x + w + 1, 32, 12, 10); pen.fillStyle = wall; pen.fillRect(x + w + 6, 32, 2, 10); }
+    for (const w of [10, 30, 50]) { pen.fillStyle = '#f8f8f8'; pen.fillRect(x + w, 31, 14, 12); pen.fillStyle = '#6898c0'; pen.fillRect(x + w + 1, 32, 12, 10); pen.fillStyle = '#f8f8f8'; pen.fillRect(x + w + 6, 32, 2, 10); }
   }
-  for (let k = 0; k < 26; k++) { // bushes
-    const x = random() * AROUND, r = 7 + random() * 8;
-    for (let dy = -r; dy <= 20; dy++) { const w = dy < 0 ? Math.sqrt(r * r - dy * dy) : r; pen.fillStyle = dy < -r / 3 ? '#786048' : '#504040'; pen.fillRect(Math.round(x - w), Math.round(50 + dy), Math.round(w * 2), 1); }
+  for (let k = 0; k < 16; k++) { // bushes
+    const x = random() * AROUND, r = 8 + random() * 7;
+    for (let dy = -r; dy <= 20; dy++) { const w = dy < 0 ? Math.sqrt(r * r - dy * dy) : r; pen.fillStyle = dy < -r / 3 ? '#70b858' : '#509848'; pen.fillRect(Math.round(x - w), Math.round(50 + dy), Math.round(w * 2), 1); }
   }
-  for (let x = 0; x < AROUND; x++) { // the fence: pointed planks
-    const at = x % 11, top = 41 + Math.max(0, Math.abs(at - 5) - 2) * 2;
-    if (at === 10) { pen.fillStyle = '#48283c'; pen.fillRect(x, 48, 1, 16); continue; }
-    pen.fillStyle = at < 2 ? '#e09868' : at > 7 ? '#98584c' : '#c07858'; pen.fillRect(x, top, 1, 64 - top);
-    pen.fillStyle = '#48283c'; pen.fillRect(x, top - 1, 1, 1);
+  pen.fillStyle = '#58a048'; pen.fillRect(0, 54, AROUND, 10);
+  for (let x = 0; x < AROUND; x++) { // the fence: pointed white pickets on two rails
+    const at = x % 11;
+    pen.fillStyle = '#d0d8e8'; pen.fillRect(x, 49, 1, 2); pen.fillRect(x, 58, 1, 2);
+    if (at > 6) continue;
+    const top = 42 + Math.abs(at - 3);
+    pen.fillStyle = at === 6 ? '#b8c4d8' : '#f8f8f8'; pen.fillRect(x, top, 1, 64 - top);
   }
   // Someone's grilling
-  for (const x of [545, 1180]) {
-    pen.fillStyle = '#281424'; pen.fillRect(x - 11, 40, 22, 11); pen.fillRect(x - 9, 38, 18, 15); pen.fillRect(x - 8, 53, 2, 11); pen.fillRect(x + 6, 53, 2, 11);
-    pen.fillStyle = '#c83028'; pen.fillRect(x - 10, 41, 20, 4); pen.fillRect(x - 8, 39, 16, 3); pen.fillStyle = '#982020'; pen.fillRect(x - 10, 47, 20, 3); pen.fillRect(x - 7, 50, 14, 2);
-    pen.fillStyle = '#d8d0d8'; pen.fillRect(x - 11, 45, 22, 1); pen.fillRect(x - 2, 36, 4, 2);
-    for (let k = 0; k < 9; k++) { const r = 1.5 + k * 0.5; pen.fillStyle = k % 2 ? '#b898a8' : '#c8a8b0'; pen.fillRect(Math.round(x + 2 + Math.sin(k * 0.9) * 3 + k - r), Math.round(33 - k * 3.6 - r), Math.round(r * 2), Math.round(r * 2)); }
-  }
+  const x = 545;
+  pen.fillStyle = '#383040'; pen.fillRect(x - 11, 40, 22, 11); pen.fillRect(x - 9, 38, 18, 15); pen.fillRect(x - 8, 53, 2, 11); pen.fillRect(x + 6, 53, 2, 11);
+  pen.fillStyle = '#d83830'; pen.fillRect(x - 10, 41, 20, 4); pen.fillRect(x - 8, 39, 16, 3); pen.fillStyle = '#a82828'; pen.fillRect(x - 10, 47, 20, 3); pen.fillRect(x - 7, 50, 14, 2);
+  pen.fillStyle = '#e8e8f0'; pen.fillRect(x - 11, 45, 22, 1); pen.fillRect(x - 2, 36, 4, 2);
+  for (let k = 0; k < 9; k++) { const r = 1.5 + k * 0.5; pen.fillStyle = k % 2 ? '#d8e0e8' : '#e8f0f0'; pen.fillRect(Math.round(x + 2 + Math.sin(k * 0.9) * 3 + k - r), Math.round(33 - k * 3.6 - r), Math.round(r * 2), Math.round(r * 2)); }
   return canvas;
 };
 
-// Everything on the table. dish = what's painted on the cloth (with its size, and the
+// Everything on the table. dish = what's painted on the wood (with its size, and the
 // second size for long ones), food = what stands on it: picture, spot, scale, and how
-// much of it is solid
+// much of it is solid. One big thing to each part of the track, with bare table around it
 const SPREAD = [
   // Inside the loops
-  { x: 780, y: 1280, food: [['basket', 0, 0, 1.75, 0]], solid: [[-62, 0, 62], [62, 0, 62], [0, 0, 74]], angle: 0.5 },
-  { x: 2000, y: 862, dish: 'plate', r: 128, food: [['fruit', 0, 0, 1.6, 84]] },
-  { x: 1760, y: 1325, dish: 'platter', r: 168, r2: 108, angle: -0.5, food: [['ribs', -62, 4, 1.25, 44], ['ribs', 48, -14, 1.25, 44]] },
-  { x: 2020, y: 1720, dish: 'plate', r: 104, food: [['chips', 0, 0, 1.45, 62]] },
-  { x: 500, y: 800, dish: 'plate', r: 116, food: [['burger', -20, -14, 1.35, 46], ['cob', 52, 48, 0.9, 26]] },
-  { x: 520, y: 1900, dish: 'plate', r: 112, food: [['hotdog', -30, 6, 1.35, 36], ['melon', 48, -20, 1, 34]] },
+  { x: 655, y: 1085, food: [['basket', 0, 0, 1.6, 0]], solid: [[-57, 0, 57], [57, 0, 57], [0, 0, 68]], angle: 0.5 },
+  { x: 1720, y: 720, dish: 'plate', r: 116, food: [['fruit', 0, 0, 1.5, 78]] },
+  { x: 1720, y: 1465, dish: 'plate', r: 92, food: [['chips', 0, 0, 1.35, 56]] },
+  { x: 435, y: 670, dish: 'plate', r: 100, food: [['burger', 0, 0, 1.45, 48]] },
+  { x: 455, y: 1610, dish: 'plate', r: 96, food: [['melon', 0, 0, 1.3, 42]] },
   // Between them, above and below the crossing
-  { x: 1275, y: 480, dish: 'board', r: 250, r2: 140, food: [['steak', -128, 10, 1.7, 52], ['steak', 0, -36, 1.7, 52], ['steak', 118, 26, 1.7, 52]] },
-  { x: 1285, y: 850, food: [['ketchup', -58, 0, 1.3, 30], ['mustard', 0, -30, 1.3, 30], ['shaker', 56, -4, 1.2, 22], ['shaker', 34, 44, 1.2, 22]] },
-  { x: 1290, y: 1730, food: [['pitcher', 0, 26, 1.5, 44], ['party', -72, 8, 1.05, 24], ['party', 70, 44, 1.05, 24], ['soda', 56, -34, 1.05, 24]] },
-  { x: 1290, y: 2110, dish: 'platter', r: 190, r2: 112, angle: 0, food: [['cob', -96, 0, 1.35, 38], ['cob', -20, 30, 1.35, 38], ['cob', 36, -34, 1.35, 38], ['cob', 106, 14, 1.35, 38]] },
-  { x: 1290, y: 2375, food: [['pie', 0, 0, 1.6, 60]] },
-  // A place for everyone, around the edge of the table
-  ...[[245, 215, 'burger'], [725, 215, 'hotdog'], [1790, 215, 'burger'], [2330, 205, 'steak'], [2350, 2330, 'hotdog'], [1880, 2335, 'steak'], [760, 2345, 'burger'], [215, 2370, 'steak'], [2370, 1290, 'melon'], [205, 1310, 'melon']].flatMap(([x, y, food], k) => [
-    { x, y, dish: 'plate', r: 98, food: [[food, 0, 0, { burger: 1.35, hotdog: 1.3, steak: 1.5, melon: 1.2 }[food], 42]] },
-  ]),
-  ...[[930, 190, 'soda'], [1620, 190, 'party'], [2130, 2400, 'soda'], [1660, 2400, 'party'], [990, 2400, 'party'], [480, 2400, 'soda'], [480, 170, 'party'], [2100, 170, 'soda']].map(([x, y, cup]) => ({ x, y, food: [[cup, 0, 0, 1.25, 28]] })),
+  { x: 1088, y: 400, dish: 'board', r: 220, r2: 130, food: [['steak', -92, 6, 1.7, 52], ['steak', 84, -6, 1.7, 52]] },
+  { x: 1500, y: 1105, dish: 'platter', r: 150, r2: 98, angle: -0.5, food: [['ribs', 0, 0, 1.35, 50]] },
+  { x: 1092, y: 1480, food: [['pitcher', 0, 0, 1.6, 46], ['party', -84, 20, 1.05, 24]] },
+  { x: 1092, y: 1850, dish: 'platter', r: 176, r2: 104, angle: 0, food: [['cob', -70, 0, 1.35, 38], ['cob', 0, 22, 1.35, 38], ['cob', 66, -10, 1.35, 38]] },
+  // A place set at each corner of the table
+  ...[[172, 172, 'hotdog'], [2004, 172, 'burger'], [2004, 2004, 'hotdog'], [172, 2004, 'burger']].map(([x, y, food]) => ({ x, y, dish: 'plate', r: 84, food: [[food, 0, 0, 1.3, 40]] })),
 ];
-const NAPKINS = [[390, 235, 0.2], [860, 330, -0.1], [1930, 215, 0.1], [2190, 2320, -0.2], [1740, 2320, 0.15], [900, 2330, 0.1], [350, 2370, -0.15], [1560, 470, 0.3], [990, 1220, -0.3]];
+const NAPKINS = [[310, 160, 0.1], [1866, 160, -0.1], [1866, 2016, 0.1], [310, 2016, -0.1]];
 const SAUCES = [ // puddles on the road that make karts slide: part of a lap, side, size, sauce
-  [0.16, 0.35, 26, 'ketchup'], [0.31, -0.4, 24, 'mustard'], [0.455, 0.3, 25, 'ketchup'], [0.66, -0.35, 25, 'ketchup'], [0.8, 0.4, 24, 'mustard'],
+  [0.16, 0.35, 26, 'ketchup'], [0.455, 0.3, 25, 'mustard'], [0.66, -0.35, 25, 'ketchup'],
 ];
 const COOKOUT = {
-  id: 'cookout', times: 'cookout-2', name: 'BACKYARD COOKOUT', road: 58, unit: 1.25, rough: 0.55, sheet: true,
+  id: 'cookout', times: 'cookout-3', name: 'BACKYARD COOKOUT', road: 58, unit: 1.0625, rough: 0.55, sheet: true,
   route: curve([
-    [1000, 1000], [1280, 1280], [1580, 1580], [1800, 1880], [2110, 2100], [2340, 1880], [2250, 1560], [2070, 1290], [2290, 1010], [2340, 660], [2140, 380], [1840, 440], [1700, 740], [1530, 1040],
-    [1280, 1280], [1000, 1550], [850, 1860], [680, 2150], [380, 2170], [230, 1880], [400, 1580], [430, 1280], [240, 1000], [230, 640], [430, 380], [700, 470], [800, 760],
+    [850, 850], [1088, 1088], [1343, 1343], [1530, 1598], [1794, 1785], [1989, 1598], [1912, 1326], [1760, 1096], [1946, 858], [1989, 561], [1819, 323], [1564, 374], [1445, 629], [1300, 884],
+    [1088, 1088], [850, 1318], [722, 1581], [578, 1828], [323, 1844], [196, 1598], [340, 1343], [366, 1088], [204, 850], [196, 544], [366, 323], [595, 400], [680, 646],
   ]),
   boxRows: [0.235, 0.725],
   dust: ['#f8f0e8', '#e89890', '#d8c8b8'], clods: ['#f8f0e8', '#c83840', '#e89890'],
-  sky: ['#402868', '#583078', '#783880', '#984880', '#b85878', '#d86c68', '#f08858', '#f8a858', '#f8c868', '#f8e090'],
-  hills: cookoutHorizon, clouds: () => paintClouds(['#a04878', '#e07878', '#f8b088']),
+  sky: ['#3088e0', '#4098e8', '#50a8f0', '#68b8f0', '#80c8f8', '#98d8f8', '#b0e0f8', '#c8e8f8', '#d8f0f8'],
+  hills: cookoutHorizon, clouds: () => paintClouds(),
   furnish(t, { place, outsides, road }) {
     const { N, beside, solids, offTrack } = t, random = randomFrom(44);
     t.slicks = SAUCES.map(([part, side, r, sauce]) => ({ ...beside(part * N, side * road), r, sauce }));
@@ -464,30 +463,31 @@ const COOKOUT = {
       for (const [a, b, r] of solid) { const [sx, sy] = at(a, b); solids.push({ x: sx, y: sy, r }); }
     }
     // Paper cups mark the outside of the corners
-    outsides(0.0042, 6, 34, (x, y) => place('party', x, y, { scale: 0.62, solid: 11 }));
-    // Ants, off with the crumbs from the pie
-    for (let k = 0; k < 12; k++) place('ant', 1370 + k * 32, 2440 + Math.sin(k * 0.7) * 14, { scale: 0.5, angle: 0.1 });
+    outsides(0.0045, 11, 40, (x, y) => place('party', x, y, { scale: 0.62, solid: 11 }));
+    // Ants, on their way to the corn
+    for (let k = 0; k < 9; k++) place('ant', 1290 + k * 32, 1960 + k * 9 + Math.sin(k * 0.7) * 12, { scale: 0.5, angle: 3.4 });
     // A crowd at the start line
-    for (const m of [-1, 1]) for (let k = 0; k < 7; k++) {
-      const p = beside(-14 + k * 4, m * (road + 48 + random() * 26));
+    for (const m of [-1, 1]) for (let k = 0; k < 5; k++) {
+      const p = beside(-12 + k * 5, m * (road + 48 + random() * 26));
       if (Math.abs(offTrack(p.x, p.y)) > road + 30) place(k % 2 ? 'cow1' : 'cow2', p.x, p.y, { scale: 0.52, angle: t.path[0].angle - m * TAU / 4 + (random() - 0.5) });
     }
   },
-  beyond: (x, y) => ink((x >> 5) + (y >> 5) & 1 ? '#486c34' : '#507838'),
+  beyond: (x, y) => ink((x >> 5) + (y >> 5) & 1 ? '#60a840' : '#68b048'),
   paint(map, { along, blob, panel, all, t }) {
     const R = t.road, { size } = t;
-    // The tablecloth, right to the edges: red and white checks, a little darker off the track
-    const cloth = [ink('#f8f4ec'), ink('#e88c88'), ink('#d03c44')], shade = [ink('#dcd0d0'), ink('#c46c70'), ink('#a82c3c')], hem = ink('#f8f8f8'), stitch = ink('#c8b0b8'), lawn = [ink('#507838'), ink('#486c34')], deep = ink('#30401c');
-    const check = (x, y) => (Math.floor(x / 36) & 1) + (Math.floor(y / 36) & 1), weave = (x, y) => rough(x, y, 3) > 0.9;
+    // The table: long planks, kept plain so the track stands out
+    const planks = ['#d8a868', '#d0a060', '#e0b070', '#d4a464'].map(ink), grain = ['#c89858', '#c09050', '#d0a060', '#c49454'].map(ink), gap = ink('#885830'), lip = ink('#f0c890'), under = ink('#5c3820'), lawn = [ink('#68b048'), ink('#60a840')];
     all((x, y) => {
-      const edge = Math.min(x, y, size - x, size - y), wave = 30 + Math.abs(Math.sin((x + y) * Math.PI / 40)) * 7;
-      if (edge < wave) return edge < wave - 8 ? lawn[(x >> 5) + (y >> 5) & 1] : deep;
-      if (edge < 52) return edge > 48 ? stitch : hem;
-      return weave(x, y) ? stitch : shade[check(x, y)];
+      const edge = Math.min(x, y, size - x, size - y), plank = Math.floor(y / 136), across = y - plank * 136;
+      if (edge < 30) return lawn[(x >> 5) + (y >> 5) & 1];
+      if (edge < 40) return under;
+      if (across < 4) return gap;
+      if (edge < 44 || across < 7) return lip;
+      return rough(x + plank * 700, y * 14, 90) > 0.72 ? grain[plank * 7 % 4] : planks[plank * 7 % 4];
     });
     const { path } = t;
     // Dishes
-    const dark = ink('#802434'), china = ink('#f4f4f8'), rim = ink('#4878c8'), dip = ink('#d0d4e4'), steel = ink('#b8c0d4'), steel2 = ink('#d8e0f0'), steel3 = ink('#8890a8'), board = [ink('#c88c50'), ink('#b87c44')], bark = ink('#885028'), juice = ink('#a04834');
+    const dark = ink('#7c4c28'), china = ink('#f4f4f8'), rim = ink('#4878c8'), dip = ink('#d0d4e4'), steel = ink('#b8c0d4'), steel2 = ink('#d8e0f0'), steel3 = ink('#8890a8'), board = [ink('#c88c50'), ink('#b87c44')], bark = ink('#885028'), juice = ink('#a04834');
     for (const d of SPREAD) {
       if (d.dish === 'plate') {
         blob(d.x + 6, d.y + 9, d.r, (v) => (v < 1 ? dark : undefined), 0);
@@ -507,7 +507,10 @@ const COOKOUT = {
       panel(x + 4, y + 6, 40, 56, a, () => dark);
       panel(x, y, 40, 56, a, (u, v) => (Math.abs(u) > 38 || Math.abs(v) > 54 || Math.abs(u) < 1.5 ? fold : Math.abs(v) > 40 && Math.abs(v) < 46 ? blue : paper));
     }
-    // The track is the bright part, fenced in by plastic forks, knives and spoons
+    // The track: a long checkered cloth with a white hem. In the corners, plastic forks,
+    // knives and spoons lie along its edge
+    const cloth = [ink('#f8f4ec'), ink('#ec9890'), ink('#d84448')], hem = ink('#f8f8f8'), stitch = ink('#d04048');
+    const check = (x, y) => (Math.floor(x / 48) & 1) + (Math.floor(y / 48) & 1);
     const plastic = ink('#f8f8f8'), dull = ink('#c0c8dc'), line = ink('#606c94');
     const cutlery = (u, v, kind) => { // how far inside its outline a spot is (minus = outside). u = along it, v = across
       const w = Math.abs(v), handle = Math.min(5.4 - w, u - 2, 66 - u);
@@ -516,15 +519,18 @@ const COOKOUT = {
       const tines = u > 92 && w < 11 && Math.min(Math.abs(w - 3.6), 9) < 1.7 ? -1 : 9; // fork
       return Math.max(Math.min(3.6 - w, u - 40, 80 - u), handle, Math.min(11 - w - Math.max(0, 80 - u) * 0.7, u - 66, 118 - u, tines));
     };
-    along(R + 30, (x, y, side, far) => {
-      const d = Math.abs(side), long = 142, u = far % long, kind = (Math.floor(far / long) + (side > 0 ? 1 : 0)) % 3, v = d - R - 9;
-      if (d > R - 5) {
-        const inside = u < 0 ? -9 : cutlery(u, v, kind);
+    const long = 160, laid = Array.from({ length: Math.floor(path.length * STEP / long) }, (_, k) => path[Math.round((k + 0.4) * long / STEP)].bend); // (one piece for each stretch this long)
+    along(R + 34, (x, y, side, far) => {
+      const d = Math.abs(side), k = Math.floor(far / long), u = far - k * long, v = d - R - 18, bend = laid[k] || 0;
+      if (Math.abs(bend) > 0.0028 && side * bend < 0) { // (the outside of the corner)
+        const inside = cutlery(u, v, k % 3);
         if (inside > 1.7) return (v > 2 && inside < 4) || (u > 8 && u < 58 && Math.abs(v) < 1.3) ? dull : plastic; // (shaded on one side, with a groove down the handle)
         if (inside > 0) return line;
-        if (cutlery(u - 3, v - 4, kind) > 0) return dark;
+        if (d > R + 4 && cutlery(u - 3, v - 4, k % 3) > 0) return dark;
       }
-      return d < R + 2 ? (weave(x, y) ? stitch : cloth[check(x, y)]) : undefined;
+      if (d < R - 6) return cloth[check(x, y)];
+      if (d < R + 3) return d > R - 3 && d < R - 0.5 && far % 16 < 9 ? stitch : hem;
+      return d < R + 7 ? dark : undefined;
     });
     const paints = { ketchup: ['#7c1018', '#c81c20', '#f87058'], mustard: ['#a86810', '#f0b820', '#f8e890'] };
     for (const s of t.slicks) {
