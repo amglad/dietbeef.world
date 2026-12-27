@@ -7,7 +7,7 @@ import { createRequire } from 'node:module';
 import { writeFileSync } from 'node:fs';
 
 const { chromium } = createRequire(execSync('npm root -g').toString().trim() + '/')('playwright');
-const SPOTS = { farm: 100, cookout: 655, butcher: 30, milkyway: 895 }; // where along the lap to look from
+const SPOTS = { farm: 100, cookout: 560, butcher: 30, milkyway: 895 }; // where along the lap to look from
 const browser = await chromium.launch(), page = await browser.newPage({ viewport: { width: 1000, height: 760 } });
 await page.goto('http://localhost:8123/site.webmanifest'); // any page at this address will do
 const url = await page.evaluate(async (spots) => {
