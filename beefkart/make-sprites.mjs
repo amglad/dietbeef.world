@@ -677,6 +677,13 @@ const turns = (shapes, n) => Array.from({ length: n }, (_, k) => ({ shapes, yaw:
 for (const r of RACERS) add(r.file, turns(sitting(r), 16), { w: 60, h: 62, base: 8, pitch: 8, sizes: [1] });
 // Little faces for the map and the results
 for (const r of RACERS) add(`${r.file}-face`, [{ shapes: raised(cowHead(r), -29), yaw: 180 }], { w: 58, h: 38, base: 2, pitch: 4, sizes: [0.38] });
+// For the time trials button. (y is toward the back, so the dial is at the front)
+const stopwatch = () => [
+  tube([0, -3, 14], [0, 3, 14], 13, C.gold), tube([0, -4, 14], [0, -3, 14], 10.4, (p) => { const a = Math.atan2(p[0], p[2] - 14), d = Math.hypot(p[0], p[2] - 14); return d > 7.6 && Math.abs(mod(a / TAU * 4 + 0.5, 1) - 0.5) < 0.09 ? C.ink : C.white; }),
+  tube([0, -5, 14], [4.6, -5, 20], 1.1, C.red), tube([0, -5, 14], [-3, -5, 14], 1.1, C.red), ball([0, -5, 14], [1.8, 1.4, 1.8], C.red),
+  tube([0, 0, 26], [0, 0, 29.4], 2, C.gold), tube([0, 0, 29], [0, 0, 32], 4, C.red), tube([8.6, 0, 23], [11, 0, 25.4], 2, C.gold),
+];
+add('stopwatch', [{ shapes: stopwatch(), yaw: 0 }], { w: 34, h: 38, base: 2, pitch: 0 });
 for (const [name, shapes] of Object.entries(ITEMS)) add(`item-${name}`, [{ shapes, yaw: name === 'herd' ? 180 : 0 }], { w: 26, h: 26, base: name === 'patty' ? 6 : 3, pitch: name === 'patty' ? 40 : 10, sizes: name === 'patty' || name === 'milk' ? [1, 0.5] : [1] });
 // Trophies: a cup with horns for handles
 const trophy = (metal, base) => [

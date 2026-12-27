@@ -6,9 +6,9 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=17';
-import { AROUND, EDGE, LENS, LETTERS, SPACE, STEP, TRACKS, buildTrack, clamp, newCanvas, randomFrom, turnTo } from './tracks.js?v=17';
-const VERSION = '?v=17'; // raise all four (here, the two lines above, and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=18';
+import { AROUND, EDGE, LENS, LETTERS, SPACE, STEP, TRACKS, buildTrack, clamp, newCanvas, randomFrom, turnTo } from './tracks.js?v=18';
+const VERSION = '?v=18'; // raise all four (here, the two lines above, and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -239,9 +239,9 @@ export const mount = async (section) => {
   // What's been picked on the select screens
   const picks = { type: 0, level: 1, cow: 0, kart: 0, track: 0 };
   const TYPES = [
-    { id: 'quick', name: 'QUICK PLAY', about: 'PICK A TRACK AND RACE', steps: ['type', 'level', 'cow', 'kart', 'track'] },
-    { id: 'cup', name: 'GRAND PRIX', about: '4 RACES FOR 1 TROPHY', steps: ['type', 'level', 'cow', 'kart'] },
-    { id: 'trial', name: 'TIME TRIALS', about: 'JUST YOU AND THE CLOCK', steps: ['type', 'cow', 'kart', 'track'] },
+    { id: 'quick', name: 'QUICK RACE', steps: ['type', 'level', 'cow', 'kart', 'track'] },
+    { id: 'cup', name: 'GRAND PRIX', steps: ['type', 'level', 'cow', 'kart'] },
+    { id: 'trial', name: 'TIME TRIALS', steps: ['type', 'cow', 'kart', 'track'] },
   ];
   const type = () => TYPES[picks.type].id;
   let cup = null; // the grand prix being raced: which race, and everyone's points
@@ -1375,9 +1375,10 @@ export const mount = async (section) => {
     else if (mode === 'type') {
       for (const s of spots()) {
         box(s, s.pick === picks.type);
-        const { name, about } = TYPES[s.pick], x = s.x + 12, y = s.y + s.h / 2 - 15;
-        pen.drawImage(lettering(name, PLAIN, 2), x, Math.round(y));
-        pen.drawImage(lettering(about, RED, 1), x, Math.round(y + 19));
+        const { id, name } = TYPES[s.pick], x = s.x + s.w - 24, foot = Math.round(s.y + s.h / 2 + 15);
+        pen.drawImage(lettering(name, PLAIN, 2), s.x + 12, Math.round(s.y + s.h / 2 - 8));
+        if (id === 'quick') drawKart(RACERS[0].file, RACERS[0].drives, 13, x, foot, 0.5);
+        else drawSprite(id === 'cup' ? 'trophy-gold' : 'stopwatch', 0, x, id === 'cup' ? foot - 4 : foot, id === 'cup' ? 0.5 : 1);
       }
     } else if (mode === 'level') {
       for (const s of spots()) {
