@@ -396,7 +396,8 @@ const FARM = {
   },
 };
 
-// ==== 2. Backyard Cookout: a figure 8 of checkered cloth, laid on a wooden picnic table ====
+// ==== 2. Backyard Cookout: checkered cloth laid on a wooden picnic table. It crosses itself at a short loop on
+// one side, so the front of the pack meets the back of it ====
 const cookoutHorizon = () => { // the garden on a sunny day: a white fence, with houses and trees behind it
   const [canvas, pen] = newCanvas(AROUND, 64), random = randomFrom(8);
   const trees = (base, parts, light, dark) => {
@@ -439,31 +440,41 @@ const cookoutHorizon = () => { // the garden on a sunny day: a white fence, with
 // second size for long ones), food = what stands on it: picture, spot, scale, and how
 // much of it is solid. One big thing to each part of the track, with bare table around it
 const SPREAD = [
-  // Inside the loops
-  { x: 655, y: 1085, food: [['basket', 0, 0, 1.6, 0]], solid: [[-57, 0, 57], [57, 0, 57], [0, 0, 68]], angle: 0.5 },
-  { x: 1720, y: 720, dish: 'plate', r: 116, food: [['fruit', 0, 0, 1.5, 78]] },
-  { x: 1720, y: 1465, dish: 'plate', r: 92, food: [['chips', 0, 0, 1.35, 56]] },
-  { x: 435, y: 670, dish: 'plate', r: 100, food: [['burger', 0, 0, 1.45, 48]] },
-  { x: 455, y: 1610, dish: 'plate', r: 96, food: [['melon', 0, 0, 1.3, 42]] },
-  // Between them, above and below the crossing
-  { x: 1088, y: 400, dish: 'board', r: 220, r2: 130, food: [['steak', -92, 6, 1.7, 52], ['steak', 84, -6, 1.7, 52]] },
-  { x: 1500, y: 1105, dish: 'platter', r: 150, r2: 98, angle: -0.5, food: [['ribs', 0, 0, 1.35, 50]] },
-  { x: 1092, y: 1480, food: [['pitcher', 0, 0, 1.6, 46], ['party', -84, 20, 1.05, 24]] },
-  { x: 1092, y: 1850, dish: 'platter', r: 176, r2: 104, angle: 0, food: [['cob', -70, 0, 1.35, 38], ['cob', 0, 22, 1.35, 38], ['cob', 66, -10, 1.35, 38]] },
-  // A place set at each corner of the table
-  ...[[172, 172, 'hotdog'], [2004, 172, 'burger'], [2004, 2004, 'hotdog'], [172, 2004, 'burger']].map(([x, y, food]) => ({ x, y, dish: 'plate', r: 84, food: [[food, 0, 0, 1.3, 40]] })),
+  // Inside the bends
+  { x: 299, y: 1035, food: [['ketchup', 0, 0, 1.3, 30]] }, // (in the middle of the short loop)
+  { x: 845, y: 415, dish: 'plate', r: 92, food: [['chips', 0, 0, 1.35, 56]] },
+  { x: 1247, y: 235, dish: 'plate', r: 90, food: [['burger', 0, 0, 1.4, 46]] },
+  { x: 1630, y: 480, dish: 'plate', r: 112, food: [['fruit', 0, 0, 1.45, 76]] },
+  { x: 950, y: 1560, dish: 'board', r: 205, r2: 125, food: [['steak', -84, 6, 1.7, 52], ['steak', 80, -6, 1.7, 52]] },
+  // The middle of the table
+  { x: 1020, y: 925, food: [['basket', 0, 0, 1.6, 0]], solid: [[-57, 0, 57], [57, 0, 57], [0, 0, 68]], angle: 0.4 },
+  { x: 1530, y: 860, dish: 'platter', r: 138, r2: 90, angle: 0.3, food: [['ribs', 0, 0, 1.3, 50]] },
+  { x: 960, y: 1290, food: [['pitcher', 0, 0, 1.6, 46], ['party', -74, 24, 1.05, 24]] },
+  // Around the outside
+  { x: 1750, y: 1540, dish: 'platter', r: 172, r2: 102, angle: 0, food: [['cob', -70, 0, 1.35, 38], ['cob', 0, 22, 1.35, 38], ['cob', 66, -10, 1.35, 38]] },
+  { x: 290, y: 540, dish: 'plate', r: 94, food: [['melon', 0, 0, 1.3, 42]] },
+  { x: 290, y: 1560, dish: 'plate', r: 94, food: [['hotdog', 0, 0, 1.35, 40]] },
 ];
-const NAPKINS = [[310, 160, 0.1], [1866, 160, -0.1], [1866, 2016, 0.1], [310, 2016, -0.1]];
+const NAPKINS = [[430, 520, 0.1], [430, 1590, -0.1]];
 const SAUCES = [ // puddles on the road that make karts slide: part of a lap, side, size, sauce
-  [0.16, 0.35, 26, 'ketchup'], [0.455, 0.3, 25, 'mustard'], [0.66, -0.35, 25, 'ketchup'],
+  [0.35, -0.35, 26, 'ketchup'], [0.545, 0.35, 25, 'mustard'], [0.925, -0.35, 25, 'ketchup'],
 ];
+// On the last lap, giant hands set these down in front of you: part of a lap, side
+// (past 1 = beside the track), picture, its scale, how much is solid, and where the
+// hand holds it
+const SERVED = {
+  party: ['party', 0.85, 19, 2], soda: ['soda', 0.8, 17, 12], burger: ['serving-burger', 0.74, 32, -16], hotdog: ['serving-hotdog', 0.74, 32, -18], pie: ['pie', 0.72, 29, -20], shaker: ['shaker', 0.95, 17, 0],
+};
+const COURSES = [[0.081, 0.5, 'party'], [0.154, -0.45, 'burger'], [0.238, 0.5, 'soda'], [0.313, 1.55, 'shaker'], [0.372, -0.45, 'pie'], [0.468, -0.5, 'party'], [0.563, -1.55, 'soda'], [0.672, 0.45, 'burger'], [0.749, -0.5, 'party'], [0.883, 0.45, 'hotdog'], [0.955, 0.5, 'soda']]; // (all where you can see them coming)
 const COOKOUT = {
-  id: 'cookout', times: 'cookout-3', name: 'BACKYARD COOKOUT', road: 58, unit: 1.0625, rough: 0.55, sheet: true,
+  id: 'cookout', times: 'cookout-4', name: 'BACKYARD COOKOUT', road: 58, unit: 1, skip: 0.1, rough: 0.55, sheet: true,
   route: curve([
-    [850, 850], [1088, 1088], [1343, 1343], [1530, 1598], [1794, 1785], [1989, 1598], [1912, 1326], [1760, 1096], [1946, 858], [1989, 561], [1819, 323], [1564, 374], [1445, 629], [1300, 884],
-    [1088, 1088], [850, 1318], [722, 1581], [578, 1828], [323, 1844], [196, 1598], [340, 1343], [366, 1088], [204, 850], [196, 544], [366, 323], [595, 400], [680, 646],
+    [847, 1835], [1082, 1849], [1308, 1816], [1440, 1656], [1355, 1478], [1195, 1355], [1214, 1167], [1385, 1080], [1600, 1130], [1800, 1075], [1850, 890], [1775, 730], [1845, 565],
+    [1826, 311], [1628, 198], [1431, 301], [1412, 527], [1271, 678], [1101, 565], [1064, 348], [894, 202], [678, 226], [602, 405], [734, 565], [800, 734], [701, 847],
+    [500, 1035], [400, 1135], [299, 1177], [199, 1135], [157, 1035], [199, 935], [299, 893], [400, 935], [500, 1035], // the short loop, from the crossing round to the crossing
+    [668, 1195], [744, 1355], [649, 1515], [555, 1685], [649, 1812],
   ]),
-  boxRows: [0.235, 0.725],
+  boxRows: [0.205, 0.645],
   dust: ['#f8f0e8', '#e89890', '#d8c8b8'], clods: ['#f8f0e8', '#c83840', '#e89890'],
   sky: ['#3088e0', '#4098e8', '#50a8f0', '#68b8f0', '#80c8f8', '#98d8f8', '#b0e0f8', '#c8e8f8', '#d8f0f8'],
   hills: cookoutHorizon, clouds: () => paintClouds(),
@@ -476,9 +487,18 @@ const COOKOUT = {
       for (const [a, b, r] of solid) { const [sx, sy] = at(a, b); solids.push({ x: sx, y: sy, r }); }
     }
     // Paper cups mark the outside of the corners
-    outsides(0.0045, 11, 40, (x, y) => place('party', x, y, { scale: 0.62, solid: 11 }));
+    outsides(0.0045, 17, 40, (x, y) => place('party', x, y, { scale: 0.62, solid: 11 }));
     // Ants, on their way to the corn
-    for (let k = 0; k < 9; k++) place('ant', 1290 + k * 32, 1960 + k * 9 + Math.sin(k * 0.7) * 12, { scale: 0.5, angle: 3.4 });
+    for (let k = 0; k < 9; k++) place('ant', 1500 + k * 20, 1880 - k * 24 + Math.sin(k * 0.7) * 10, { scale: 0.5, angle: -0.88 });
+    // Signs on the outside of the sharp turns
+    let last = -99;
+    for (let k = 0; k < N; k++) if (Math.abs(t.path[k].bend) > 0.0072 && Math.abs(t.path[(k + N - 1) % N].bend) <= 0.0072 && k - last > 26) {
+      const m = Math.sign(t.path[k].bend), spots = [8, 4, 12, 0, 16].map((j) => beside(k + j, -m * (road + 46))), spot = spots.find(({ x, y }) => Math.abs(offTrack(x, y)) > road + 40 && t.things.every((o) => Math.hypot(o.x - x, o.y - y) > (o.name === 'party' ? 34 : 90)));
+      if (!spot) continue;
+      last = k;
+      place(m > 0 ? 'turn-right' : 'turn-left', spot.x, spot.y, { scale: 0.8, solid: 12 });
+    }
+    t.drops = COURSES.map(([part, side, what]) => { const [name, scale, r, grip] = SERVED[what]; return { at: Math.round(part * N), plan: side, name, scale, r, grip }; });
     // A crowd at the start line
     for (const m of [-1, 1]) for (let k = 0; k < 5; k++) {
       const p = beside(-12 + k * 5, m * (road + 48 + random() * 26));
@@ -487,7 +507,7 @@ const COOKOUT = {
   },
   beyond: (x, y) => ink((x >> 5) + (y >> 5) & 1 ? '#60a840' : '#68b048'),
   paint(map, { along, blob, panel, all, t }) {
-    const R = t.road, { size } = t;
+    const R = t.road, { size, N } = t;
     // The table: long planks, kept plain so the track stands out
     const planks = ['#d8a868', '#d0a060', '#e0b070', '#d4a464'].map(ink), grain = ['#c89858', '#c09050', '#d0a060', '#c49454'].map(ink), gap = ink('#885830'), lip = ink('#f0c890'), under = ink('#5c3820'), lawn = [ink('#68b048'), ink('#60a840')];
     all((x, y) => {
@@ -545,6 +565,13 @@ const COOKOUT = {
       if (d < R + 3) return d > R - 3 && d < R - 0.5 && far % 16 < 9 ? stitch : hem;
       return d < R + 7 ? dark : undefined;
     });
+    // Mustard arrows, straight on through the crossing
+    const across = path.map((p, k) => k).filter((k) => path.some((q, j) => Math.abs(j - k) > 60 && Math.abs(j - k) < N - 60 && Math.hypot(q.x - path[k].x, q.y - path[k].y) < 7)), rows = across.filter((k, j) => !j || k - across[j - 1] > 20);
+    const mustard = ink('#f0b820'), crust = ink('#a86810'), shine = ink('#f8e890');
+    for (const k of rows) for (const back of [15, 21]) {
+      const p = path[(k - back + N) % N];
+      panel(p.x, p.y, 26, 34, p.angle, (u, v) => { const d = Math.abs(u - 12 + Math.abs(v) * 0.8) * 0.78 + Math.max(0, Math.abs(v) - 28) * 2; return d > 9 ? undefined : d > 7 ? crust : d < 2 && u + v < 6 ? shine : mustard; });
+    }
     const paints = { ketchup: ['#7c1018', '#c81c20', '#f87058'], mustard: ['#a86810', '#f0b820', '#f8e890'] };
     for (const s of t.slicks) {
       const [line2, sauce, gleam] = paints[s.sauce].map(ink), a = randomFrom(Math.round(s.x));

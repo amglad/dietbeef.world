@@ -473,6 +473,24 @@ const pie = () => [
   ball([0, 0, 11], [36, 36, 9], (p) => (mod(p[0] + p[1], 17) < 8 || mod(p[0] - p[1], 17) < 8 ? C.bun : C.barn)),
 ];
 
+// Food on a plate, ready to be set down
+const serving = (food, by = 0.82) => [tube([0, 0, 0], [0, 0, 2], 32, C.white), tube([0, 0, 2], [0, 0, 5], 44, (p) => { const d = Math.hypot(p[0], p[1]); return d > 36 && d < 40 ? C.blue : C.white; }), ...raised(scaled(food, by), 5)];
+// A giant hand reaching down from above, holding on (or letting go). The arm carries on
+// past the top of the picture: the game draws the rest of it
+const hand = (skin, sleeve, cuff, open) => {
+  const pale = [skin[2], skin[3], skin[4], skin[4], C.cream[4]], out = open ? 1.42 : 1, up = open ? 14 : 0;
+  const s = [ball([0, 4, 74], [27, 17, 17], skin), ball([0, 5, 92], [19, 14, 20], skin), tube([0, 5, 92], [0, 5, 132], 14, skin, 15), tube([0, 5, 124], [0, 5, 134], 22, cuff), tube([0, 5, 132], [0, 5, 330], 23, sleeve, 27)];
+  for (const [x, long] of [[-21, 4], [-7.4, 0], [6.4, 1], [19.6, 7]]) {
+    const a = [x, -7, 72], b = [x * 1.16 * (open ? 1.25 : 1), -22 * out, 48 + long + up], c = [x * 1.1 * (open ? 1.4 : 1), -18 * out, 23 + long + up * 1.5];
+    s.push(ball(a, [7.8, 7.8, 7.8], skin), tube(a, b, 7, skin, 6.8), ball(b, [6.9, 6.9, 6.9], skin), tube(b, c, 6.6, skin, 5.8), ball(c, [5.9, 5.9, 6.6], skin), ball([c[0], c[1] - 4.4, c[2] - 0.6], [3.7, 2.6, 4.6], pale));
+  }
+  const a = [23, 0, 76], b = [39 * out, -5, 56 + up], c = [33 * out, -12, 33 + up * 1.4]; // the thumb
+  s.push(tube(a, b, 8.4, skin, 7.8), ball(b, [7.8, 7.8, 7.8], skin), tube(b, c, 7.6, skin, 6.4), ball(c, [6.5, 6.5, 7.4], skin));
+  return s;
+};
+const plaid = (a, b, c) => (p) => (mod(p[2], 22) < 5 ? c : mod(Math.atan2(p[1] - 5, p[0]) * 23, 16) < 4 ? b : a);
+const HANDS = [[ramp('#f0b898'), plaid(C.blue, C.white, C.teal), C.white], [ramp('#8c5434'), plaid(C.yellow, C.orange, C.white), C.orange], [ramp('#c88858'), plaid(C.green, C.leaf, C.cream), C.cream]];
+
 // ---- Midnight Butcher: a city that never sleeps ----
 const N8 = { pink: flatColor('#f850a0'), cyan: flatColor('#50e0f8'), lamp: flatColor('#f8e8a0'), lit: flatColor('#f8c850'), lit2: flatColor('#f89848'), red: flatColor('#f84048'), white: flatColor('#f8f0f8'), green: flatColor('#60f890'),
   pane: ramp('#0c1020'), roof: ramp('#1c1c30'), kerb: ramp('#444a64') };
@@ -711,6 +729,9 @@ add('ribs', turns(ribs(), 16), { w: 92, h: 48, base: 18 });
 add('steak', turns(steak(), 16), { w: 92, h: 48, base: 18 });
 add('pitcher', once(pitcher()), { w: 100, h: 98, base: 12 });
 add('pie', once(pie()), { w: 86, h: 48, base: 13 });
+add('serving-burger', once(serving(hamburger())), { w: 100, h: 92, base: 16 });
+add('serving-hotdog', once(serving(hotdog(), 0.95)), { w: 100, h: 60, base: 18 });
+HANDS.forEach((look, k) => add(`hand${k}`, [false, true].map((open) => ({ shapes: hand(...look, open), yaw: 0 })), { w: 130, h: 200, base: 6, sizes: [1, 0.5] }));
 onSheet = 'butcher';
 add('lamp', turns(streetLamp(), 8), { w: 60, h: 106, base: 4 });
 add('cart', turns(foodCart(), 16), { w: 70, h: 92, base: 14 });
@@ -763,6 +784,17 @@ const arrows = (way, beat) => {
   }
   return art;
 };
+// Paper signs on toothpicks, for the turns on the picnic table
+const turnSign = (way) => {
+  const w = 92, h = 74, art = draw([block([0, 0, 46], [42, 1.6, 19], (p) => (Math.max(Math.abs(p[0]) - 38, Math.abs(p[2] - 46) - 15) > 0 ? C.red : C.white)), tube([-26, 2.4, 0], [-26, 2.4, 60], 2.2, C.wood), tube([26, 2.4, 0], [26, 2.4, 60], 2.2, C.wood)], { w, h, base: 5, pitch: 2 });
+  for (let y = 6; y < 44; y++) for (let x = 8; x < w - 8; x++) {
+    const u = way > 0 ? x : w - 1 - x, v = Math.abs(y - 23);
+    if (v < 11) for (let k = 0; k < 3; k++) { const d = Math.abs(u - (31 + k * 21 - v)) * 0.71; if (d < 4) art.data.set([...hex(d < 2.8 ? '#d83028' : '#901820'), 255], (y * w + x) * 4); }
+  }
+  return art;
+};
+onSheet = 'cookout';
+flat('turn-left', turnSign(-1), 5); flat('turn-right', turnSign(1), 5);
 onSheet = 'butcher';
 for (const [name, way] of [['arrow-left', -1], ['arrow-right', 1]]) info[name] = { sheet: onSheet, sizes: [{ w: 104, h: 82, base: 5, at: [0, 1, 2].map((beat) => put(arrows(way, beat))) }] };
 for (const [name, { placed, y, rowH }] of Object.entries(sheets)) {
