@@ -6,8 +6,8 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=7';
-const VERSION = '?v=7'; // raise all three (here, the line above, and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=8';
+const VERSION = '?v=8'; // raise all three (here, the line above, and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // farm units per second (the farm is 2048 across)
@@ -1257,10 +1257,10 @@ export const mount = async (section) => {
     for (const b of boxes) if (b.gone <= 0) { const [side, far] = see(b.x, b.y); if (far > 24 && far < 1300) list.push({ far, side, prop: { name: 'box', frame: calm ? 2 : Math.floor(spinning * 14) % 8, scale: 0.52, lift: 3 + Math.sin(spinning * 4 + b.x) * 1.5 } }); }
     for (const f of flying) { const [side, far] = see(f.x, f.y); if (far > 16) list.push(f.kind === 'patty' ? { far, side, prop: { name: 'item-patty', frame: 0, scale: 0.62, lift: 1 + Math.abs(Math.sin(f.age * 14)) * 5 } } : { far, side, rope: f }); }
     for (const s of spills) { const [side, far] = see(s.x, s.y); if (far > 24 && far < 900) list.push({ far, side, prop: { name: 'item-milk', frame: 0, scale: 0.42, lift: 0 } }); }
-    // A herd runs around whoever called it
+    // A herd runs around whoever called it, brown and black-and-white cows in a checkerboard
     for (const k of karts) if (k.herd > 0) for (const [front, wide, n] of [[20, -13, 0], [22, 12, 1], [2, -23, 2], [0, 23, 3], [-16, -15, 4], [-14, 17, 5]]) {
       const x = k.x + Math.cos(k.angle) * front - Math.sin(k.angle) * wide, y = k.y + Math.sin(k.angle) * front + Math.cos(k.angle) * wide, [side, far] = see(x, y);
-      if (far > 34) list.push({ far, side, prop: { name: n % 2 ? 'cow1' : 'cow2', turn: k.angle - Math.atan2(y - camera.y, x - camera.x), scale: 0.42, lift: Math.abs(Math.sin(spinning * 13 + n * 1.3)) * 5, shadow: 9 } });
+      if (far > 34) list.push({ far, side, prop: { name: [0, 3, 4].includes(n) ? 'cow2' : 'cow1', turn: k.angle - Math.atan2(y - camera.y, x - camera.x), scale: 0.42, lift: Math.abs(Math.sin(spinning * 13 + n * 1.3)) * 5, shadow: 9 } });
     }
     const gate = GATE.map((g) => see(g.x, g.y)), gateFar = (gate[0][1] + gate[1][1]) / 2;
     if (Math.max(gate[0][1], gate[1][1]) > 14 && gateFar < 1500) list.push({ far: gateFar, gate });
