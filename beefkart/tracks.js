@@ -441,7 +441,7 @@ const cookoutHorizon = () => { // the garden on a sunny day: a white fence, with
 // much of it is solid. One big thing to each part of the track, with bare table around it
 const SPREAD = [
   // Inside the bends
-  { x: 326, y: 1035, food: [['ketchup', 0, 0, 1.2, 26]] }, // (in the middle of the short loop)
+  { x: 332, y: 1035, food: [['ketchup', 0, 0, 1.4, 30]] }, // (in the middle of the short loop)
   { x: 845, y: 415, dish: 'plate', r: 92, food: [['chips', 0, 0, 1.35, 56]] },
   { x: 1247, y: 235, dish: 'plate', r: 90, food: [['burger', 0, 0, 1.4, 46]] },
   { x: 1615, y: 480, dish: 'plate', r: 112, food: [['fruit', 0, 0, 1.45, 76]] },
@@ -458,7 +458,7 @@ const SPREAD = [
 ];
 const NAPKINS = [[430, 520, 0.1], [470, 1590, -0.1]];
 const SAUCES = [ // puddles on the road that make karts slide: part of a lap, side, size, sauce
-  [0.285, -0.35, 26, 'ketchup'], [0.525, 0.35, 25, 'mustard'], [0.905, -0.35, 25, 'ketchup'],
+  [0.275, -0.35, 26, 'ketchup'], [0.506, 0.35, 25, 'mustard'], [0.909, -0.35, 25, 'ketchup'],
 ];
 // On the last lap, giant hands set these down in front of you: part of a lap, side
 // (past 1 = beside the track), picture, its scale, how much is solid, and where the
@@ -466,16 +466,16 @@ const SAUCES = [ // puddles on the road that make karts slide: part of a lap, si
 const SERVED = {
   party: ['party', 0.85, 19, 2], soda: ['soda', 0.8, 17, 12], burger: ['serving-burger', 0.74, 32, -16], hotdog: ['serving-hotdog', 0.74, 32, -18], pie: ['pie', 0.72, 29, -20], shaker: ['shaker', 0.95, 17, 0],
 };
-const COURSES = [[0.089, 0.5, 'party'], [0.149, 0.45, 'burger'], [0.192, 1.55, 'shaker'], [0.254, -0.5, 'soda'], [0.327, 0.45, 'pie'], [0.435, 0.5, 'party'], [0.53, -1.55, 'soda'], [0.657, 0.45, 'burger'], [0.723, -0.5, 'party'], [0.872, 0.45, 'hotdog'], [0.95, 0.5, 'soda']]; // (all where you can see them coming)
+const COURSES = [[0.086, 0.5, 'party'], [0.144, 0.45, 'burger'], [0.185, 1.55, 'shaker'], [0.245, -0.5, 'soda'], [0.315, 0.45, 'pie'], [0.419, 0.5, 'party'], [0.511, -1.55, 'soda'], [0.633, 0.45, 'burger'], [0.695, -0.5, 'party'], [0.877, 0.45, 'hotdog'], [0.952, 0.5, 'soda']]; // (all where you can see them coming)
 const COOKOUT = {
-  id: 'cookout', times: 'cookout-5', name: 'PICNIC PARK', road: 58, unit: 1, skip: 0.1, rough: 0.55, sheet: true,
+  id: 'cookout', times: 'cookout-6', name: 'PICNIC PARK', road: 58, unit: 1, skip: 0.1, rough: 0.55, sheet: true,
   route: curve([
     [1040, 1845], [1290, 1845], [1530, 1810], [1700, 1650], [1720, 1420], [1640, 1200], [1660, 970], [1800, 760], [1845, 520], [1775, 290], [1590, 200],
-    [1430, 320], [1385, 520], [1250, 650], [1110, 540], [1050, 340], [880, 205], [690, 235], [610, 400], [690, 580], [770, 740], [690, 860],
-    [500, 1035], [415, 1120], [330, 1155], [245, 1120], [210, 1035], [245, 950], [330, 915], [415, 950], [500, 1035], // the short loop, from the crossing round to the crossing
-    [655, 1185], [735, 1370], [690, 1580], [700, 1750], [840, 1835],
+    [1430, 320], [1385, 520], [1250, 650], [1110, 540], [1050, 340], [880, 205], [690, 235], [610, 400], [690, 575], [775, 715], [725, 870],
+    [565, 1035], [449, 1152], [332, 1200], [215, 1152], [167, 1035], [215, 918], [332, 870], [449, 918], [565, 1035], // the short loop, from the crossing round to the crossing
+    [715, 1185], [775, 1370], [705, 1580], [705, 1745], [840, 1835],
   ]),
-  boxRows: [0.205, 0.605],
+  boxRows: [0.1975, 0.583],
   dust: ['#f8f0e8', '#e89890', '#d8c8b8'], clods: ['#f8f0e8', '#c83840', '#e89890'],
   sky: ['#3088e0', '#4098e8', '#50a8f0', '#68b8f0', '#80c8f8', '#98d8f8', '#b0e0f8', '#c8e8f8', '#d8f0f8'],
   hills: cookoutHorizon, clouds: () => paintClouds(),
@@ -493,7 +493,7 @@ const COOKOUT = {
     for (let k = 0; k < 9; k++) place('ant', 1425 + k * 21, 1590 + k * 7 + Math.sin(k * 0.7) * 10, { scale: 0.5, angle: 3.46 });
     // Signs on the outside of the sharp turns
     let last = -99;
-    for (let k = 0; k < N; k++) if (Math.abs(t.path[k].bend) > 0.0072 && Math.abs(t.path[(k + N - 1) % N].bend) <= 0.0072 && k - last > 26) {
+    for (let k = 0; k < N; k++) if (Math.abs(t.path[k].bend) > 0.0062 && Math.abs(t.path[(k + N - 1) % N].bend) <= 0.0062 && k - last > 26) {
       const m = Math.sign(t.path[k].bend), spots = [8, 4, 12, 0, 16].map((j) => beside(k + j, -m * (road + 46))), spot = spots.find(({ x, y }) => Math.abs(offTrack(x, y)) > road + 40 && t.things.every((o) => Math.hypot(o.x - x, o.y - y) > (o.name === 'party' ? 34 : 90)));
       if (!spot) continue;
       last = k;

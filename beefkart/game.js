@@ -6,9 +6,9 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=18';
-import { AROUND, EDGE, LENS, LETTERS, SPACE, STEP, TRACKS, buildTrack, clamp, newCanvas, randomFrom, turnTo } from './tracks.js?v=18';
-const VERSION = '?v=18'; // raise all four (here, the two lines above, and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=19';
+import { AROUND, EDGE, LENS, LETTERS, SPACE, STEP, TRACKS, buildTrack, clamp, newCanvas, randomFrom, turnTo } from './tracks.js?v=19';
+const VERSION = '?v=19'; // raise all four (here, the two lines above, and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -241,7 +241,7 @@ export const mount = async (section) => {
   const TYPES = [
     { id: 'quick', name: 'QUICK RACE', steps: ['type', 'level', 'cow', 'kart', 'track'] },
     { id: 'cup', name: 'GRAND PRIX', steps: ['type', 'level', 'cow', 'kart'] },
-    { id: 'trial', name: 'TIME TRIALS', steps: ['type', 'cow', 'kart', 'track'] },
+    { id: 'trial', name: 'TIME TRIALS', note: '150CC', steps: ['type', 'cow', 'kart', 'track'] },
   ];
   const type = () => TYPES[picks.type].id;
   let cup = null; // the grand prix being raced: which race, and everyone's points
@@ -249,13 +249,13 @@ export const mount = async (section) => {
   const saved = (() => { try { return JSON.parse(localStorage.getItem('beefkart')) || {}; } catch { return {}; } })();
   saved.times ||= {}; saved.cups ||= {};
   const keep = () => { try { localStorage.setItem('beefkart', JSON.stringify(saved)); } catch { /* private window: they last until it closes */ } };
-  const timesFor = (id) => TRACKS.find((t) => t.id === id).times || id; // (a track that's been redrawn starts a new list)
+  const timesFor = (id) => `${TRACKS.find((t) => t.id === id).times || id}-150cc`; // (a track that's been redrawn starts a new list)
   const bestTimes = (id) => saved.times[timesFor(id)] || [];
   let record = null; // the time trial just finished: its row in the list, and whether it's the best
   let level = CLASSES[1], topSpeed = TOP_SPEED;
   const points = (cow, kart) => STATS[cow].map((v, k) => v + STATS[kart][k]);
   const suitUp = (alone = false) => { // hand out karts, and work out what each cow can do
-    level = CLASSES[alone ? 1 : picks.level]; // time trials are always 100cc, so times can be compared
+    level = CLASSES[alone ? 2 : picks.level]; // time trials are always 150cc, so times can be compared
     topSpeed = TOP_SPEED * level.engine;
     you = karts[picks.cow];
     field = alone ? [you] : karts;
@@ -1375,8 +1375,9 @@ export const mount = async (section) => {
     else if (mode === 'type') {
       for (const s of spots()) {
         box(s, s.pick === picks.type);
-        const { id, name } = TYPES[s.pick], x = s.x + s.w - 24, foot = Math.round(s.y + s.h / 2 + 15);
-        pen.drawImage(lettering(name, PLAIN, 2), s.x + 12, Math.round(s.y + s.h / 2 - 8));
+        const { id, name, note } = TYPES[s.pick], x = s.x + s.w - (tall() ? 20 : 24), foot = Math.round(s.y + s.h / 2 + 15);
+        pen.drawImage(lettering(name, PLAIN, 2), s.x + (tall() ? 9 : 12), Math.round(s.y + s.h / 2 - (note ? 14 : 8)));
+        if (note) pen.drawImage(lettering(note, RED, 1), s.x + (tall() ? 9 : 12), Math.round(s.y + s.h / 2 + 5));
         if (id === 'quick') drawKart(RACERS[0].file, RACERS[0].drives, 13, x, foot, 0.5);
         else drawSprite(id === 'cup' ? 'trophy-gold' : 'stopwatch', 0, x, id === 'cup' ? foot - 4 : foot, id === 'cup' ? 0.5 : 1);
       }
