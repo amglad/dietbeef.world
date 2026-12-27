@@ -6,8 +6,8 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=2';
-const VERSION = '?v=2'; // raise all three (here, the line above, and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=3';
+const VERSION = '?v=3'; // raise all three (here, the line above, and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // farm units per second (the farm is 2048 across)
@@ -25,11 +25,12 @@ const PER_POINT = [0.012, 0.09, 0.05]; // how much one point changes speed, pick
 // engine = how fast everyone goes. cpu = the CPU cows' top speed compared to yours.
 // chase = how far they'll slow down to wait for you, or hurry to catch you.
 const CLASSES = [
-  { name: '50CC', cut: 'RARE', about: 'EASY', engine: 0.8, cpu: 0.9, chase: [0.86, 1.04] },
-  { name: '100CC', cut: 'MEDIUM', about: 'NORMAL', engine: 1, cpu: 0.955, chase: [0.9, 1.08] },
-  { name: '150CC', cut: 'WELL DONE', about: 'HARD', engine: 1.2, cpu: 0.99, chase: [0.95, 1.1] },
+  { name: '50CC', cut: 'RARE', engine: 0.8, cpu: 0.9, chase: [0.86, 1.04] },
+  { name: '100CC', cut: 'MEDIUM', engine: 1, cpu: 0.955, chase: [0.9, 1.08] },
+  { name: '150CC', cut: 'WELL DONE', engine: 1.2, cpu: 0.99, chase: [0.95, 1.1] },
 ];
 const CPU_MIX = { sirloin: 0.01, chuck: -0.005, patty: 0.02, tbone: -0.015, brisket: 0.01, slider: -0.01, mignon: 0, dietbeef: 0.015 }; // some are a bit better than others
+const LAPS = 3;
 // The track: points along its middle, joined by a smooth curve. The race starts
 // on the left side, going up.
 const COURSE = [
@@ -132,12 +133,15 @@ const FIELDS = [ // painted on the ground: ploughed soil, or rows of crops
   { x1: 1860, y1: 800, x2: 1980, y2: 1200, kind: 'soil' }, { x1: 1330, y1: 1300, x2: 1560, y2: 1520, kind: 'soil' },
   { x1: 780, y1: 1650, x2: 1060, y2: 1960, kind: 'crop' }, { x1: 1500, y1: 440, x2: 1660, y2: 660, kind: 'crop' },
 ];
+// The finish line's banner hangs between two posts, either side of path[0]
+const GATE = [-1, 1].map((m) => ({ x: path[0].x - Math.sin(path[0].angle) * m * (ROAD + 9), y: path[0].y + Math.cos(path[0].angle) * m * (ROAD + 9) }));
+for (const g of GATE) solids.push({ ...g, r: 4 });
 let mill;
 {
   const random = randomFrom(12);
   const clear = (x, y, room) => {
     const d = Math.min(...[[0, 0], [room, 0], [-room, 0], [0, room], [0, -room]].map(([a, b]) => Math.abs(offTrack(x + a, y + b))));
-    return d > ROAD + 14 && Math.hypot(x - POND.x, y - POND.y) > POND.r + room && things.every((t) => Math.hypot(t.x - x, t.y - y) > room + 16);
+    return d > ROAD + 14 && GATE.every((g) => Math.hypot(g.x - x, g.y - y) > room + 30) && Math.hypot(x - POND.x, y - POND.y) > POND.r + room && things.every((t) => Math.hypot(t.x - x, t.y - y) > room + 16);
   };
   fence([[EDGE, EDGE], [SIZE - EDGE, EDGE], [SIZE - EDGE, SIZE - EDGE], [EDGE, SIZE - EDGE], [EDGE, EDGE]]);
   // The farmyard in the middle
@@ -313,7 +317,7 @@ const paintClouds = () => {
 };
 
 // ---- Pixel lettering: each letter is 5 columns, one bit per pixel ----
-const LETTERS = Object.fromEntries(`A7c1211127c B7f49494936 C3e41414122 D7f4141413e E7f49494941 F7f09090901 G3e41415172 H7f0808087f I00417f4100 J2040413f01 K7f08142241 L7f40404040 M7f020c027f N7f0408107f O3e4141413e P7f09090906 Q3e4151215e R7f09192946 S4649494931 T01017f0101 U3f4040403f V1f2040201f W3f4038403f X6314081463 Y0304780403 Z6151494543 03e5149453e 100427f4000 52745454539 24261514946 32141454b31 !00005f0000 .0060600000 -0808080808`
+const LETTERS = Object.fromEntries(`A7c1211127c B7f49494936 C3e41414122 D7f4141413e E7f49494941 F7f09090901 G3e41415172 H7f0808087f I00417f4100 J2040413f01 K7f08142241 L7f40404040 M7f020c027f N7f0408107f O3e4141413e P7f09090906 Q3e4151215e R7f09192946 S4649494931 T01017f0101 U3f4040403f V1f2040201f W3f4038403f X6314081463 Y0304780403 Z6151494543 03e5149453e 100427f4000 52745454539 41814127f10 63c4a494930 70171090503 83649494936 9064949291e /2010080402 :0036360000 24261514946 32141454b31 !00005f0000 .0060600000 -0808080808`
   .split(' ').map((s) => [s[0], s.slice(1).match(/../g).map((v) => parseInt(v, 16))]));
 const PLAIN = '#301828', RED = '#b01c20'; // letters for light buttons, with no outline
 const words = new Map();
@@ -408,32 +412,54 @@ export const mount = async (section) => {
       k.turning = TURNING * turning * (0.5 + level.engine / 2);
     });
   };
-  // Screens: title, level, cow, kart, then ready (counting down), race, paused
+  // Screens: title, level, cow, kart, then ready (counting down), race, finish, paused
   let mode = 'title';
-  let resumeTo = 'race', clock = 0, camera = { x: 0, y: 0, angle: 0 }, bits = [];
+  let resumeTo = 'race', clock = 0, raceTime = 0, order = [], news = null, wrongWay = 0, camera = { x: 0, y: 0, angle: 0 }, bits = [];
   const MENUS = ['level', 'cow', 'kart'];
   const lineUp = () => {
     // Two by two behind the start line, you at the back so you can see everyone
-    const order = [...karts.filter((k) => k !== you), you];
-    order.forEach((k, place) => {
+    [...karts.filter((k) => k !== you), you].forEach((k, place) => {
       const p = pathAt(-4 - place * 4), side = place % 2 ? 22 : -22;
       Object.assign(k, {
         x: p.x - Math.sin(p.angle) * side, y: p.y + Math.cos(p.angle) * side, angle: p.angle, vx: 0, vy: 0,
         steer: 0, up: 0, rise: 0, drift: 0, charge: 0, boost: 0, held: false, turned: 0, stuck: 0,
-        at: -4 - place * 4, lane: side, wander: place * 1.7,
+        at: -4 - place * 4, done: 0, lap: 1, ready: 0, popped: 9, lane: side, wander: place * 1.7,
       });
     });
-    bits = [];
+    bits = []; raceTime = 0; news = null; wrongWay = 0;
+    rank();
     camera.angle = you.angle;
+  };
+  // Who's winning: finishers by time, then everyone else by how far they've come
+  const progress = (k) => { const p = pathAt(k.at); return k.at + ((k.x - p.x) * Math.cos(p.angle) + (k.y - p.y) * Math.sin(p.angle)) / STEP; };
+  const rank = () => {
+    order = karts.map((k) => [k, k.done ? 1e9 - k.done : progress(k)]).sort((a, b) => b[1] - a[1]).map(([k]) => k);
+  };
+  const lapOf = (k) => clamp(Math.floor(k.at / N) + 1, 1, LAPS);
+  const say = (text, color = '#f8d838', size = 2) => { news = { text, color, size, age: 0 }; }; // big words, for a moment
+  const setBack = (k) => { // onto the track, where it last was, dropped from a little way up
+    const q = pathAt(k.at);
+    Object.assign(k, { x: q.x, y: q.y, angle: q.angle, vx: 0, vy: 0, stuck: 0, up: 26, rise: 0, drift: 0, boost: 0 });
   };
   const speedOf = (k) => k.vx * Math.cos(k.angle) + k.vy * Math.sin(k.angle);
 
+  const BOOST = 0.9; // seconds
+  const FIRE = ['#f8f8f8', '#f8e860', '#f8b020', '#f06820'];
+  const sparks = (k, count) => { // a burst from the back wheels
+    for (let n = 0; n < count; n++) {
+      const a = k.angle + Math.PI + (Math.random() - 0.5) * 2.6, fast = 30 + Math.random() * 90, m = n % 2 ? 7 : -7;
+      bits.push({ x: k.x - Math.cos(k.angle) * 6 - Math.sin(k.angle) * m, y: k.y - Math.sin(k.angle) * 6 + Math.cos(k.angle) * m, up: 2, rise: 25 + Math.random() * 50,
+        vx: k.vx * 0.85 + Math.cos(a) * fast, vy: k.vy * 0.85 + Math.sin(a) * fast, life: 0.3 + Math.random() * 0.35, size: 1 + Math.random() * 1.4, color: FIRE[n % 4] });
+    }
+  };
   const drive = (k, dt) => {
     const cos = Math.cos(k.angle), sin = Math.sin(k.angle), { input } = k;
     let ahead = k.vx * cos + k.vy * sin, slide = k.vy * cos - k.vx * sin;
     const wet = Math.hypot(k.x - POND.x, k.y - POND.y) < POND.r;
     k.onRoad = Math.abs(offTrack(k.x, k.y)) < ROAD + 3;
     let top = topSpeed * k.skill * (k.pace || 1) * (wet ? 0.28 : k.onRoad || k.up > 0 ? 1 : GRASS);
+    k.ready = Math.max(0, k.ready - dt);
+    k.popped = (k.popped ?? 9) + dt;
     if (k.boost > 0) { k.boost -= dt; top = Math.max(top, topSpeed * (k.onRoad ? 1.22 : 0.9)); }
 
     if (input.brake) ahead = Math.max(ahead - (ahead > 0 ? 430 : 160) * dt, -70);
@@ -451,9 +477,14 @@ export const mount = async (section) => {
       }
     }
     if (k.drift) {
+      const before = k.charge;
       k.charge += dt * (k.onRoad ? 1 : 0.3);
+      if (before <= 0.9 && k.charge > 0.9) { k.ready = 0.6; sparks(k, 10); } // fully charged: a pop of sparks says so
       if (!input.hop || ahead < topSpeed * 0.35) {
-        if (!input.hop && k.charge > 0.9) k.boost = 0.75; // a good long drift ends in a burst of speed
+        if (!input.hop && k.charge > 0.9) { // a good long drift ends in a burst of speed
+          k.boost = BOOST; k.popped = 0;
+          sparks(k, 26);
+        }
         k.drift = 0;
       }
     }
@@ -474,8 +505,18 @@ export const mount = async (section) => {
       const d = (j) => { const p = pathAt(j); return (p.x - k.x) ** 2 + (p.y - k.y) ** 2; };
       if (d(k.at + 1) < d(k.at)) k.at++; else if (d(k.at - 1) < d(k.at)) k.at--; else break;
     }
+    if (k.onRoad && !k.up) {
+      // Back on the track somewhere else. A little further along (or back) is fine;
+      // cutting across the farm isn't
+      const here = nearest[(k.y >> 2) * CELLS + (k.x >> 2)], p = pathAt(k.at);
+      if (here >= 0 && Math.hypot(p.x - k.x, p.y - k.y) > ROAD + 40) {
+        const skip = here - k.at - N * Math.round((here - k.at) / N);
+        if (Math.abs(skip) < N * 0.17) k.at += skip;
+        else { if (k === you && mode === 'race') say('NO SHORTCUTS!', '#f86048', 2); setBack(k); }
+      }
+    }
     // Dust, clods and sparks
-    if (k.up === 0 && Math.abs(ahead) > 60 && Math.random() < dt * (k.drift ? 60 : k.onRoad ? 12 : 26)) {
+    if (k.up === 0 && Math.abs(ahead) > 60 && Math.random() < dt * (k.drift && k.charge > 0.9 ? 110 : k.drift ? 60 : k.onRoad ? 12 : 26)) {
       const m = Math.random() < 0.5 ? -1 : 1, hot = k.drift && k.charge > 0.9;
       const colors = wet ? ['#90d0f8', '#f8f8f8'] : hot ? ['#f8d838', '#f88020'] : k.onRoad ? ['#dcac70', '#e8c890', '#b47c48'] : ['#3c8c2c', '#88cc48', '#805030'];
       bits.push({ x: k.x - cos * 7 - sin * 7 * m, y: k.y - sin * 7 + cos * 7 * m, up: 1, rise: 18 + Math.random() * 26, vx: k.vx * 0.35 + (Math.random() - 0.5) * 30, vy: k.vy * 0.35 + (Math.random() - 0.5) * 30, life: 0.45 + Math.random() * 0.25, size: hot ? 1.4 : 1.6 + Math.random() * 2, color: colors[Math.floor(Math.random() * colors.length)] });
@@ -537,13 +578,10 @@ export const mount = async (section) => {
     k.input.brake = going > 120 && going * bend > k.turning * 0.96;
     k.input.gas = true;
     // Nobody gets out of sight: those far ahead of you ease off, stragglers hurry
-    k.pace = mode === 'title' ? 1 : clamp(1 - (k.at - you.at) * STEP / 7000, ...level.chase);
+    k.pace = mode === 'title' || k === you ? 1 : clamp(1 - (k.at - you.at) * STEP / 7000, ...level.chase);
     // Wedged against something: get set back on the track
     k.stuck = Math.abs(going) < 25 ? k.stuck + dt : 0;
-    if (k.stuck > 1.6) {
-      const q = pathAt(k.at);
-      Object.assign(k, { x: q.x, y: q.y, angle: q.angle, vx: 0, vy: 0, stuck: 0, up: 26, rise: 0 });
-    }
+    if (k.stuck > 1.6) setBack(k);
   };
 
   // ---- Controls ----
@@ -565,9 +603,15 @@ export const mount = async (section) => {
     const w = tall() ? W - 32 : Math.min(270, W - 40), h = tall() ? 56 : 40, x = Math.round((W - w) / 2), y = Math.round(H / 2 - h * 1.5 - 4);
     return CLASSES.map((_, k) => ({ id: 'level', pick: k, x, y: y + k * (h + 4), w, h }));
   };
+  const OPTIONS = { paused: ['RESUME', 'RESTART', 'NEW RACE'], finish: ['RACE AGAIN', 'NEW RACE'] };
+  const resultsUp = () => clock > 3;
   // On-screen buttons
   const buttons = () => {
-    if (mode === 'paused') return ['RESUME', 'RESTART', 'NEW RACE'].map((label, k) => ({ id: label, label, x: Math.round(W / 2) - 45, y: Math.round(H * 0.4) + k * 30, w: 90, h: 24, on: k === choice }));
+    if (mode === 'finish') {
+      const y = H - (tall() ? 44 : 31), w = 78;
+      return resultsUp() ? OPTIONS.finish.map((label, k) => ({ id: label, label, x: Math.round(W / 2) + (k ? 5 : -5 - w), y, w, h: 24, on: k === choice })) : [];
+    }
+    if (mode === 'paused') return OPTIONS.paused.map((label, k) => ({ id: label, label, x: Math.round(W / 2) - 45, y: Math.round(H * 0.4) + k * 30, w: 90, h: 24, on: k === choice }));
     if (MENUS.includes(mode)) return [{ id: 'back', label: 'BACK', x: 8, y: H - 30, w: 52, h: 22 }, { id: 'next', label: mode === 'kart' ? 'RACE!' : 'NEXT', x: W - 60, y: H - 30, w: 52, h: 22, on: true }];
     if (mode !== 'race' && mode !== 'ready') return [];
     const list = [{ id: 'pause', x: W - 28, y: 8, w: 20, h: 20 }];
@@ -593,7 +637,7 @@ export const mount = async (section) => {
   };
   const go = () => { suitUp(); lineUp(); enter('ready'); };
   const pause = () => { if (mode === 'race' || mode === 'ready') { resumeTo = mode; mode = 'paused'; choice = 0; keys.clear(); fingers.clear(); show(); } };
-  const pickPaused = (id) => { if (id === 'RESTART') go(); else if (id === 'NEW RACE') enter('level'); else { mode = resumeTo; show(); } };
+  const pickPaused = (id) => { if (id === 'RESTART' || id === 'RACE AGAIN') go(); else if (id === 'NEW RACE') enter('level'); else { mode = resumeTo; show(); } };
   const next = () => { if (mode === 'kart') go(); else enter(MENUS[MENUS.indexOf(mode) + 1]); };
   const back = () => { if (mode === 'level') reset(); else enter(MENUS[MENUS.indexOf(mode) - 1]); };
   const choose = (n) => { // on whichever select screen is showing
@@ -618,7 +662,7 @@ export const mount = async (section) => {
     const at = spot(event);
     if (pressed !== mode) return;
     if (mode === 'title') enter('level');
-    else if (mode === 'paused') { const b = under(...at, 3); if (b) pickPaused(b.id); }
+    else if (OPTIONS[mode]) { const b = under(...at, 3); if (b) pickPaused(b.id); }
     else if (MENUS.includes(mode)) {
       const b = under(...at, 3), s = under(...at, 0, spots());
       if (b?.id === 'back') back();
@@ -646,9 +690,12 @@ export const mount = async (section) => {
     if (event.repeat && yes) return;
     const move = { left: -1, right: 1, gas: -2, brake: 2 }[does] || 0;
     if (mode === 'title') { if (yes) enter('level'); }
-    else if (mode === 'paused') {
-      if (move) choice = (choice + Math.sign(move) + 3) % 3;
-      if (yes) pickPaused(['RESUME', 'RESTART', 'NEW RACE'][choice]);
+    else if (mode === 'finish' && !resultsUp()) return;
+    else if (OPTIONS[mode]) {
+      const count = OPTIONS[mode].length;
+      if (move) choice = (choice + Math.sign(move) + count) % count;
+      if (yes) pickPaused(OPTIONS[mode][choice]);
+      else if (mode === 'finish') return;
       else if (no || event.code === 'KeyP') pickPaused('RESUME');
     } else if (yes) next();
     else if (no || event.code === 'Backspace') back();
@@ -683,12 +730,25 @@ export const mount = async (section) => {
       for (const k of karts) drive(k, dt);
       collide();
     }
+    if (mode === 'race' || mode === 'finish') {
+      raceTime += dt;
+      for (const k of karts) if (!k.done && k.at >= N * LAPS) k.done = raceTime - Math.max(0, progress(k) - N * LAPS) * STEP / Math.max(60, speedOf(k)); // to the split second
+      rank();
+      if (mode === 'race') {
+        const lap = lapOf(you);
+        if (lap > you.lap) { you.lap = lap; if (lap === LAPS) say('FINAL LAP!'); else say(`LAP ${lap}`); }
+        const p = pathAt(you.at), forward = you.vx * Math.cos(p.angle) + you.vy * Math.sin(p.angle);
+        wrongWay = forward < -40 && Math.cos(you.angle - p.angle) < 0 ? wrongWay + dt : 0;
+        if (you.done) { mode = 'finish'; clock = 0; choice = 0; you.pace = 1; news = null; keys.clear(); fingers.clear(); show(); }
+      }
+    }
+    if (news && (news.age += dt) > 1.8) news = null;
     for (const b of bits) { b.x += b.vx * dt; b.y += b.vy * dt; b.rise -= 90 * dt; b.up = Math.max(0, b.up + b.rise * dt); b.life -= dt; }
     bits = bits.filter((b) => b.life > 0);
     mill.frame = Math.floor(performance.now() / 90) % 4;
     // The camera swings around behind your kart a moment late
-    const look = mode === 'title' ? you.angle + Math.PI + Math.sin(clock * 0.25) * 0.9 : you.angle - you.drift * 0.12;
-    camera.angle = mode === 'title' && clock < 0.1 ? look : turnTo(camera.angle + turnTo(look - camera.angle) * (1 - Math.exp(-dt * (you.drift ? 4.5 : 7))));
+    const look = mode === 'title' ? you.angle + Math.PI + Math.sin(clock * 0.25) * 0.9 : mode === 'finish' ? you.angle + Math.PI * 0.86 : you.angle - you.drift * 0.12;
+    camera.angle = mode === 'title' && clock < 0.1 ? look : turnTo(camera.angle + turnTo(look - camera.angle) * (1 - Math.exp(-dt * (mode === 'finish' ? 2.2 : you.drift ? 4.5 : 7))));
     camera.x = you.x - Math.cos(camera.angle) * BEHIND;
     camera.y = you.y - Math.sin(camera.angle) * BEHIND;
   };
@@ -766,6 +826,100 @@ export const mount = async (section) => {
     pen.fillStyle = '#f8f0e8'; pen.fillRect(x, top, w, foot - top);
     if (w > 2) { pen.fillStyle = '#b8b0bc'; pen.fillRect(x + w - 1, top, 1, foot - top); }
   };
+  // The banner over the finish line, painted flat once, then hung in place column by column
+  const banner = (() => {
+    const [art, brush] = newCanvas(268, 30);
+    for (let y = 0; y < 30; y += 6) for (let x = 0; x < 268; x += 6) { brush.fillStyle = (x + y) / 6 % 2 ? '#f8f0e8' : '#282430'; brush.fillRect(x, y, 6, 6); }
+    brush.fillStyle = '#180c1c'; brush.fillRect(76, 0, 116, 30); brush.fillStyle = '#d83028'; brush.fillRect(78, 1, 112, 28);
+    const word = lettering('FINISH', '#f8f0e8', 2);
+    brush.drawImage(word, 134 - Math.round(word.width / 2) - 1, 8);
+    brush.fillStyle = '#180c1c'; brush.fillRect(0, 0, 268, 1); brush.fillRect(0, 29, 268, 1);
+    return art;
+  })();
+  const drawGate = ([[ax, az], [bx, bz]]) => {
+    const near = 14, half = W / 2, post = (x, z) => {
+      if (z < near) return;
+      const inv = LENS / z, sx = Math.round(half + x * inv), top = Math.round(horizon + (EYE - 62) * inv), foot = Math.round(horizon + EYE * inv), w = Math.max(1, Math.round(3.4 * inv)), band = Math.max(1, Math.round(6 * inv));
+      pen.fillStyle = '#180c1c'; pen.fillRect(sx - (w >> 1) - 1, top - 1, w + 2, foot - top + 2);
+      for (let y = top, k = 0; y < foot; y += band, k++) { pen.fillStyle = k % 2 ? '#f8f0e8' : '#d83028'; pen.fillRect(sx - (w >> 1), y, w, Math.min(band, foot - y)); }
+    };
+    let u1 = 0, u2 = banner.width, x1 = ax, z1 = az, x2 = bx, z2 = bz;
+    post(ax, az); post(bx, bz);
+    if (z1 < near) { const t = (near - z1) / (z2 - z1); x1 += (x2 - x1) * t; u1 += (u2 - u1) * t; z1 = near; }
+    if (z2 < near) { const t = (near - z2) / (z1 - z2); x2 += (x1 - x2) * t; u2 += (u1 - u2) * t; z2 = near; }
+    let a = { x: half + x1 * LENS / z1, i: 1 / z1, u: u1 }, b = { x: half + x2 * LENS / z2, i: 1 / z2, u: u2 };
+    if (a.x > b.x) { [a, b] = [b, a]; a.u = banner.width - a.u; b.u = banner.width - b.u; } // from behind, the words still read the right way
+    for (let x = Math.max(0, Math.ceil(a.x)); x < Math.min(W, b.x); x++) {
+      const t = (x - a.x) / (b.x - a.x || 1), i = a.i + (b.i - a.i) * t, u = (a.u * a.i + (b.u * b.i - a.u * a.i) * t) / i;
+      const top = Math.round(horizon + (EYE - 62) * i * LENS), foot = Math.round(horizon + (EYE - 47) * i * LENS);
+      pen.drawImage(banner, clamp(Math.floor(u), 0, banner.width - 1), 0, 1, banner.height, x, top, 1, Math.max(1, foot - top));
+    }
+  };
+  // Fire from the back of a boosting kart
+  const drawFlames = (x, y, zoom, strong) => {
+    const beat = Math.floor(performance.now() / 45);
+    for (const m of [-1, 1]) for (const [color, size] of [['#e04818', 1], ['#f89820', 0.72], ['#f8e860', 0.46], ['#f8f8f8', 0.22]]) {
+      const r = (6 + ((beat * 7 + (m > 0 ? 3 : 0)) % 4)) * size * zoom * strong, tail = r * (1.7 + ((beat * 5 + m) % 3) * 0.35);
+      pen.fillStyle = color;
+      for (let j = Math.round(-tail); j <= Math.round(r); j++) { // round below, licking up to a point
+        const w = Math.round(j < 0 ? r * (1 + j / tail) : Math.sqrt(Math.max(0, r * r - j * j)));
+        if (w) pen.fillRect(Math.round(x + m * 9 * zoom + (j < 0 ? m * j * -0.35 : 0)) - w, Math.round(y - 11 * zoom) + j, w * 2, 1);
+      }
+    }
+  };
+  // Streaks rushing in from the edges of the screen
+  const drawStreaks = (strong) => {
+    const random = randomFrom(Math.floor(performance.now() / 50));
+    for (let n = 0; n < 26; n++) {
+      const a = random() * TAU, cos = Math.cos(a), sin = Math.sin(a), rim = Math.min(W / 2 / Math.abs(cos || 1e-6), H / 2 / Math.abs(sin || 1e-6));
+      const from = rim * (1 - (0.1 + random() * 0.22) * strong), thick = random() < 0.4 ? 2 : 1;
+      pen.fillStyle = n % 3 ? '#f8f8f8' : '#f8e860';
+      for (let d = from; d < rim + 4; d++) pen.fillRect(Math.round(W / 2 + cos * d), Math.round(H / 2 + sin * d), thick, thick);
+    }
+  };
+  // The map: the track's outline, drawn once
+  const MAP = 78, onMap = (v) => (v - 230) / 1650 * MAP;
+  const mapArt = (() => {
+    const [art, brush] = newCanvas(MAP + 8, MAP + 8);
+    for (const [color, size] of [['#180c1c', 6], ['#f0e8e0', 3]]) { brush.fillStyle = color; for (const p of path) brush.fillRect(Math.round(onMap(p.x) + 4 - size / 2), Math.round(onMap(p.y) + 4 - size / 2), size, size); }
+    brush.fillStyle = '#d83028'; brush.fillRect(Math.round(onMap(path[0].x)) + 1, Math.round(onMap(path[0].y)) + 3, 6, 2);
+    return art;
+  })();
+  const drawFace = (k, x, y) => {
+    const s = SPRITES[`${k.cow}-face`].sizes[0], [sx, sy] = s.at[0];
+    pen.drawImage(sheet, sx, sy, s.w, s.h, Math.round(x - s.w / 2), Math.round(y - s.h / 2), s.w, s.h);
+  };
+  const drawMap = () => {
+    const left = W - MAP - 16, top = 34;
+    pen.drawImage(mapArt, left - 4, top - 4);
+    for (const k of [...order].reverse()) if (k !== you) drawFace(k, left + onMap(k.x), top + onMap(k.y));
+    // Yours goes on top, in a yellow ring
+    const x = Math.round(left + onMap(you.x)), y = Math.round(top + onMap(you.y));
+    for (const [color, r] of [['#180c1c', 9], ['#f8d838', 8]]) { pen.fillStyle = color; for (let j = -r; j <= r; j++) { const w = Math.round(Math.sqrt(r * r - j * j)); pen.fillRect(x - w, y + j, w * 2, 1); } }
+    drawFace(you, x, y);
+  };
+  const PLACES = ['1ST', '2ND', '3RD', '4TH', '5TH', '6TH', '7TH', '8TH'], MEDALS = ['#f8d838', '#d0d8e8', '#e89850'];
+  const drawPlace = () => {
+    const place = order.indexOf(you), color = MEDALS[place] || '#f8f8f8', number = lettering(PLACES[place][0], color, 5);
+    pen.drawImage(number, 6, 7);
+    pen.drawImage(lettering(PLACES[place].slice(1), color, 2), 36, 8);
+    pen.drawImage(lettering(`LAP ${lapOf(you)}/${LAPS}`, '#f8f8f8', 1), 36, 30);
+  };
+  const timeText = (t) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
+  const drawResults = () => {
+    pen.fillStyle = 'rgb(24 12 28 / 0.6)'; pen.fillRect(0, 0, W, H);
+    const place = order.indexOf(you), row = tall() ? 25 : Math.min(19, Math.floor((H - 66) / 8)), wide = Math.min(W - 16, 200), left = Math.round((W - wide) / 2), top = tall() ? 64 : 31;
+    write(place ? `${PLACES[place]} PLACE` : 'YOU WIN!', W / 2, tall() ? 24 : 7, { size: tall() ? 3 : 2, color: MEDALS[place] || '#f8f8f8' });
+    order.forEach((k, n) => {
+      const y = top + n * row, mine = k === you, color = mine ? PLAIN : '#f8f8f8', line = y + Math.round(row / 2) - 5;
+      if (mine) { pen.fillStyle = '#f8d838'; pen.fillRect(left, y, wide, row - 1); }
+      pen.drawImage(lettering(String(n + 1), mine ? PLAIN : MEDALS[n] || '#f8f8f8', 1), left + 5, line);
+      drawFace(k, left + 28, y + row / 2 - 1);
+      pen.drawImage(lettering(k.name, color, 1), left + 44, line);
+      const time = lettering(k.done ? timeText(k.done) : '-:--.-', color, 1);
+      pen.drawImage(time, left + wide - time.width - 4, line);
+    });
+  };
   const write = (text, x, y, { color = '#f8f8f8', size = 1 } = {}) => {
     const art = lettering(text, color, size);
     pen.drawImage(art, Math.round(x - art.width / 2), Math.round(y));
@@ -816,8 +970,7 @@ export const mount = async (section) => {
         box(s, on);
         const name = lettering(c.name, PLAIN, 2);
         pen.drawImage(name, s.x + 10, Math.round(y - 8));
-        write(c.cut, s.x + (tall() ? 106 : 118), y - 10, { color: RED });
-        write(c.about, s.x + (tall() ? 106 : 118), y + 1, { color: PLAIN });
+        write(c.cut, s.x + (tall() ? 106 : 118), y - 5, { color: RED });
         // Steaks: one, two or three
         for (let k = 0; k <= s.pick; k++) drawSteak(s.x + s.w - 14 - k * 11, y - 1, s.pick);
       }
@@ -897,8 +1050,11 @@ export const mount = async (section) => {
     }
     for (const k of karts) { const [side, far] = see(k.x, k.y); if (far > 16) list.push({ far, side, kart: k }); }
     for (const b of bits) { const [side, far] = see(b.x, b.y); if (far > 45) list.push({ far, side, bit: b }); }
+    const gate = GATE.map((g) => see(g.x, g.y)), gateFar = (gate[0][1] + gate[1][1]) / 2;
+    if (Math.max(gate[0][1], gate[1][1]) > 14 && gateFar < 1500) list.push({ far: gateFar, gate });
     list.sort((a, b) => b.far - a.far);
-    for (const { far, side, thing, fence: rail, kart, bit } of list) {
+    for (const { far, side, thing, fence: rail, gate: posts, kart, bit } of list) {
+      if (posts) { drawGate(posts); continue; }
       if (rail) { drawFence(rail); continue; }
       const near = LENS / far, x = W / 2 + side * near, y = horizon + EYE * near;
       if (thing) {
@@ -916,6 +1072,9 @@ export const mount = async (section) => {
         const shake = moving ? (Math.floor(clock * (kart.onRoad ? 14 : 24) + kart.size * 9) & 1) * Math.max(1, zoom) * (kart.onRoad ? 0.5 : 1.2) : 0;
         drawShadow(x, y - 2 * zoom, 24 * zoom * kart.size);
         drawKart(kart.cow, kart.kart, frame, x, y, zoom, kart.up * near + shake);
+        const flames = () => drawFlames(x, y - kart.up * near, zoom, Math.min(1, kart.boost * 4) * (kart.popped < 0.15 ? 1.5 : 1));
+        if (kart.boost > 0 && Math.cos(kart.angle - toward) > 0.3) flames();
+        if (kart.ready > 0 && kart === you) write('READY', x, y - 82 * zoom, { color: Math.floor(kart.ready * 20) % 2 ? '#f8f8f8' : '#f8d838' });
       } else {
         const s = clamp(Math.round(bit.size * near), 1, 6);
         pen.fillStyle = bit.color;
@@ -924,6 +1083,15 @@ export const mount = async (section) => {
     }
 
     // Words and buttons
+    if (you.boost > 0 && mode === 'race') {
+      if (!calm) drawStreaks(Math.min(1, you.boost * 3));
+      if (you.popped < 0.75) write('BOOST!', W / 2, horizon + 2 - Math.min(18, you.popped * 90), { size: 3, color: Math.floor(you.popped * 16) % 2 ? '#f8f8f8' : '#f8b020' });
+    }
+    if (mode === 'race' || mode === 'ready' || mode === 'paused') { drawPlace(); drawMap(); }
+    const newsAt = tall() ? 34 + MAP + 8 : horizon - 40; // clear of the map
+    if (mode === 'race' && wrongWay > 0.8 && clock % 0.6 < 0.4) write('WRONG WAY!', W / 2, newsAt, { size: 2, color: '#f86048' });
+    else if (news && mode === 'race') write(news.text, W / 2, newsAt, news);
+    if (mode === 'finish') { if (resultsUp()) drawResults(); else write('FINISH!', W / 2, H * 0.12, { size: 4, color: '#f8d838' }); }
     if (mode === 'title') {
       const { w, h, at: [[sx, sy]] } = SPRITES.logo.sizes[0];
       pen.drawImage(sheet, sx, sy, w, h, Math.round((W - w) / 2), Math.round(H * (H > W ? 0.07 : 0.05)), w, h);
@@ -932,7 +1100,7 @@ export const mount = async (section) => {
       write(String(3 - Math.floor(Math.min(clock, 2.99))), W / 2, horizon - 46, { size: 5, color: '#f8d838' });
       if (!touch) { write('ARROW KEYS DRIVE', W / 2, H - 26); write('HOLD SPACE TO DRIFT', W / 2, H - 14); }
     }
-    else if (mode === 'race' && clock < 1.1) write('MOOO!', W / 2, horizon - 46, { size: 5, color: '#f8f8f8' });
+    else if (mode === 'race' && clock < 1.1) write('MOOO!', W / 2, tall() ? 34 + MAP + 4 : horizon - 46, { size: tall() ? 4 : 5, color: '#f8f8f8' });
     if (mode === 'paused') { pen.fillStyle = 'rgb(24 12 28 / 0.55)'; pen.fillRect(0, 0, W, H); write('PAUSED', W / 2, H * 0.4 - 36, { size: 3, color: '#f8d838' }); }
     for (const b of buttons()) drawButton(b);
   };
@@ -963,6 +1131,6 @@ export const mount = async (section) => {
     open() { if (running) return; running = true; measure(); reset(); last = performance.now(); requestAnimationFrame(loop); },
     close() { running = false; keys.clear(); fingers.clear(); canvas.style.cursor = ''; },
     // For testing from the browser's console
-    debug: { karts, picks, camera, go, path, ground, update, draw, get mode() { return mode; }, set mode(m) { mode = m; }, offTrack, stop() { running = false; } },
+    debug: { karts, picks, camera, go, get order() { return order; }, get news() { return news; }, get you() { return you; }, path, ground, update, draw, get mode() { return mode; }, set mode(m) { mode = m; }, offTrack, stop() { running = false; } },
   };
 };

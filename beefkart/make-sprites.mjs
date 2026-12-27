@@ -3,7 +3,7 @@
 // minute). It writes sprites.png, sprites.js, the homepage's cow
 // (images/beefkart.png), and one picture in karts/ for each cow in each kart. To
 // redo only some of those, name them: "node beefkart/make-sprites.mjs patty burger"
-// draws every pairing with Patty or the burger in it.
+// draws every pairing with Patty or the burger in it ("none" skips them all).
 //
 // Each thing is a small 3D model made of balls, cylinders and blocks. It gets
 // turned to every angle and drawn at pixel size with a few flat shades and a dark
@@ -293,13 +293,15 @@ const cowBody = (r) => {
   if (r.extra === 'bell') cow.push(ball([0, 0, 31.5], [8, 8.4, 1.8], C.red), ball([0, 9, 28.5], [3, 2.4, 3.4], C.gold));
   return [...cow, ...scaled(cowHead(r), r.headSize || 1, [0, 0, 33])];
 };
-const racer = (r, k) => scaled([...k.build(r.kart, r.trim), ...cowBody(r).map((p) => (k.lift ? {
-  ...p, at: [p.at[0], p.at[1], p.at[2] + k.lift], color: typeof p.color === 'function' ? (q, n) => p.color([q[0], q[1], q[2] - k.lift], n) : p.color,
-} : p))], r.size);
+// Move shapes up or down, and their markings with them
+const raised = (shapes, z) => shapes.map((p) => ({
+  ...p, at: [p.at[0], p.at[1], p.at[2] + z], color: typeof p.color === 'function' ? (q, n) => p.color([q[0], q[1], q[2] - z], n) : p.color,
+}));
+const racer = (r, k) => scaled([...k.build(r.kart, r.trim), ...raised(cowBody(r), k.lift || 0)], r.size);
 // Sitting on its own, with legs out in front, for the cow select screen
-const sitting = (r) => scaled([...cowBody(r), ...[-1, 1].flatMap((m) => [
+const sitting = (r) => scaled(raised([...cowBody(r), ...[-1, 1].flatMap((m) => [
   tube([m * 6, 0, 10], [m * 9, 11, 9.5], 4.6, r.coat, 4), tube([m * 9, 11, 9.5], [m * 9.8, 15, 9.6], 4.2, C.hoof, 4.4),
-])].map((p) => ({ ...p, at: [p.at[0], p.at[1], p.at[2] - 6] })), r.size);
+])], -6), r.size);
 
 // ---- Farm things ----
 const grazing = (coat, headDown) => {
@@ -480,6 +482,8 @@ const add = (name, frames, { w, h, base = 6, pitch = 16, sizes = [1, 0.5, 0.25] 
 const turns = (shapes, n) => Array.from({ length: n }, (_, k) => ({ shapes, yaw: k * 360 / n }));
 
 for (const r of RACERS) add(r.file, turns(sitting(r), 16), { w: 60, h: 62, base: 8, pitch: 8, sizes: [1] });
+// Little faces for the map and the results
+for (const r of RACERS) add(`${r.file}-face`, [{ shapes: raised(cowHead(r), -29), yaw: 180 }], { w: 58, h: 38, base: 2, pitch: 4, sizes: [0.38] });
 
 // Every cow in every kart, 32 angles each. Each pairing is its own small file, so
 // the game only loads the ones it needs. All are laid out alike: 8 to a row at full
