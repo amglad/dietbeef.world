@@ -840,14 +840,14 @@ const BUTCHER = {
   },
 };
 
-// ==== 4. Milk Way Raceway: a ribbon of milk through space, and nothing to stop you falling off ====
+// ==== 4. Milky Way Raceway: a ribbon of milk through space, and nothing to stop you falling off ====
 const FLAVORS = ['#f8c0d0', '#f8dcc0', '#f8f4c0', '#c8f0c8', '#c0e0f8', '#d8c8f8']; // strawberry, vanilla, banana, mint, blueberry, taro
 const spaceBackdrop = () => { // stars and glowing clouds, all the way around and far below
   const [canvas, pen] = newCanvas(AROUND, SPACE), random = randomFrom(4), art = pen.createImageData(AROUND, SPACE), px = new Uint32Array(art.data.buffer);
   const deep = ['#080818', '#0c0c24', '#141034', '#201448', '#341c60', '#4c2878'].map(ink), pink = ink('#743880'), foam = ink('#a05098');
   const soft = (x, y, s) => { const ease = (v) => { const f = v - Math.floor(v); return Math.floor(v) + f * f * (3 - 2 * f); }; return rough(ease(x / s + 40), ease(y / s + 40), 1); }; // rounder bumps
   for (let y = 0; y < SPACE; y++) for (let x = 0; x < AROUND; x++) {
-    // The Milk Way Raceway itself: a slanting band of brighter cloud. (x wraps around, so mix the two ends)
+    // The Milky Way Raceway itself: a slanting band of brighter cloud. (x wraps around, so mix the two ends)
     const at = (u) => soft(u, y, 74) * 0.52 + soft(u + 500, y + 200, 31) * 0.28 + soft(u + 900, y + 700, 12) * 0.2, near = x > AROUND - 120 ? (x - AROUND + 120) / 120 : 0;
     const cloud = at(x) * (1 - near) + at(x - AROUND) * near, line = Math.abs(y - 240 - Math.sin(x / AROUND * TAU) * 170) / 130;
     const v = (cloud * 1.55 - line * 0.6 + 0.1) * 5 + ((x + y & 1) ? 0.22 : 0); // the checkered dots soften each step
@@ -863,7 +863,7 @@ const spaceBackdrop = () => { // stars and glowing clouds, all the way around an
   return { canvas, pixels: px };
 };
 const MILKYWAY = {
-  id: 'milkyway', name: 'MILK WAY RACEWAY', road: 62, rough: 0.8, sheet: true, fall: true,
+  id: 'milkyway', name: 'MILKY WAY RACEWAY', road: 62, rough: 0.8, sheet: true, fall: true,
   overhang: 9, // how far past the edge the middle of a kart can be before it drops: two wheels over is fine
   route: curve([
     [1300, 1780], [1000, 1800], [650, 1780], [320, 1640], [240, 1330], [420, 1100], [700, 1080], [860, 900], [760, 660], [480, 600], [270, 420], [420, 230], [760, 230], [1080, 330],

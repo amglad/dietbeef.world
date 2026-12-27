@@ -517,7 +517,7 @@ const beefSide = () => { // half a cow on a hook: ribs and red meat on one side,
   ];
 };
 
-// ---- Milk Way Raceway: up in space ----
+// ---- Milky Way Raceway: up in space ----
 const S = { cheese: ramp('#f4c440'), hole: ramp('#cc8c20'), meat: ramp('#a4583c'), meat2: ramp('#78382c'), onion: ramp('#e8c0f0'), hull: ramp('#a8b8d8'), dome: ramp('#78e8d8'), rim: ramp('#7c58c8') };
 const HOLES = [[-26, -46, 24, 15], [22, -52, 10, 12], [4, -50, -34, 14], [-44, -34, -12, 12], [40, -36, 34, 13], [44, -34, -20, 10], [-8, -40, 48, 11], [-34, -28, -44, 9], [-12, -60, -6, 7]];
 const cheeseMoon = () => [ball([0, 0, 62], [60, 60, 60], (p) => {
