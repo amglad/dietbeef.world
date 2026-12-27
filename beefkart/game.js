@@ -6,8 +6,8 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=5';
-const VERSION = '?v=5'; // raise all three (here, the line above, and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=6';
+const VERSION = '?v=6'; // raise all three (here, the line above, and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // farm units per second (the farm is 2048 across)
@@ -893,10 +893,10 @@ export const mount = async (section) => {
     }
   };
   // The map: the track's outline, drawn once
-  const MAP = 78, onMap = (v) => (v - 230) / 1650 * MAP;
+  const MAP = 58, onMap = (v) => (v - 230) / 1650 * MAP;
   const mapArt = (() => {
     const [art, brush] = newCanvas(MAP + 8, MAP + 8);
-    for (const [color, size] of [['#180c1c', 6], ['#f0e8e0', 3]]) { brush.fillStyle = color; for (const p of path) brush.fillRect(Math.round(onMap(p.x) + 4 - size / 2), Math.round(onMap(p.y) + 4 - size / 2), size, size); }
+    for (const [color, size] of [['#180c1c', 5], ['#f0e8e0', 3]]) { brush.fillStyle = color; for (const p of path) brush.fillRect(Math.round(onMap(p.x) + 4 - size / 2), Math.round(onMap(p.y) + 4 - size / 2), size, size); }
     brush.fillStyle = '#d83028'; brush.fillRect(Math.round(onMap(path[0].x)) + 1, Math.round(onMap(path[0].y)) + 3, 6, 2);
     return art;
   })();
