@@ -6,9 +6,9 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=33';
-import { AROUND, EDGE, LENS, LETTERS, SPACE, STEP, TRACKS, buildTrack, clamp, newCanvas, randomFrom, turnTo } from './tracks.js?v=33';
-const VERSION = '?v=33'; // raise all four (here, the two lines above, and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=34';
+import { AROUND, EDGE, LENS, LETTERS, SPACE, STEP, TRACKS, buildTrack, clamp, newCanvas, randomFrom, turnTo } from './tracks.js?v=34';
+const VERSION = '?v=34'; // raise all four (here, the two lines above, and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -679,7 +679,7 @@ export const mount = async (section) => {
     return KARTS.map((_, k) => ({ id: 'kart', pick: k, x: x + (k % 3) * w + 1, y: y + Math.floor(k / 3) * h + 1, w: w - 2, h: h - 2 }));
   };
   const rowSpots = (id, count) => {
-    const w = tall() ? W - 32 : Math.min(270, W - 40), h = tall() ? 56 : 40, x = Math.round((W - w) / 2), y = Math.round(H / 2 - h * 1.5 - 4);
+    const w = tall() ? W - 12 : Math.min(270, W - 40), h = tall() ? 56 : 40, x = Math.round((W - w) / 2), y = Math.round(H / 2 - h * 1.5 - 4);
     return Array.from({ length: count }, (_, k) => ({ id, pick: k, x, y: y + k * (h + 4), w, h }));
   };
   const trackSpots = () => {
@@ -1597,9 +1597,13 @@ export const mount = async (section) => {
     else if (mode === 'type') {
       for (const s of spots()) {
         box(s, s.pick === picks.type);
-        const { id, name, note } = TYPES[s.pick], x = s.x + s.w - (tall() ? 20 : 24), icon = id === 'cup' ? 'trophy-gold' : 'stopwatch', zoom = id === 'cup' ? 0.5 : 1;
-        pen.drawImage(lettering(name, PLAIN, 2), s.x + (tall() ? 9 : 12), Math.round(s.y + s.h / 2 - (note ? 14 : 8)));
-        if (note) pen.drawImage(lettering(note, RED, 1), s.x + (tall() ? 9 : 12), Math.round(s.y + s.h / 2 + 5));
+        const { id, name, note } = TYPES[s.pick], x = s.x + s.w - (tall() ? 19 : 24), icon = id === 'cup' ? 'trophy-gold' : 'stopwatch', zoom = id === 'cup' ? 0.5 : 1;
+        const left = s.x + (tall() ? 7 : 12), line = Math.round(s.y + s.h / 2 - 8), art = lettering(name, PLAIN, 2);
+        pen.drawImage(art, left, line);
+        if (note) { // after the name. On narrow phones there's only room for it as two short lines
+          const from = left + art.width, room = x - 14 - from, lines = room < 40 ? [note.slice(0, 3), note.slice(3)] : [note], wide = lines[0].length * 6;
+          lines.forEach((words, k) => pen.drawImage(lettering(words, RED, 1), Math.round(lines[1] ? from + (room - wide) / 2 : from + 7), lines[1] ? line - 1 + k * 9 : line + 7));
+        }
         if (id === 'quick') drawKart(RACERS[0].file, RACERS[0].drives, 13, x, kartFoot(RACERS[0].file, [RACERS[0].drives], s), 0.5);
         else drawSprite(icon, 0, x, spriteFoot(icon, 0, s, zoom), zoom);
       }
