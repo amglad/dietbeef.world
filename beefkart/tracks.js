@@ -248,45 +248,25 @@ const paintClouds = (colors = ['#a8c8f0', '#d8e8f8', '#f8f8f8']) => {
 const wave = (x, parts) => parts.reduce((sum, [n, size, start]) => sum + Math.sin(x / AROUND * TAU * n + start) * size, 0);
 
 // ==== 1. Diet Meadows, the cow farm ====
-// An easter egg: the cover of "Another Beer", with a beer shining in the sky, white doves,
-// and a small man on a mountain with his arms out to it
-const ALBUM = 445, TOP = 130; // how far around the horizon it is, and how tall the farm's scenery is
-const BEER = ['.eeeeeeeeeee.', 'efffffffffffe', 'efffffffffffe', 'eoaooooooooqe', 'eoaooooooooqe', 'eoaooooooooqe', 'eoaooooooooqe', 'eoaooooooooqe', '.eoaooooooqe.', '.eoaooooooqe.', '.eyayyyyyyoe.', '.eyayyyyyyoe.', '.eyayyyyyyoe.', '..eyayyyyoe..', '..eyayyyyoe..', '..eyayyyyoe..', '..elallllye..', '..elallllye..', '..elallllye..', '..eeeeeeeee..'];
-const MAN = ['..........s', '.........kk', '...hh...kk.', '..shhk.kk..', '..sshkkk...', '...skkkk...', '..kwwkk....', 'skkwwkkk...', 'k..wwkkk...', '...kkkkk...', '...kkkk....', '...kkkk....', '...kk.kk...', '...kk.kk...', '...kk.kk...', '..kkk.kkk..'];
-const DOVE = ['.w.....', '.ww...w', '..wwwww', '...www.', '..w....'];
+// An easter egg, small and hazy on purpose: the cover of "Another Beer", with a beer
+// shining in the sky and a man on the hills with his arms out to it
+const ALBUM = 668, TOP = 90; // how far around the horizon it is, and how tall the farm's scenery is
+const BEER = ['fffff', 'ooooo', 'ooooo', 'ooooo', 'ooooo', '.yyy.', '.yyy.', '.yyy.'];
+const MAN = ['.....k', '.sk.k.', '..kk..', 'kwk...', '.wk...', '.kk...', '.k.k..', '.k.k..'];
 const stamp = (pen, rows, colors, x, y) => rows.forEach((row, j) => [...row].forEach((c, i) => { if (colors[c]) { pen.fillStyle = colors[c]; pen.fillRect(x + i, y + j, 1, 1); } }));
 const shineBeer = (pen, x, y) => {
-  // Light, in flat steps like the rest of the sky: a halo, long thin rays, and a white middle
-  const RAYS = 22, disc = (r, color) => { pen.fillStyle = color; for (let j = -r; j <= r; j++) { const w = Math.round(Math.sqrt(r * r - j * j)); pen.fillRect(x - w, y + j, w * 2 + 1, 1); } };
-  disc(44, 'rgb(255 255 255 / 0.16)'); disc(31, 'rgb(255 255 255 / 0.24)');
-  for (let j = -66; j <= 66; j++) for (let i = -96; i <= 96; i++) {
-    const d = Math.hypot(i, j), turn = (Math.atan2(j, i) / TAU + 1) * RAYS, n = Math.round(turn), long = [96, 58, 76, 50][n % 4], off = Math.abs(turn - n) / RAYS * TAU * d;
-    if (d < 16 || d > long || off > (n % 2 ? 0.8 : 1.9) * (1 - d / long) + 0.45) continue;
-    pen.fillStyle = `rgb(255 255 255 / ${d < long * 0.5 ? 0.8 : 0.45})`; pen.fillRect(x + i, y + j, 1, 1);
+  for (let j = -15; j <= 15; j++) for (let i = -15; i <= 15; i++) { // a soft glow and a few faint rays
+    const d = Math.hypot(i, j), turn = (Math.atan2(j, i) / TAU + 1) * 12, n = Math.round(turn), ray = d < (n % 2 ? 10 : 15) && Math.abs(turn - n) / 12 * TAU * d < 0.6;
+    const light = d < 5.5 ? 0.6 : d < 7.5 ? 0.3 : ray ? 0.24 : 0;
+    if (light) { pen.fillStyle = `rgb(255 255 255 / ${light})`; pen.fillRect(x + i, y + j, 1, 1); }
   }
-  disc(21, 'rgb(255 255 255 / 0.55)'); disc(16, '#ffffff');
-  stamp(pen, BEER, { e: '#e0a868', f: '#fff4e0', o: '#f08838', q: '#e07028', a: '#ffc890', y: '#f8a440', l: '#f8c850' }, x - 6, y - 10);
-  for (const [i, j] of [[-78, -24], [-66, -16], [-88, -13], [-58, -29], [-73, -7]]) stamp(pen, DOVE, { w: '#ffffff' }, x + i, y + j);
-};
-const raisePeaks = (pen, x, foot) => {
-  const column = (at, h, parts) => { let y = foot - h; for (const [color, tall] of parts) { pen.fillStyle = color; pen.fillRect(at, y, 1, Math.min(tall, foot - y)); y += tall; } };
-  // Snowy peaks far off on the left
-  for (let i = -135; i < 50; i++) {
-    const h = Math.round(42 - Math.abs(i + 50) * (i < -50 ? 0.4 : 0.32) - Math.abs((i + 600) % 23 - 11) * 0.7 + Math.sin(i * 0.9));
-    column(x + i, h, [['#ffffff', 5 + (i * 7 & 3)], [i & 4 ? '#c0dcf8' : '#d8ecff', 7], ['#88a8d0', 60]]);
-  }
-  // The dark mountain he's standing on, with snow on top
-  for (let i = -24; i < 134; i++) {
-    const u = (i - 66) / (i < 66 ? 90 : 68), h = Math.round(50 * (1 - Math.abs(u) ** 1.7) + Math.sin(i * 0.4) * 1.2);
-    if (h > 0) column(x + i, h, [['#f0f8ff', Math.max(1, Math.round(5 - Math.abs(u) * 6 + (i * 5 & 3)))], ['#6880a8', 2 + (i * 3 & 3)], [(i + 200) % 17 < 5 ? '#46587c' : '#3a4a6c', 12], ['#2c3854', 60]]);
-  }
-  stamp(pen, MAN, { h: '#201418', s: '#e8b088', k: '#14101c', w: '#f8f8f8' }, x + 61, foot - 65);
+  stamp(pen, BEER, { f: '#fff8ec', o: '#f0b078', y: '#f4cc88' }, x - 2, y - 4);
 };
 const farmHills = () => {
   const [canvas, pen] = newCanvas(AROUND, TOP), random = randomFrom(5);
-  const layer = (base, parts, colors, calm = () => 1) => {
+  const layer = (base, parts, colors) => {
     for (let x = 0; x < AROUND; x++) {
-      const h = Math.round(base + wave(x, parts) * calm(x));
+      const h = Math.round(base + wave(x, parts));
       pen.fillStyle = colors[1]; pen.fillRect(x, TOP - h, 1, h);
       pen.fillStyle = colors[0]; pen.fillRect(x, TOP - h, 1, 2);
       // Fields on the hillsides, as slanted stripes
@@ -294,9 +274,10 @@ const farmHills = () => {
       if ((x + h) % 46 < 20) for (let y = 5; y < h; y += 5) pen.fillRect(x, TOP - h + y + ((x >> 3) & 1), 1, 1);
     }
   };
-  shineBeer(pen, ALBUM, TOP - 64);
-  layer(31, [[3, 8, 1], [7, 5, 2], [13, 2, 0]], ['#88b8d8', '#6898c8', '#5c8cbc'], (x) => clamp((Math.abs(x - ALBUM) - 60) / 120, 0.2, 1)); // (lower under the beer)
-  raisePeaks(pen, ALBUM, TOP);
+  const far = [[3, 8, 1], [7, 5, 2], [13, 2, 0]], crest = ALBUM + 38;
+  shineBeer(pen, ALBUM, TOP - 54);
+  layer(31, far, ['#88b8d8', '#6898c8', '#5c8cbc']);
+  stamp(pen, MAN, { k: '#48648c', s: '#c8b0a8', w: '#d8e4f0' }, crest - 2, TOP - Math.round(31 + wave(crest, far)) - 8);
   layer(20, [[4, 5, 3], [9, 4, 5], [17, 1.5, 1]], ['#80c078', '#58a068', '#4c9060']);
   // Tiny barns and a row of trees
   for (const x of [150, 520, 905, 1130]) {
