@@ -826,7 +826,7 @@ const paintFronts = (power = true) => {
   const sizes = (seed, high, wall, trim, more, widths) => widths.map((wide, k) => ({ wide, high, art: front(seed + k * 20, wide, high, wall, trim, more) }));
   const shop = (seed, high, wall, trim, more, neon, colors, icon, at = 104) => ({
     wide: 260, high, at, glow: colors[0], art: front(seed, 260, high, wall, trim, { ...more, neon }), lit: () => front(seed, 260, high, '', '', { neon, only: true }),
-    icon: hanging(icon, colors), roofs: more.roofs, ...(more.blinks ? { blink: front(seed, 260, high, wall, trim, { ...more, shop: more.blinks, neon }) } : {}),
+    name: more.name, icon: hanging(icon, colors), roofs: more.roofs, ...(more.blinks ? { blink: front(seed, 260, high, wall, trim, { ...more, shop: more.blinks, neon }) } : {}),
   });
   // A little sign that hangs out over the pavement, so you can tell what's coming down the street
   const ICONS = {
@@ -896,13 +896,13 @@ const paintFronts = (power = true) => {
   };
   const records = (s) => { // sleeves in the window, and a big record
     const { box, w, g } = s;
-    board(s, 38); box('#080a14', 8, g + 8, w - 44, 34); box(on('#c8b088'), 9, g + 9, w - 46, 32);
+    board(s, 47); box('#080a14', 8, g + 8, w - 44, 34); box(on('#c8b088'), 9, g + 9, w - 46, 32);
     ['#b84c3c', '#386898', '#f0c848', '#588048', '#e89850', '#7848a0', '#f098a8', '#302c48'].forEach((color, k) => { const x = 46 + (k & 3) * 11, y = g + 12 + (k >> 2) * 14; box(on(color, '#28304a'), x, y, 9, 9); box(on('#f8f0e0', '#343a52'), x + 3, y + 3, 3, 3); });
     for (let y = -13; y <= 13; y++) { const r = Math.round(Math.sqrt(169 - y * y)); box('#141226', 27 - r, g + 25 + y, r * 2, 1); } for (let y = -4; y <= 4; y++) { const r = Math.round(Math.sqrt(17 - y * y)); box(on('#d83028', '#343a52'), 27 - r, g + 25 + y, r * 2, 1); }
     door(s, w - 28, 18, '#c8b088');
   };
   const MINT = ['#a0f8c8', '#106048'], GOLD = ['#f8d878', '#785010'], VIOLET = ['#c8a0f8', '#482080'], BLUE = ['#a8d0f8', '#184890'], ORANGE = ['#f8b078', '#783010'];
-  const label = ({ pen, w, g }, on) => { word(pen, 'DIET BEEF', w / 2, g - 36, 2, ...(on ? RED : DEAD)); word(pen, 'RECORDS', w / 2, g - 14, 1, ...(on ? GOLD : DEAD)); };
+  const label = ({ pen, w, g }, on) => { word(pen, 'DIET BEEF', w / 2, g - 44, 2, ...(on ? RED : DEAD)); word(pen, 'RECORDS', w / 2, g - 21, 2, ...(on ? GOLD : DEAD)); };
   // Things on the roofs. The pictures are see-through around them
   const tank = () => { // water? milk
     const [art, pen] = newCanvas(44, 62), box = (color, x, y, a, b) => { pen.fillStyle = color; pen.fillRect(x, y, a, b); };
@@ -946,7 +946,7 @@ const paintFronts = (power = true) => {
       shop(34, 196, '#30303c', '#484858', { shop: diner, roofs: ['open'] }, name('PATTYS', ...ORANGE), ORANGE, 'burger'),
       shop(7, 460, '#222030', '#343048', { shop: dim, sign: ({ box, w }) => box('#080a14', w / 2 - 30, 62, 60, 84) }, beef, RED, 'steak', 250),
       shop(35, 340, '#342428', '#4c3638', { brick: true, shop: coffee }, name('COWFFEE', ...GOLD), GOLD, 'cup'),
-      shop(36, 330, '#242030', '#383048', { brick: true, shop: records }, label, RED, 'record'),
+      shop(36, 330, '#242030', '#383048', { brick: true, shop: records, name: 'records' }, label, RED, 'record'),
       shop(37, 370, '#1c2038', '#2c3454', { shop: arcade }, name('COWCADE', ...MINT), MINT, 'game'),
     ],
     garland: garland(),
@@ -1052,12 +1052,19 @@ const BUTCHER = {
     };
     let homes = 0, since = 0, roofs = 0;
     const opened = fronts.shops.map(() => []); // where each shop has its branches: the next one to open is whichever is farthest from its own others
+    const RECORDS = fronts.shops.findIndex((kind) => kind.name === 'records'), grid = beside(-3, -lane), waiting = (x, y) => Math.hypot(x - grid.x, y - grid.y) < 130; // the record shop you look at while you wait for the start
     const branch = (x, y) => {
+      if (waiting(x, y)) { opened[RECORDS].push([x, y]); return RECORDS; }
       const apart = opened.map((list) => Math.min(...list.map(([u, v]) => Math.hypot(u - x, v - y)))), n = apart.indexOf(Math.max(...apart));
       opened[n].push([x, y]); return n;
     };
     const build = (chain, tall) => {
-      for (const [a, b] of pieces(chain, tall ? 340 : 250, tall ? 14 : 6)) {
+      const plots = pieces(chain, tall ? 340 : 250, tall ? 14 : 6), k = tall ? -1 : plots.findIndex(([a, b]) => waiting((a[0] + b[0]) / 2, (a[1] + b[1]) / 2));
+      if (k > 0 && k < plots.length - 1) { // that one stands a little farther up the street, where all of it fits on a phone
+        const [a, b] = plots[k], w = Math.hypot(b[0] - a[0], b[1] - a[1]), on = t.pathAt(0).angle, ahead = Math.sign((b[0] - a[0]) * Math.cos(on) + (b[1] - a[1]) * Math.sin(on)), [dx, dy] = [(b[0] - a[0]) / w * 50 * ahead, (b[1] - a[1]) / w * 50 * ahead];
+        plots[k] = [[a[0] + dx, a[1] + dy], [b[0] + dx, b[1] + dy]]; plots[k - 1] = [plots[k - 1][0], plots[k][0]]; plots[k + 1] = [plots[k][1], plots[k + 1][1]];
+      }
+      for (const [a, b] of plots) {
         if (tall && [a, b].some(([x, y]) => x > front - 150 && x < back + 150 && Math.abs(y - doorAt) < 260)) continue; // (that's where the locker is)
         const w = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / w, uy = (b[1] - a[1]) / w, nx = -uy, ny = ux; // n: facing the street
         const selling = !tall && w > 215 && since++ % 2 === 1, set = tall ? [fronts.towers, unlit.towers] : selling ? [fronts.shops, unlit.shops] : [fronts.plain, unlit.plain], n = selling ? branch((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) : homes++ % set[0].length;
@@ -1067,7 +1074,7 @@ const BUTCHER = {
         t.town.push({ a, b, n: [nx, ny], high, arts: looks(kind.art), dark: looks(dim.art), ...(kind.blink ? { blink: looks(kind.blink) } : {}), ...(kind.lit ? { lit: hazy(kind.lit(), 0), flicker: 1 + random() * 9 } : {}) });
         if (kind.glow) t.glints.push({ x: (a[0] + b[0]) / 2 + nx * 8, y: (a[1] + b[1]) / 2 + ny * 8, high: kind.at, color: kind.glow, wide: 34 });
         const flat = (from, wide, tall, foot, [art, second], [off]) => t.town.push({ a: from[0], b: from[1], n: [nx, ny], high: foot + tall, foot, clear: true, arts: looks(art), dark: looks(off), ...(second ? { blink: looks(second) } : {}) });
-        if (kind.icon) for (const u of [0.04, 0.96]) { // a sign at each end of the shop, square to the street
+        if (kind.icon) for (const u of [0.04, 0.96]) if (!waiting((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) || u > 0.5) { // a sign at each end of the shop, square to the street
           const x = a[0] + (b[0] - a[0]) * u, y = a[1] + (b[1] - a[1]) * u; flat([[x + nx * 2, y + ny * 2], [x + nx * 40, y + ny * 40]], 38, 52, 92, [kind.icon], [dim.icon]);
         }
         // The one-storey shops have something on the roof, low enough to see from the street

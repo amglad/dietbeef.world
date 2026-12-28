@@ -6,10 +6,10 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=52';
-import { createSound } from './sound.js?v=52';
-import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, buildTrack, clamp, newCanvas, randomFrom, turnTo } from './tracks.js?v=52';
-const VERSION = '?v=52'; // raise all six (here, the three lines above, sound.js and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=53';
+import { createSound } from './sound.js?v=53';
+import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, buildTrack, clamp, newCanvas, randomFrom, turnTo } from './tracks.js?v=53';
+const VERSION = '?v=53'; // raise all six (here, the three lines above, sound.js and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -1239,9 +1239,9 @@ export const mount = async (section) => {
       const t = clamp((x + 0.5 - a.x) / wide, 0, 1), i = a.i + (b.i - a.i) * t, u = (a.u * a.i + (b.u * b.i - a.u * a.i) * t) / i;
       let top = Math.round(horizon + (eye - high) * i * LENS), from = art.height - show, rows = show;
       let foot = Math.round(horizon + eye * i * LENS);
-      const tall = foot - top, roof = roofs[x], hidden = depths[x] > i;
+      const tall = foot - top, roof = track.town ? Math.min(roofs[x], roofAt(x, i)) : roofs[x], hidden = depths[x] > i;
       if (hidden && top >= roof) continue;
-      if (hole) { /* see-through, so it hides nothing */ } else if (!hidden) { depths[x] = i; roofs[x] = Math.min(roof, top); } else roofs[x] = top;
+      if (hole) { /* see-through, so it hides nothing */ } else if (!hidden) { depths[x] = i; roofs[x] = Math.min(roofs[x], top); } else roofs[x] = Math.min(roofs[x], top);
       if (top < -tall * 0.1 - TILT) { const skip = Math.floor((-top - TILT) / tall * rows); from += skip; rows -= skip; top += Math.round(skip / show * tall); } // (skip what's above the screen)
       if (hidden && roof < foot) { const keep = Math.ceil((roof - top) / (foot - top) * rows); if (keep < 1) continue; foot = top + Math.round((foot - top) * keep / rows); rows = keep; }
       if (used + 6 > strips.length) break;
@@ -1249,7 +1249,7 @@ export const mount = async (section) => {
     }
     return { art, size, from: start, to: used };
   };
-  const drawWall = ({ art, from, to }) => { for (let k = from; k < to; k += 6) pen.drawImage(art, strips[k], strips[k + 1], 1, strips[k + 2], strips[k + 3], strips[k + 4], 1, strips[k + 5]); };
+  const drawWall = ({ art, from, to }, on = pen) => { for (let k = from; k < to; k += 6) on.drawImage(art, strips[k], strips[k + 1], 1, strips[k + 2], strips[k + 3], strips[k + 4], 1, strips[k + 5]); };
   // Lights shining back from the wet street: long, broken streaks below each one
   const GLOWS = new Map();
   const drawGlint = ({ high, color, wide }, x, y, near) => {
@@ -1320,6 +1320,11 @@ export const mount = async (section) => {
   const DEEP = 40; // how many can be behind one another
   let town = null, neons = [];
   const later = [];
+  const roofAt = (c, i) => { // the top of whatever buildings stand nearer than this in one column (H = none do)
+    let top = H;
+    for (let j = 0, s = c * DEEP; j < town.count[c] && town.near[s + j] > i * 1.002; j++) { const w = track.town[town.wall[s + j]]; if (!w.clear) top = Math.min(top, Math.round(horizon + (eye - w.high) * town.near[s + j] * LENS)); }
+    return top;
+  };
   const drawTown = (see) => {
     if (!town || town.count.length !== W) town = { count: new Uint8Array(W), near: new Float32Array(W * DEEP), u: new Float32Array(W * DEEP), wall: new Uint16Array(W * DEEP) };
     const { count, near, u, wall } = town, half = W / 2, CLOSE = 6, blinking = !calm && Math.floor(beat * 2.5) % 2 === 1;
@@ -1349,6 +1354,7 @@ export const mount = async (section) => {
     for (let c = 0; c < W; c++) {
       const s = c * DEEP;
       let roof = H + TILT, behind = 0;
+      const first = neons.length;
       for (let j = 0; j < count[c] && roof > -TILT; j++) {
         const i = near[s + j] * LENS, w = track.town[wall[s + j]], top = Math.round(horizon + (eye - w.high) * i), foot = Math.round(horizon + (eye - (w.foot || 0)) * i);
         if (!w.clear && !depths[c]) depths[c] = near[s + j];
@@ -1356,12 +1362,13 @@ export const mount = async (section) => {
         const art = (storm.open ? w.dark : w.blink && blinking ? w.blink : w.arts)[w.size], show = w.tall ? art.height * w.high / w.tall : art.height, x = clamp(Math.floor(u[s + j] * art.width * (w.part || 1)), 0, art.width - 1);
         const from = Math.max(top, -TILT), to = Math.min(foot, roof), each = show / (foot - top), sy = art.height - show + (from - top) * each, sh = (to - from) * each;
         if (to <= from) continue;
-        if (w.clear) { later[behind++] = [art, x, sy, sh, from, to - from]; continue; } // (see-through around the edges, so it waits for what's behind it)
+        if (w.clear) { later[behind++] = [art, x, sy, sh, from, to - from]; if (storm.dark) neons.push([null, art, x, sy, sh, c, from, to - from]); continue; } // (see-through around the edges, so it waits for what's behind it)
         pen.drawImage(art, x, sy, 1, sh, c, from, 1, to - from);
-        if (storm.dark && w.lit && w.facing) neons.push(w, x, sy, sh, c, from, to - from);
+        if (storm.dark && w.lit && w.facing) neons.push([w, w.lit[w.size], x, sy, sh, c, from, to - from]);
         roof = top;
       }
       while (behind) { const [art, x, sy, sh, y, h] = later[--behind]; pen.drawImage(art, x, sy, 1, sh, c, y, 1, h); }
+      if (neons.length > first + 1) neons.push(...neons.splice(first).reverse()); // (farthest first)
     }
     roofs.fill(H);
   };
@@ -1408,7 +1415,7 @@ export const mount = async (section) => {
     let inside = -1;
     if (camera.past) for (let j = 0; j < last; j++) {
       const r = ribs[j], q = ribs[j + 1];
-      if (Math.max(r.af, r.bf, q.af, q.bf) > 0 && Math.min(r.af, r.bf) < 1500) starts.push(camera.past < 0 ? [r.as, r.af, q.as, q.af, j, 0] : [q.bs, q.bf, r.bs, r.bf, j, 1]);
+      if ((r.roofed || !camera.roofed) && Math.max(r.af, r.bf, q.af, q.bf) > 0 && Math.min(r.af, r.bf) < 1500) starts.push(camera.past < 0 ? [r.as, r.af, q.as, q.af, j, 0] : [q.bs, q.bf, r.bs, r.bf, j, 1]);
     } else if (camera.low) {
       inside = clamp(Math.floor((camera.at - T.down) / PIECE), 0, last - 1);
       const behind = (r) => (r.bx - r.ax) * (camera.y - r.ay) - (r.by - r.ay) * (camera.x - r.ax) > 0; // is the camera short of this line across the road?
@@ -1444,12 +1451,14 @@ export const mount = async (section) => {
         z0 = ribs[j].z + (ribs[j + 1].z - ribs[j].z) * (v0 - j);
         if (!camera.past) foot = Math.min(foot, Math.ceil(high2 + eye * LENS / f0));
       }
+      const enter = f0;
       for (let n = 0; n < STEPS; n++) {
         const r = ribs[j], q = ribs[j + 1], { roofed } = r;
-        let f1 = 1e9, out = -1, part = 0;
+        const through = camera.past && f0 < enter + 2; // (coming in right at a corner, it touches two edges, and leaves by the farther one)
+        let f1 = through ? -1 : 1e9, out = -1, part = 0;
         for (let id = 0; id < 4; id++) if (id !== came) {
           const f = id === 0 ? meet(r.as, r.af, q.as, q.af) : id === 1 ? meet(r.bs, r.bf, q.bs, q.bf) : id === 2 ? meet(r.as, r.af, r.bs, r.bf) : meet(q.as, q.af, q.bs, q.bf);
-          if (f > f0 - 0.01 && f < f1) { f1 = f; out = id; part = hit; }
+          if (f > f0 - 0.01 && (through ? f > f1 : f < f1)) { f1 = f; out = id; part = hit; }
         }
         if (out < 0) { // right along a seam: it goes on through whichever side is closest
           let miss = 1e9;
@@ -1525,6 +1534,21 @@ export const mount = async (section) => {
     if (some) pen.clip();
     return some;
   };
+  // The signs that still have power, on a sheet of their own, so that whatever's in front of them can be cut out of it
+  let signs = null;
+  const drawSigns = (list, below) => {
+    if (!signs || signs[0].width !== W || signs[0].height !== H + TILT * 2) signs = newCanvas(W, H + TILT * 2);
+    const [sheet, brush] = signs;
+    brush.setTransform(1, 0, 0, 1, 0, 0); brush.clearRect(0, 0, W, H + TILT * 2); brush.setTransform(1, 0, 0, 1, 0, TILT);
+    for (const [w, art, x, sy, sh, c, y, h] of neons) {
+      if (w && Math.sin(beat * 7 * w.flicker) + Math.sin(beat * 3.1 + w.flicker) <= 0.5) continue;
+      brush.globalCompositeOperation = w ? 'source-over' : 'destination-out'; brush.drawImage(art, x, sy, 1, sh, c, y, 1, h);
+    }
+    brush.globalCompositeOperation = 'source-over';
+    for (const { building, plan } of list) if (building?.lit) drawWall({ ...plan, art: building.lit[plan.size] }, brush);
+    if (below && dug?.any) { brush.globalCompositeOperation = 'destination-out'; brush.drawImage(dug.canvas, 0, -TILT); brush.globalCompositeOperation = 'source-over'; } // (from down on a ramp, its walls are in the way)
+    pen.drawImage(sheet, 0, -TILT);
+  };
   // Darkness over everything, with the lights cut out of it
   let night = null;
   const drawNight = (see) => {
@@ -1562,6 +1586,7 @@ export const mount = async (section) => {
       if (low ? !seen(at, far) : camera.roofed) return;
       up += z;
       if (far < 24 || far > 1500 || at < -60 || at > W + 60 || (!low && depths[clamp(Math.round(at), 0, W - 1)] > 1 / far + 0.0002)) return;
+      if (!low && eye <= 0 && dug?.any && dug.map[clamp(Math.round(horizon + (eye - up) * near) + TILT, 0, H + TILT * 2 - 1) * W + clamp(Math.round(at), 0, W - 1)]) return; // (behind the side of the ramp)
       glow(at, horizon + (eye - up) * near, wide * near, high * near, strong);
     };
     for (const k of field) {
@@ -2357,14 +2382,13 @@ export const mount = async (section) => {
     if (storm.dark) {
       drawNight(see);
       // The signs that still work go on top of the dark
-      if (storm.inside < 1) for (const { building, plan } of list) if (building?.lit) drawWall({ ...plan, art: building.lit[plan.size] });
-      if (storm.inside < 1 && !buried) for (let k = 0; k < neons.length; k += 7) { const [w, x, sy, sh, c, y, h] = neons.slice(k, k + 7); if (Math.sin(beat * 7 * w.flicker) + Math.sin(beat * 3.1 + w.flicker) > 0.5) pen.drawImage(w.lit[w.size], x, sy, 1, sh, c, y, 1, h); }
+      if (storm.inside < 1 && !buried) drawSigns(list, base <= 0);
     }
 
     pen.setTransform(1, 0, 0, 1, 0, 0);
     // Words and buttons
     if ((you.boost > 0 || you.herd > 0) && mode === 'race' && !calm) drawStreaks(Math.min(1, Math.max(you.boost, you.herd) * 3));
-    if (mode === 'race' || mode === 'ready' || mode === 'paused') { if (field.length > 1) { drawPlace(); drawSlot(); } else drawClock(); if (settings.map) drawMap(); }
+    if (mode === 'race' || mode === 'ready' || mode === 'paused') { if (field.length > 1) { if (mode !== 'ready') drawPlace(); drawSlot(); } else drawClock(); if (settings.map) drawMap(); }
     const newsAt = tall() ? 34 + (settings.map ? MAP : 14) + 8 : horizon - 40; // clear of the map
     if (mode === 'race' && wrongWay > 0.8 && clock % 0.6 < 0.4) write('WRONG WAY!', W / 2, newsAt, { size: 2, color: '#f86048' });
     else if (news && mode === 'race') write(news.text, W / 2, newsAt, news);
