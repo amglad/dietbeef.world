@@ -564,9 +564,14 @@ const crate = () => { // a wooden box with a question mark on every side
     return mark[Math.floor((7 - up) / 2)]?.[Math.floor((side + 5) / 2)] === '#' ? C.red : C.straw;
   })];
 };
+// A burger patty: a round, flat disc with a darker side and grill marks on top
+const patty = () => {
+  const top = ramp('#9c5830'), grilled = (p) => { const u = p[0] * 0.8 + p[1] * 0.6, v = p[1] * 0.8 - p[0] * 0.6; return Math.hypot(u, v) < 9.4 && (mod(u + 1, 5.4) < 2 || Math.abs(v - 4) < 0.9) ? C.dark : top; };
+  return [tube([0, 0, 4.8], [0, 0, 8.6], 11.4, C.patty), tube([0, 0, 8.6], [0, 0, 9.6], 11.4, grilled, 10.6)];
+};
 const ITEMS = {
   milk: [tube([0, 0, 0], [0, 0, 12], 5.6, (p) => (p[2] > 3.4 && p[2] < 9 ? (Math.abs(p[2] - 6.2) < 1.2 ? C.white : C.blue) : C.white)), tube([0, 0, 12], [0, 0, 16], 5.6, C.white, 2.8), tube([0, 0, 16], [0, 0, 18.6], 2.8, C.white), tube([0, 0, 18], [0, 0, 20.4], 3.5, C.red)],
-  patty: [ball([0, 0, 7], [10, 10, 5], (p) => (p[2] > 8 && ((p[0] + p[1]) % 5 + 5) % 5 < 1.8 ? C.dark : C.patty))],
+  patty: patty(),
   sauce: [tube([0, 0, 0], [0, 0, 12], 5.4, (p) => (Math.hypot(p[0] + 1.4, (p[2] - 6) * 0.8) < 3 && p[1] < 0 ? C.yellow : C.red)), tube([0, 0, 12], [0, 0, 16], 5.4, C.red, 2.4), tube([0, 0, 15.6], [0, 0, 20.6], 3, C.green, 1.8)],
   lasso: [...Array.from({ length: 14 }, (_, k) => { const at = (j) => [Math.cos(j * TAU / 14) * 8, -1, 11 + Math.sin(j * TAU / 14) * 7.4]; return tube(at(k), at(k + 1), 2, k % 2 ? C.tan : C.straw); }), tube([-6, -2, 6], [-9, -2, 0.6], 2, C.tan), ball([5, -2, 16.4], [2.8, 2.8, 2.8], C.trunk)],
   bell: [tube([0, 0, 2.4], [0, 0, 14], 9, C.gold, 5.4), tube([0, 0, 1.4], [0, 0, 3.6], 9.8, C.gold), ball([0, 0, 14], [5.4, 5.4, 2.4], C.gold), ball([0, -1, 1], [2.6, 2.6, 2.4], C.trunk), block([0, 0, 18], [4.4, 1.6, 2.6], (p) => (Math.abs(p[0]) < 2.4 && p[2] < 19 ? C.dark : C.red))],
@@ -692,7 +697,8 @@ const stopwatch = () => [
   tube([0, 0, 26], [0, 0, 29.4], 2, C.gold), tube([0, 0, 29], [0, 0, 32], 4, C.red), tube([8.6, 0, 23], [11, 0, 25.4], 2, C.gold),
 ];
 add('stopwatch', [{ shapes: stopwatch(), yaw: 0 }], { w: 34, h: 38, base: 2, pitch: 0 });
-for (const [name, shapes] of Object.entries(ITEMS)) add(`item-${name}`, [{ shapes, yaw: name === 'herd' ? 180 : 0 }], { w: 26, h: 26, base: name === 'patty' ? 6 : 3, pitch: name === 'patty' ? 40 : 10, sizes: name === 'patty' || name === 'milk' ? [1, 0.5] : [1] });
+for (const [name, shapes] of Object.entries(ITEMS)) add(`item-${name}`, [{ shapes, yaw: name === 'herd' ? 180 : 0 }], { w: 26, h: 26, base: name === 'patty' ? 7 : 3, pitch: name === 'patty' ? 48 : 10, sizes: name === 'milk' ? [1, 0.5] : [1] });
+add('flying-patty', turns(patty(), 12), { w: 32, h: 26, base: 6, pitch: 32, sizes: [1, 0.5] }); // spinning like a frisbee
 // Trophies: a cup with horns for handles
 const trophy = (metal, base, horn = C.cream) => [
   tube([0, 0, 0], [0, 0, 6], 11, base, 9.6), block([0, -9.8, 3.4], [4.6, 1, 1.8], metal), tube([0, 0, 6], [0, 0, 9], 7, metal, 3.4), tube([0, 0, 9], [0, 0, 18], 2.6, metal), ball([0, 0, 18], [4, 4, 2], metal),
