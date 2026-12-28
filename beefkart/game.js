@@ -6,10 +6,10 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=41';
-import { createSound } from './sound.js?v=41';
-import { AROUND, EDGE, LENS, LETTERS, SPACE, STEP, TRACKS, buildTrack, clamp, newCanvas, randomFrom, turnTo } from './tracks.js?v=41';
-const VERSION = '?v=41'; // raise all six (here, the three lines above, sound.js and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=42';
+import { createSound } from './sound.js?v=42';
+import { AROUND, EDGE, LENS, LETTERS, SPACE, STEP, TRACKS, buildTrack, clamp, newCanvas, randomFrom, turnTo } from './tracks.js?v=42';
+const VERSION = '?v=42'; // raise all six (here, the three lines above, sound.js and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -738,6 +738,10 @@ export const mount = async (section) => {
   const keys = new Set(), fingers = new Map();
   let touch = matchMedia('(hover: none) and (pointer: coarse)').matches, choice = 0;
   const KEYS = { ArrowUp: 'gas', KeyW: 'gas', ArrowDown: 'brake', KeyS: 'brake', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Space: 'hop', ShiftLeft: 'hop', ShiftRight: 'hop' };
+  // With a finger there's nothing to move a highlight with, so lists don't have one: a tap
+  // picks and goes on. (Cows and karts are looked at first, so those keep theirs)
+  const lit = (on, only = false) => on && (!touch || only);
+  const goesOn = () => ['type', 'track', 'cup'].includes(mode) || (mode === 'level' && touch);
   // Where things sit on the select screens, in game pixels
   const tall = () => H > W;
   const cowSpots = () => {
@@ -793,7 +797,7 @@ export const mount = async (section) => {
   const pauseSwitches = () => {
     const h = tall() ? 32 : 25, list = switches(tall() ? Math.round(H * 0.4) - 60 : 36, h), last = list.at(-1);
     list.push({ id: 'done', label: 'BACK', x: Math.round(W / 2) - 45, y: last.y + h + (tall() ? 6 : 2), w: 90, h: 24, act: () => adjust(false) });
-    if (!touch || choice === list.length - 1) list[Math.min(choice, list.length - 1)].on = true;
+    if (!touch) list[Math.min(choice, list.length - 1)].on = true;
     return list;
   };
   const hasData = () => [saved.times, saved.cups, saved.perfect, ghosts].some((o) => Object.keys(o).length);
@@ -823,7 +827,7 @@ export const mount = async (section) => {
     }
     const live = list.filter((b) => !b.off);
     choice = Math.min(choice, live.length - 1);
-    live[choice].on = !(touch && mode === 'settings');
+    live[choice].on = lit(true, live.length === 1);
     return mode === 'delete' || mode === 'reset' ? list : [back, ...list];
   };
   // On-screen buttons
@@ -831,11 +835,11 @@ export const mount = async (section) => {
     if (PAGES.includes(mode)) return pageButtons();
     if (mode === 'finish' || mode === 'standings' || mode === 'podium') {
       const list = options(), y = H - (tall() ? 44 : 29), w = list.length > 1 ? 66 : 78, x = Math.round(W / 2 - (w * list.length + 2 * (list.length - 1)) / 2);
-      return resultsUp() ? list.map((label, k) => ({ id: label, label, x: x + k * (w + 2), y, w, h: 24, on: k === choice })) : [];
+      return resultsUp() ? list.map((label, k) => ({ id: label, label, x: x + k * (w + 2), y, w, h: 24, on: lit(k === choice, list.length === 1) })) : [];
     }
     if (mode === 'paused' && adjusting) return pauseSwitches();
-    if (mode === 'paused') return options().map((label, k) => ({ id: label, label, x: Math.round(W / 2) - 45, y: pauseTop() + k * 30, w: 90, h: 24, on: k === choice }));
-    if (MENUS.includes(mode)) return [{ id: 'back', label: 'BACK', x: 8, y: H - 30, w: 52, h: 22 }, { id: 'next', label: 'NEXT', x: W - 60, y: H - 30, w: 52, h: 22, on: !(mode === 'type' && gear) }, ...(mode === 'type' ? [{ id: 'settings', x: W - 31, y: tall() ? 8 : 5, w: 25, h: 22, on: gear }] : [])];
+    if (mode === 'paused') return options().map((label, k) => ({ id: label, label, x: Math.round(W / 2) - 45, y: pauseTop() + k * 30, w: 90, h: 24, on: lit(k === choice) }));
+    if (MENUS.includes(mode)) return [{ id: 'back', label: 'BACK', x: 8, y: H - 30, w: 52, h: 22 }, ...(touch && goesOn() ? [] : [{ id: 'next', label: 'NEXT', x: W - 60, y: H - 30, w: 52, h: 22, on: !(mode === 'type' && gear) }]), ...(mode === 'type' ? [{ id: 'settings', x: W - 31, y: tall() ? 8 : 5, w: 25, h: 22, on: lit(gear) }] : [])];
     if (mode !== 'race' && mode !== 'ready') return [];
     const list = [{ id: 'pause', x: W - 28, y: 8, w: 20, h: 20 }];
     if (touch) {
@@ -977,7 +981,7 @@ export const mount = async (section) => {
       if (b?.id === 'back') back();
       else if (b?.id === 'next') next();
       else if (b?.id === 'settings') { tap('pick'); choice = 0; enter('settings'); }
-      else if (s) { if (mode === 'type' || mode === 'track' || mode === 'cup') { choose(s.pick, true); next(); } else if (s.pick === picks[mode] && mode === 'level') next(); else choose(s.pick); }
+      else if (s) { if (goesOn()) { choose(s.pick, true); next(); } else if (s.pick === picks[mode] && mode === 'level') next(); else choose(s.pick); }
     }
   };
   canvas.addEventListener('pointermove', (event) => { // a hand over anything clickable
@@ -1678,7 +1682,7 @@ export const mount = async (section) => {
   };
   const drawTracks = () => {
     for (const s of trackSpots()) {
-      const on = s.pick === picks.track, { name, id } = TRACKS[s.pick], best = type() === 'trial' && bestTimes(id)[0], high = tall();
+      const on = lit(s.pick === picks.track), { name, id } = TRACKS[s.pick], best = type() === 'trial' && bestTimes(id)[0], high = tall();
       box(s, on);
       const w = Math.min(previews.width, s.w - (high ? 58 : 6)), h = s.h - (high ? 8 : 18), PW = previews.width, PH = previews.height / TRACKS.length;
       pen.drawImage(previews, (PW - w) >> 1, (s.pick + 1) * PH - h, w, h, s.x + 3, s.y + 3, w, h);
@@ -1706,7 +1710,7 @@ export const mount = async (section) => {
   const drawCups = () => {
     const list = cupSpots(), across = tall() ? 2 : 4;
     for (const s of list) {
-      const { name, tracks } = CUPS[s.pick], on = s.pick === picks.cup, w = Math.floor((s.w - 10 - (across - 1) * 4) / across), h = 40, top = s.y + s.h - (h + 4) * Math.ceil(tracks.length / across) - 2;
+      const { name, tracks } = CUPS[s.pick], on = lit(s.pick === picks.cup), w = Math.floor((s.w - 10 - (across - 1) * 4) / across), h = 40, top = s.y + s.h - (h + 4) * Math.ceil(tracks.length / across) - 2;
       box(s, on);
       pen.drawImage(lettering(name, PLAIN, 2), s.x + 9, Math.round((s.y + top) / 2) - 8);
       drawCupSpot({ ...s, h: top - s.y + 4 }, on, picks.level);
@@ -1723,7 +1727,7 @@ export const mount = async (section) => {
     else if (mode === 'cup') drawCups();
     else if (mode === 'type') {
       for (const s of spots()) {
-        box(s, s.pick === picks.type);
+        box(s, lit(s.pick === picks.type));
         const { id, name, note } = TYPES[s.pick], x = s.x + s.w - (tall() ? 19 : 24), icon = id === 'cup' ? 'trophy-gold' : 'stopwatch', zoom = id === 'cup' ? 0.5 : 1;
         const left = s.x + (tall() ? 7 : 12), line = Math.round(s.y + s.h / 2 - 8), art = lettering(name, PLAIN, 2);
         pen.drawImage(art, left, line);
@@ -1736,7 +1740,7 @@ export const mount = async (section) => {
       }
     } else if (mode === 'level') {
       for (const s of spots()) {
-        const c = CLASSES[s.pick], on = s.pick === picks.level, y = s.y + s.h / 2;
+        const c = CLASSES[s.pick], on = lit(s.pick === picks.level), y = s.y + s.h / 2;
         box(s, on);
         const name = lettering(c.name, PLAIN, 2);
         pen.drawImage(name, s.x + 10, Math.round(y - (tall() ? 14 : 8)));
