@@ -1,7 +1,7 @@
 // ==== BEEFKART's sound: every instrument, effect and moo is made here, with no recordings ====
 // Works like a 16-bit console: short waves made up front, played back at different speeds,
 // through one shared echo. The songs themselves are in songs.js.
-import { SONGS, compile } from './songs.js?v=42'; // (raise this along with the others: see the top of game.js)
+import { SONGS, compile } from './songs.js?v=43'; // (raise this along with the others: see the top of game.js)
 
 const RATE = 32000, TAU = Math.PI * 2, LOW = 0.0001;
 const hz = (note) => 440 * 2 ** ((note - 69) / 12);
@@ -62,6 +62,7 @@ const INSTRUMENTS = {
   synth: { bases: [60, 74], loop: true, make: (f) => cycles(f, falling(16, 0.85, (h) => (h % 4 ? 1 : 0.3)), [-1, 0, 2]), env: [0.006, 0.15, 0.7, 0.09], sweep: [1800, 6500, 3000, 0.2], vibrato: 0.18, vol: 0.80 },
   synthbass: { bases: [40], loop: true, make: (f) => cycles(f, falling(16, 0.9)), env: [0.004, 0.2, 0.6, 0.04], sweep: [1800, 1500, 380, 0.16], vol: 0.81 },
   pulse: { bases: [72], loop: true, make: (f) => cycles(f, falling(20, 1, (h) => Math.sin(h * Math.PI * 0.25) * 1.4)), env: [0.002, 0.08, 0.5, 0.03], vol: 0.45 },
+  tap: { bases: [72, 84], loop: true, make: (f) => cycles(f, falling(9, 1.25, (h) => Math.sin(h * Math.PI * 0.25) * 1.4)), env: [0.006, 0.07, 0.4, 0.05], vol: 0.45 }, // a rounder pulse, for the menus
   marimba: { bases: [60, 72, 84], make: (f) => struck(f, 0.8, [[1, 1, 0.5], [3.98, 0.35, 0.12], [9.9, 0.12, 0.05]], 0.15), vol: 0.75 },
   steel: { bases: [69, 81], make: (f) => struck(f, 1.1, [[1, 0.9, 0.7], [2.01, 0.8, 0.5], [3.01, 0.3, 0.35], [4.04, 0.22, 0.2], [1.006, 0.4, 0.7], [5.98, 0.1, 0.1]], 0.2), vol: 0.69 },
   bell: { bases: [76, 90], make: (f) => struck(f, 1.5, [[1, 1, 1.1], [2, 0.4, 0.8], [3.01, 0.25, 0.5], [4.2, 0.2, 0.3], [6.8, 0.1, 0.12]], 0.05), vol: 0.44 },
@@ -183,17 +184,17 @@ const LOOPS = {
 const run = (play, notes, gap, on, vol, long = 0.12) => notes.forEach((n, i) => n && play.note(i * gap, on, n, long, vol));
 const EFFECTS = {
   // Menus
-  move: (p) => { p.note(0, 'pulse', 79, 0.03, 0.3); p.note(0.03, 'pulse', 84, 0.03, 0.22); },
-  pick: (p) => { run(p, [72, 79, 84], 0.045, 'pulse', 0.36, 0.05); p.note(0.09, 'bell', 96, 0.3, 0.22); },
-  back: (p) => run(p, [79, 72, 67], 0.045, 'pulse', 0.3, 0.05),
+  move: (p) => { p.note(0, 'tap', 79, 0.03, 0.3); p.note(0.03, 'tap', 84, 0.03, 0.22); },
+  pick: (p) => { run(p, [72, 79, 84], 0.045, 'tap', 0.36, 0.05); p.note(0.09, 'bell', 96, 0.3, 0.22); },
+  back: (p) => run(p, [79, 72, 67], 0.045, 'tap', 0.3, 0.05),
   on: (p) => { p.note(0, 'marimba', 76, 0.1, 0.6); p.note(0.07, 'marimba', 83, 0.2, 0.6); },
   off: (p) => { p.note(0, 'marimba', 83, 0.1, 0.6); p.note(0.07, 'marimba', 76, 0.2, 0.6); },
   nope: (p) => { p.tone(0, { f: 150, to: 135, time: 0.09, vol: 0.2 }); p.tone(0.11, { f: 130, to: 110, time: 0.14, vol: 0.2 }); },
-  erase: (p) => { p.noise(0, { f: 3000, to: 300, time: 0.35, vol: 0.4 }); run(p, [76, 71, 66, 61, 54], 0.06, 'pulse', 0.28, 0.06); p.drum(0.36, 'k', 0.7); },
+  erase: (p) => { p.noise(0, { f: 3000, to: 300, time: 0.35, vol: 0.4 }); run(p, [76, 71, 66, 61, 54], 0.06, 'tap', 0.28, 0.06); p.drum(0.36, 'k', 0.7); },
   start: (p) => { run(p, [67, 72, 76, 79, 84], 0.07, 'kalimba', 0.6, 0.3); p.note(0.35, 'glass', 88, 0.6, 0.35); },
   pause: (p) => { p.note(0, 'marimba', 84, 0.1, 0.7); p.note(0.09, 'marimba', 79, 0.1, 0.7); p.note(0.18, 'marimba', 84, 0.1, 0.7); },
   resume: (p) => { p.note(0, 'marimba', 79, 0.1, 0.7); p.note(0.09, 'marimba', 84, 0.2, 0.7); },
-  tick: (p) => p.note(0, 'pulse', 88, 0.03, 0.2),
+  tick: (p) => p.note(0, 'tap', 88, 0.03, 0.2),
   tally: (p) => { p.note(0, 'bell', 84, 0.3, 0.45); p.note(0.07, 'bell', 91, 0.4, 0.45); },
   // The race
   count: (p) => { p.note(0, 'pulse', 67, 0.2, 0.5); p.note(0, 'marimba', 67, 0.3, 0.8); p.drum(0, 'w', 0.7); p.drum(0, 'k', 0.6); },
@@ -258,21 +259,27 @@ const EFFECTS = {
 const LEVELS = { // evens them out: how loud each one should be in the game
   tick: 6.84, move: 4.57, pick: 1.78, back: 2.88, nope: 1.19, on: 0.7, off: 0.76, erase: 1.05, start: 0.68, pause: 0.62, resume: 0.58, tally: 0.81, pop: 4.62, hop: 2.07, land: 1.58, charged: 1.58, boost: 1.52, bump: 1.62, crash: 1.78, putback: 0.63, box: 0.98, spin: 0.95, got: 1.7, milk: 1.05, milkhit: 1.19, patty: 3.8, pattyhit: 1.86, sauce: 1.84, lasso: 1.4, lassohit: 2.19, cowbell: 0.98, bellhit: 1.36, herd: 0.76, herdhit: 0.58, thunder: 2.09, rumbles: 2.24, powerdown: 0.64, shutter: 0.9, vent: 1.4, launch: 1.64, beef: 1.0, dinner: 0.63, reach: 1.57, served: 1.08, comet: 0.97, impact: 0.88, shower: 0.72, falling: 1.14, rescue: 2.45, warp: 1.23, count: 1.07, green: 1.38, lap: 0.73, final: 0.91, finish: 1.33, wrong: 1.16, record: 0.66, trophy: 0.66, smash: 1.6, squish: 1.6, splash: 1.6,
 };
+const HEAD_START = 0.03; // an effect begins this long after it's asked for (seconds), so a phone has time to get it ready
 const QUIET = { spin: 0.03, bump: 0.12, crash: 0.2, box: 0.05, pop: 0.05, land: 0.1 }; // the least time between two of the same, in seconds
 
 export const createSound = (settings, given) => {
-  let key = 0, ringing = 0, chores = [], ctx = given || null, out, music, effects, echo, duck, noises, wobbler, asked = -1e9, timer = 0, song = null, muffled = false;
+  let key = 0, ringing = 0, chores = [], ctx = given || null, out, music, effects, echo, duck, noises, wobbler, asked = -1e9, timer = 0, song = null, muffled = false, doubtful = false, moved = [0, 0], asleep = 0;
   const made = new Map(), last = {}, loops = {};
   const once = (key, build) => { if (!made.has(key)) made.set(key, build()); return made.get(key); };
   const buffer = (data) => { const b = ctx.createBuffer(1, data.length, RATE); b.getChannelData(0).set(data); return b; };
   const gain = (level, to) => { const g = ctx.createGain(); g.gain.value = level; g.connect(to); return g; };
   const panned = (pan, to) => { if (!pan || !ctx.createStereoPanner) return to; const p = ctx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); p.connect(to); return p; };
 
+  const FULL = 0.72;
   const build = () => {
+    ctx.onstatechange = () => { if (ctx?.state === 'interrupted') doubtful = true; }; // (a phone call, another app's sound)
     const squash = ctx.createDynamicsCompressor(); // keeps a loud moment from crackling
     Object.assign(squash.threshold, { value: -14 }); squash.ratio.value = 5; squash.attack.value = 0.004; squash.release.value = 0.16;
-    squash.connect(ctx.destination);
-    out = gain(0.72, squash);
+    // Peaks the squash was too slow for are rounded off rather than cut flat, which would crackle
+    const round = ctx.createWaveShaper(), soft = (x) => Math.sign(x) * (Math.abs(x) < 0.75 ? Math.abs(x) : 0.75 + 0.23 * Math.tanh((Math.abs(x) - 0.75) / 0.23));
+    round.curve = Float32Array.from({ length: 4097 }, (_, n) => soft((n / 2048 - 1) * 2)); round.connect(ctx.destination); // (reads up to twice full loudness)
+    squash.connect(gain(0.5, round));
+    out = gain(FULL, squash);
     duck = ctx.createBiquadFilter(); duck.type = 'lowpass'; duck.frequency.value = 18000; duck.connect(out);
     music = gain(settings.music ? 0.62 : 0, duck);
     effects = gain(settings.effects ? 0.9 : 0, out);
@@ -283,18 +290,20 @@ export const createSound = (settings, given) => {
     wobbler = ctx.createOscillator(); wobbler.frequency.value = 5.6; wobbler.start();
   };
 
+  // A slow phone can be late with a note. Then it starts now, from silence: joining it partway is a click
+  const soon = (due) => Math.max(due, ctx.currentTime + 0.004);
   // One note on an instrument
-  const note = (to, when, name, pitch, seconds, vol, wail) => {
+  const note = (to, due, name, pitch, seconds, vol, wail) => {
     const kind = INSTRUMENTS[name], base = kind.bases.reduce((a, b) => (Math.abs(b - pitch) < Math.abs(a - pitch) ? b : a));
-    const f = kind.loop ? Math.round(hz(base)) : hz(base), wave = once(`${name}${base}`, () => buffer(tidy(kind.make(f), !kind.loop)));
+    const f = kind.loop ? Math.round(hz(base)) : hz(base), wave = once(`${name}${base}`, () => buffer(tidy(kind.make(f), !kind.loop))), when = soon(due);
     const source = ctx.createBufferSource(), level = ctx.createGain(), speed = hz(pitch) / f, [rise, fall, held, let_go] = kind.env || [0.002, 0.1, 1, 0.12], end = when + Math.max(seconds, rise + 0.01), peak = vol * kind.vol;
     source.buffer = wave; source.loop = !!kind.loop;
     source.playbackRate.setValueAtTime(speed * (kind.glide || 1), when);
     if (wail && seconds > 0.28) { source.playbackRate.setValueAtTime(speed * 0.72, when); source.playbackRate.linearRampToValueAtTime(speed * 1.1, when + 0.11); source.playbackRate.linearRampToValueAtTime(speed, when + 0.24); }
     else if (kind.glide) source.playbackRate.exponentialRampToValueAtTime(speed, when + 0.06);
-    if (kind.vibrato && seconds > 0.28) { const depth = ctx.createGain(); depth.gain.value = 0; depth.gain.setValueAtTime(0, when + 0.16); depth.gain.linearRampToValueAtTime(speed * kind.vibrato * 0.0595, when + 0.4); wobbler.connect(depth); depth.connect(source.playbackRate); source.onended = () => wobbler.disconnect(depth); }
+    if (kind.vibrato && seconds > 0.28) { const depth = ctx.createGain(); depth.gain.value = 0; depth.gain.setValueAtTime(0, when + 0.16); depth.gain.linearRampToValueAtTime(speed * kind.vibrato * 0.0595, when + 0.4); const from = wobbler; from.connect(depth); depth.connect(source.playbackRate); source.onended = () => from.disconnect(depth); }
     const g = level.gain, stop = kind.loop || kind.env ? end + let_go : when + wave.duration / speed;
-    g.setValueAtTime(0, when); g.linearRampToValueAtTime(peak, when + rise);
+    g.value = 0; g.setValueAtTime(0, when); g.linearRampToValueAtTime(peak, when + rise);
     if (kind.loop || kind.env) { const now = end - when < rise + fall ? peak + (peak * held - peak) * ((end - when - rise) / fall) : peak * held; g.linearRampToValueAtTime(now, Math.min(end, when + rise + fall)); g.setValueAtTime(now, end); g.linearRampToValueAtTime(0, stop); }
     if (kind.sweep) { const filter = ctx.createBiquadFilter(), [a, b, c, time] = kind.sweep; filter.type = 'lowpass'; filter.Q.value = 1.2; filter.frequency.setValueAtTime(a, when); filter.frequency.linearRampToValueAtTime(b, when + rise + 0.015); filter.frequency.exponentialRampToValueAtTime(c, when + rise + 0.015 + time); source.connect(filter); filter.connect(level); } else source.connect(level);
     level.connect(to); source.start(when); source.stop(stop + 0.02);
@@ -331,7 +340,7 @@ export const createSound = (settings, given) => {
   };
   const drop = (s, seconds) => { const g = s.bus.gain; g.cancelScheduledValues(ctx.currentTime); g.setTargetAtTime(0, ctx.currentTime, seconds / 3); setTimeout(() => s.bus.disconnect(), seconds * 1000 + 600); };
   let wanted = null;
-  const playSong = (name, { layer = 99, speed = 1, shift = 0, again = false, delay, from, fade = 0.25 } = {}) => {
+  const playSong = (name, { layer = 99, speed = 1, shift = 0, again = false, delay, from, fade = 0.25, quiet = false } = {}) => {
     wanted = name && { name, layer, speed, shift, from };
     if (!ctx) return;
     if (song && (song.name !== name || again)) { drop(song, fade); song = null; }
@@ -341,7 +350,7 @@ export const createSound = (settings, given) => {
     key = SONGS[name].key || 0;
     Object.assign(song, { layer, speed, shift });
     setLayers(song, fresh);
-    feed(ctx.currentTime + 0.2);
+    if (!quiet) feed(ctx.currentTime + 0.2);
   };
 
   const instead = (name) => {
@@ -383,17 +392,17 @@ export const createSound = (settings, given) => {
     note: (at, name, pitch, seconds, vol) => note(to, start + at, name, pitch + up, seconds, vol),
     drum: (at, name, vol) => drum(to, start + at, name, vol),
     tone: (at, { f, to: end = f, time, vol, wave = 'square', a = 0.004, low, wave2 }) => {
-      const o = ctx.createOscillator(), g = ctx.createGain(), t = start + at;
+      const o = ctx.createOscillator(), g = ctx.createGain(), t = soon(start + at);
       o.type = wave; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(end, t + time);
-      g.gain.setValueAtTime(LOW, t); g.gain.exponentialRampToValueAtTime(vol, t + a); g.gain.setValueAtTime(vol, t + Math.max(a, time * 0.5)); g.gain.exponentialRampToValueAtTime(LOW, t + time);
+      g.gain.value = 0; g.gain.setValueAtTime(LOW, t); g.gain.exponentialRampToValueAtTime(vol, t + a); g.gain.setValueAtTime(vol, t + Math.max(a, time * 0.5)); g.gain.exponentialRampToValueAtTime(LOW, t + time);
       if (wave2) { const shake = ctx.createOscillator(), much = gain(f * 0.12, o.frequency); shake.frequency.value = wave2; shake.connect(much); shake.start(t); shake.stop(t + time); } // a wobbling pitch
       if (low) { const l = ctx.createBiquadFilter(); l.type = 'lowpass'; l.frequency.value = low; o.connect(l); l.connect(g); } else o.connect(g);
       g.connect(to); o.start(t); o.stop(t + time + 0.02);
     },
     noise: (at, { type = 'bandpass', f, to: end = f, time, vol, q = 1, a = 0.004 }) => {
-      const n = ctx.createBufferSource(), l = ctx.createBiquadFilter(), g = ctx.createGain(), t = start + at;
+      const n = ctx.createBufferSource(), l = ctx.createBiquadFilter(), g = ctx.createGain(), t = soon(start + at);
       n.buffer = noises; n.loop = true; l.type = type; l.Q.value = q; l.frequency.setValueAtTime(f, t); l.frequency.exponentialRampToValueAtTime(end, t + time);
-      g.gain.setValueAtTime(LOW, t); g.gain.exponentialRampToValueAtTime(vol, t + a); g.gain.exponentialRampToValueAtTime(LOW, t + time);
+      g.gain.value = 0; g.gain.setValueAtTime(LOW, t); g.gain.exponentialRampToValueAtTime(vol, t + a); g.gain.exponentialRampToValueAtTime(LOW, t + time);
       n.connect(l); l.connect(g); g.connect(to); n.start(t, Math.random()); n.stop(t + time + 0.02);
     },
   });
@@ -403,7 +412,7 @@ export const createSound = (settings, given) => {
     if (now + delay - (last[name] ?? -9) < (QUIET[name] || 0.02)) return;
     last[name] = now + delay;
     const to = gain(vol * LEVELS[name], panned(pan, effects)); to.connect(gain(0.16, echo.effects));
-    EFFECTS[name](player(to, now + 0.005 + delay, key + (song?.shift || 0)), n);
+    EFFECTS[name](player(to, now + HEAD_START + delay, key + (song?.shift || 0)), n);
   };
   const moo = (cow, mood, { vol = 1, pan = 0, delay = 0 } = {}) => {
     if (!awake() || !settings.effects || vol < 0.05 || !VOICES[cow]) return;
@@ -412,7 +421,7 @@ export const createSound = (settings, given) => {
     const wave = once(`${cow} ${mood}`, () => buffer(voice(cow, mood))), source = ctx.createBufferSource(), to = gain(vol * 0.66, panned(pan, effects));
     last[mouth] = now + delay + wave.duration * 0.7;
     source.buffer = wave; source.playbackRate.value = 0.97 + Math.random() * 0.06;
-    source.connect(to); to.connect(gain(0.22, echo.effects)); source.start(now + delay);
+    source.connect(to); to.connect(gain(0.22, echo.effects)); source.start(now + HEAD_START + delay);
   };
   // A sound that keeps going, set again every frame: how loud, how fast
   const hold = (id, vol, speed = 1, pan = 0) => { // (several of the same: 'engine 1', 'engine 2')
@@ -435,14 +444,34 @@ export const createSound = (settings, given) => {
 
   // Making a sound for the first time takes a moment, so what a race needs is made ahead, bit by bit
   const chore = () => { const job = chores.shift(); if (job && ctx) job(); };
+  const wave = (on, base) => () => { const kind = INSTRUMENTS[on], f = kind.loop ? Math.round(hz(base)) : hz(base); once(`${on}${base}`, () => buffer(tidy(kind.make(f), !kind.loop))); };
+  const readyMenus = (cows) => { chores = [...['tap', 'marimba', 'bell'].flatMap((on) => INSTRUMENTS[on].bases.map((b) => wave(on, b))), ...['pick', 'go'].flatMap((mood) => cows.map((cow) => () => once(`${cow} ${mood}`, () => buffer(voice(cow, mood)))))]; };
   const readyUp = (name, cows) => {
-    const wave = (on, base) => () => { const kind = INSTRUMENTS[on], f = kind.loop ? Math.round(hz(base)) : hz(base); once(`${on}${base}`, () => buffer(tidy(kind.make(f), !kind.loop))); };
     chores = [() => once(`song ${name}`, () => scoreOf(name)), ...Object.values(SONGS[name].parts).filter((p) => p.on).flatMap((p) => INSTRUMENTS[p.on].bases.map((b) => wave(p.on, b))),
       ...Object.keys(DRUMS).map((d) => () => once(`drum ${d}`, () => buffer(tidy(DRUMS[d][0]())))), ...['hurt', 'taunt'].flatMap((mood) => cows.map((cow) => () => once(`${cow} ${mood}`, () => buffer(voice(cow, mood)))))];
   };
 
+  // After the page has been away, iPhones can leave the old sound system silent for good, even
+  // though it says it's running. So the next tap swaps in a new one, and the song carries on from
+  // where it was. The old one gets to finish the notes it already has
+  const renew = () => {
+    const Context = window.AudioContext || window.webkitAudioContext, old = ctx, was = song, left = was ? Math.max(0.05, Math.min(0.25, was.next - old.currentTime)) : 0;
+    let fresh;
+    try { fresh = new Context(); } catch { return; } // (the old one will have to do)
+    old.onstatechange = null; setTimeout(() => old.close().catch(() => {}), 400);
+    for (const name in loops) { try { loops[name].source.stop(); } catch { /* already over */ } delete loops[name]; }
+    for (const name in last) delete last[name];
+    ctx = fresh; song = special = passer = null; doubtful = false; moved = [0, performance.now()];
+    build(); api.adjust();
+    if (wanted) { playSong(wanted.name, { ...wanted, delay: left, quiet: true }); if (was?.name === wanted.name) song.step = was.step; }
+  };
+  const stuck = () => { // says it's running, but its clock stands still
+    if (ctx.currentTime !== moved[0]) moved = [ctx.currentTime, performance.now()];
+    else if (performance.now() - moved[1] > 700) doubtful = true;
+  };
+
   if (given) build();
-  return {
+  const api = {
     // Browsers only allow sound after a tap or a key, so this is called on every one
     wake(ready) {
       if (!ctx) {
@@ -450,11 +479,21 @@ export const createSound = (settings, given) => {
         if (!ready && !Context) return;
         try { ctx = ready || new Context(); build(); } catch { ctx = null; return; }
         if (wanted) playSong(wanted.name, wanted);
-      }
+      } else if (doubtful && (navigator.userActivation?.isActive ?? true)) renew();
+      if (asleep) { clearTimeout(asleep); asleep = 0; out.gain.setTargetAtTime(FULL, ctx.currentTime, 0.02); }
       if (ctx.state !== 'running') { asked = performance.now(); ctx.resume().catch(() => {}); }
-      if (!timer) timer = setInterval(() => { if (ctx.state !== 'running') return; feed(ctx.currentTime + 0.2); chore(); }, 30);
+      if (!timer) moved[1] = performance.now(), timer = setInterval(() => { if (ctx.state !== 'running') return; stuck(); feed(ctx.currentTime + 0.2); chore(); }, 30);
     },
-    sleep() { clearInterval(timer); timer = 0; for (const name in loops) hold(name, 0); ctx?.suspend().catch(() => {}); },
+    sleep(away) { // (away: the whole page is out of sight, so there may be no time left to fade)
+      clearInterval(timer); timer = 0;
+      if (!ctx) return;
+      if (away) doubtful = true;
+      for (const name in loops) hold(name, 0);
+      clearTimeout(asleep);
+      const old = ctx, rest = () => { old.suspend().catch(() => {}); };
+      out.gain.setTargetAtTime(0, ctx.currentTime, 0.012); asleep = setTimeout(rest, 90);
+      if (away) rest();
+    },
     // After a switch in the settings, or when the game is paused
     adjust(pausing = muffled) {
       muffled = pausing;
@@ -464,7 +503,7 @@ export const createSound = (settings, given) => {
       effects.gain.setTargetAtTime(settings.effects ? 0.9 : 0, now, 0.03);
       duck.frequency.setTargetAtTime(muffled ? 750 : 18000, now, 0.08);
     },
-    music: playSong, effect, moo, hold, readyUp,
+    music: playSong, effect, moo, hold, readyUp, readyMenus,
     tune(name) { key = SONGS[name].key || 0; }, // the key for effects before a song has begun
     instead, passBy,
     ring(vol) { ringing = vol; },
@@ -472,4 +511,5 @@ export const createSound = (settings, given) => {
     get state() { return { context: ctx?.state, song: song && { name: song.name, step: song.step, layer: song.layer, speed: song.speed, shift: song.shift }, special: special?.name, passer: passer && { vol: passer.vol, bend: passer.bend, shift: passer.shift, level: song?.level }, ringing, key, loops: Object.fromEntries(Object.entries(loops).map(([k, l]) => [k, +l.vol.toFixed(2)])), wanted }; },
     test: { feed, solo: (id) => { for (const k in song.parts) if (k !== id) song.parts[k].disconnect(); }, names: { songs: Object.keys(SONGS), effects: Object.keys(EFFECTS), cows: Object.keys(VOICES), moods: Object.keys(MOODS), loops: Object.keys(LOOPS), instruments: Object.keys(INSTRUMENTS) }, note: (...a) => note(effects, ...a) },
   };
+  return api;
 };

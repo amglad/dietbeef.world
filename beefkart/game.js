@@ -6,10 +6,10 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=42';
-import { createSound } from './sound.js?v=42';
-import { AROUND, EDGE, LENS, LETTERS, SPACE, STEP, TRACKS, buildTrack, clamp, newCanvas, randomFrom, turnTo } from './tracks.js?v=42';
-const VERSION = '?v=42'; // raise all six (here, the three lines above, sound.js and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=43';
+import { createSound } from './sound.js?v=43';
+import { AROUND, EDGE, LENS, LETTERS, SPACE, STEP, TRACKS, buildTrack, clamp, newCanvas, randomFrom, turnTo } from './tracks.js?v=43';
+const VERSION = '?v=43'; // raise all six (here, the three lines above, sound.js and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -860,7 +860,7 @@ export const mount = async (section) => {
   const enter = (to) => {
     mode = to; clock = 0; gear = false; keys.clear(); fingers.clear();
     sound.adjust(false); ticked = 0;
-    if (to === 'title') sound.music('title');
+    if (to === 'title') { sound.music('title'); sound.readyMenus(RACERS.map((r) => r.file)); }
     else if (to in MENU_LAYER) sound.music('menu', { layer: MENU_LAYER[to] });
     else if (to === 'loading' || to === 'ready') sound.music(null, { fade: 0.5 });
     if (to === 'ready') { sound.tune(track.id); sound.readyUp(track.id, field.map((k) => k.cow)); }
@@ -1040,7 +1040,7 @@ export const mount = async (section) => {
   // Browsers keep a page silent until the first tap or key
   for (const type of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(type, () => { if (running) sound.wake(); }, { capture: true, passive: true });
   addEventListener('blur', () => { if (running) pause(); });
-  document.addEventListener('visibilitychange', () => { if (!running) return; if (document.hidden) { pause(); sound.sleep(); } else sound.wake(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { if (running) pause(); sound.sleep(true); } else if (running) sound.wake(); });
 
   const steerYou = () => {
     const held = new Set(keys);
