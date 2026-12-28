@@ -1,7 +1,7 @@
 // ==== BEEFKART's sound: every instrument, effect and moo is made here, with no recordings ====
 // Works like a 16-bit console: short waves made up front, played back at different speeds,
 // through one shared echo. The songs themselves are in songs.js.
-import { SONGS, compile } from './songs.js?v=37'; // (raise this along with the others: see the top of game.js)
+import { SONGS, compile } from './songs.js?v=38'; // (raise this along with the others: see the top of game.js)
 
 const RATE = 32000, TAU = Math.PI * 2, LOW = 0.0001;
 const hz = (note) => 440 * 2 ** ((note - 69) / 12);
@@ -238,7 +238,7 @@ const EFFECTS = {
   herd: (p) => { run(p, [67, 67, 67, 72, 0, 67, 72], 0.09, 'brass', 0.5, 0.09); p.note(0.63, 'brass', 76, 0.4, 0.5); p.drum(0, 'm', 1); p.drum(0.27, 'm', 1); p.drum(0.63, 'm', 1); }, // the charge
   herdhit: (p) => { for (let n = 0; n < 5; n++) p.drum(n * 0.05, 'm', 1 - n * 0.12); p.noise(0, { f: 500, to: 180, time: 0.35, vol: 0.8 }); },
   // Things that happen on the tracks
-  thunder: (p) => { p.noise(0, { f: 3800, to: 500, time: 0.16, vol: 0.85, q: 0.5 }); for (let n = 0; n < 4; n++) p.noise(0.08 + n * 0.3 + Math.random() * 0.1, { type: 'lowpass', f: 620 - n * 80, to: 110, time: 2 - n * 0.2, vol: 1.3 - n * 0.2, q: 0.6, a: 0.05 }); },
+  thunder: (p) => { for (let n = 0; n < 4; n++) p.noise(0.08 + n * 0.3 + Math.random() * 0.1, { type: 'lowpass', f: 620 - n * 80, to: 110, time: 2 - n * 0.2, vol: 1.3 - n * 0.2, q: 0.6, a: 0.14 }); },
   rumbles: (p) => { for (let n = 0; n < 3; n++) p.noise(n * 0.3 + Math.random() * 0.1, { type: 'lowpass', f: 330, to: 100, time: 2, vol: 0.9 - n * 0.2, q: 0.6, a: 0.3 }); }, // far away
   powerdown: (p) => { p.tone(0.25, { f: 440, to: 28, time: 1.4, vol: 0.24, wave: 'sawtooth', low: 1600 }); p.tone(0.25, { f: 223, to: 20, time: 1.5, vol: 0.16 }); p.drum(0.2, 'm', 0.9); },
   shutter: (p) => { for (let n = 0; n < 12; n++) { p.noise(n * 0.075, { f: 1500 + (n % 2) * 500, to: 900, time: 0.05, vol: 0.5, q: 3 }); p.tone(n * 0.075, { f: 190 + n * 9, time: 0.035, vol: 0.1 }); } p.drum(0.93, 'k', 1); p.note(0.93, 'bell', 76, 0.4, 0.3); },
@@ -256,7 +256,7 @@ const EFFECTS = {
   warp: (p) => { p.tone(0, { f: 300, to: 1500, time: 0.3, vol: 0.14 }); p.note(0.2, 'bell', 91, 0.4, 0.3); },
 };
 const LEVELS = { // evens them out: how loud each one should be in the game
-  tick: 6.84, move: 4.57, pick: 1.78, back: 2.88, nope: 1.19, on: 0.7, off: 0.76, erase: 1.05, start: 0.68, pause: 0.62, resume: 0.58, tally: 0.81, pop: 4.62, hop: 2.07, land: 1.58, charged: 1.58, boost: 2.54, bump: 1.62, crash: 1.78, putback: 0.63, box: 0.98, spin: 0.95, got: 1.7, milk: 1.05, milkhit: 1.19, patty: 3.8, pattyhit: 1.86, sauce: 1.84, lasso: 1.4, lassohit: 2.19, cowbell: 0.98, bellhit: 1.36, herd: 0.76, herdhit: 0.58, thunder: 2.09, rumbles: 2.24, powerdown: 0.64, shutter: 0.9, vent: 1.4, launch: 1.64, beef: 1.0, dinner: 0.63, reach: 1.57, served: 1.08, comet: 0.97, impact: 0.88, shower: 0.72, falling: 1.14, rescue: 2.45, warp: 1.23, count: 1.07, green: 1.38, lap: 0.73, final: 0.91, finish: 1.33, wrong: 1.16, record: 0.66, trophy: 0.66, smash: 1.6, squish: 1.6, splash: 1.6,
+  tick: 6.84, move: 4.57, pick: 1.78, back: 2.88, nope: 1.19, on: 0.7, off: 0.76, erase: 1.05, start: 0.68, pause: 0.62, resume: 0.58, tally: 0.81, pop: 4.62, hop: 2.07, land: 1.58, charged: 1.58, boost: 1.52, bump: 1.62, crash: 1.78, putback: 0.63, box: 0.98, spin: 0.95, got: 1.7, milk: 1.05, milkhit: 1.19, patty: 3.8, pattyhit: 1.86, sauce: 1.84, lasso: 1.4, lassohit: 2.19, cowbell: 0.98, bellhit: 1.36, herd: 0.76, herdhit: 0.58, thunder: 2.09, rumbles: 2.24, powerdown: 0.64, shutter: 0.9, vent: 1.4, launch: 1.64, beef: 1.0, dinner: 0.63, reach: 1.57, served: 1.08, comet: 0.97, impact: 0.88, shower: 0.72, falling: 1.14, rescue: 2.45, warp: 1.23, count: 1.07, green: 1.38, lap: 0.73, final: 0.91, finish: 1.33, wrong: 1.16, record: 0.66, trophy: 0.66, smash: 1.6, squish: 1.6, splash: 1.6,
 };
 const QUIET = { spin: 0.03, bump: 0.12, crash: 0.2, box: 0.05, pop: 0.05, land: 0.1 }; // the least time between two of the same, in seconds
 

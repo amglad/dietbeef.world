@@ -20,7 +20,7 @@
 export const SONGS = {
   // The home screen: an easygoing shuffle for a brass section
   title: {
-    bpm: 124, shuffle: 0.6, gain: 1.25, order: ['A', 'A2', 'B', 'A2'], loop: 0,
+    bpm: 127, shuffle: 0.6, gain: 1.25, order: ['A', 'A2', 'B', 'A2'], loop: 0,
     parts: {
       lead: { on: 'brass', vol: 0.5, echo: 0.25 }, low: { on: 'brass', vol: 0.31, pan: -0.35, play: 'harmony' },
       comp: { on: 'uke', vol: 0.51, pan: 0.4, play: 'chord' }, keys: { on: 'epiano', vol: 0.36, pan: -0.3, play: 'chord' },
@@ -40,7 +40,7 @@ export const SONGS = {
   // The menus: one cool little groove that starts with a kalimba, a bass and a finger snap,
   // and fills up on the way to a race
   menu: {
-    bpm: 106, swing: 0.6, key: 5, gain: 1.0, order: ['A', 'A', 'B', 'A', 'A', 'B2'], loop: 0,
+    bpm: 110, swing: 0.6, key: 5, gain: 1.0, order: ['A', 'A', 'B', 'A', 'A', 'B2'], loop: 0,
     parts: {
       lead: { on: 'kalimba', vol: 0.62, echo: 0.4 }, bass: { on: 'sub', vol: 0.50, play: 'bass' }, snaps: { vol: 0.95, play: 'drums', echo: 0.2 },
       drops: { vol: 1.00, play: 'drums', layer: 1, pan: 0.4, echo: 0.5 }, keys: { on: 'epiano', vol: 0.53, pan: -0.3, play: 'chord', layer: 1, echo: 0.2 },
@@ -140,13 +140,13 @@ export const SONGS = {
 
   // Finishing well. First place gets all of it, second and third a smaller band
   win: {
-    bpm: 112, shuffle: 0.58, gain: 1.25, order: ['I', 'A'], loop: 1,
+    bpm: 117, shuffle: 0.58, gain: 1.25, order: ['I', 'A'], loop: 1,
     parts: {
       lead: { on: 'brass', vol: 0.55, echo: 0.25 }, low: { on: 'brass', vol: 0.37, pan: -0.35, play: 'harmony', layer: 3 }, strings: { on: 'strings', vol: 0.41, pan: 0.2, play: 'chord', layer: 2 },
       comp: { on: 'uke', vol: 0.51, pan: 0.4, play: 'chord' }, bass: { on: 'upright', vol: 0.7, play: 'bass' }, drums: { vol: 0.5, play: 'drums' },
     },
     patterns: { low: 'lead', strings: 'x---------------', comp: '....x.......x...', bass: 'R.......5.......', drums: { k: 'x.......x.......', c: '....x.......x...', t: 'o...o...o...o...' } },
-    I: { chords: 'Ab Bb | C', comp: null, drums: null, bass: 'R.......R.......', lead: 'C5/4 Eb5/4 D5/4 F5/4 | G5/12 -/4' },
+    I: { chords: 'Ab Bb | C', comp: null, drums: null, bass: 'R.......R.......|R--.............', strings: 'x-------x-------|x-------........', lead: 'C5/4 Eb5/4 D5/4 F5/4 | G5/8 -/8' }, // (then a breath)
     A: { chords: 'C | F/C | Am7 | G | C | F | Ab Bb | C',
       lead: 'E5/6 D5/2 C5/4 G4/4 | A4/6 C5/2 F5/8 | E5/6 D5/2 C5/4 E5/4 | D5/12 -/4 | E5/6 F5/2 G5/4 C6/4 | A5/6 G5/2 F5/8 | Eb5/4 C5/4 F5/4 D5/4 | C5/12 -/4' },
   },
@@ -169,7 +169,7 @@ export const SONGS = {
       cry: { on: 'strings', vol: 0.34, play: 'chord', layer: 2 }, drums: { vol: 0.42, play: 'drums' },
     },
     patterns: { bass: 'R.......5.......', comp: '....x.......x...', cry: 'x---------------', drums: { k: 'x.......x.......', r: '....x.......x...' } },
-    I: { chords: 'Cm | Cm', bass: null, comp: null, cry: null, drums: null, horn: 'Eb4/3 -/1 D4/3 -/1 Db4/3 -/1 C4/4 | C4/10 -/6' },
+    I: { chords: 'Cm | Cm', bass: null, comp: null, cry: null, drums: null, horn: 'Eb4/3 -/1 D4/3 -/1 Db4/3 -/1 C4/12 | -/8' },
     A: { chords: 'Cm | Fm | G7 | Cm | Ab | Fm | G7 | Cm',
       lead: 'G4/4 C5/4 Eb5/6 D5/2 | C5/4 Ab4/4 F4/8 | B4/4 D5/4 F5/6 Eb5/2 | D5/4 C5/4 G4/8 | C5/4 Eb5/4 Ab5/6 G5/2 | F5/4 C5/4 Ab4/8 | G4/4 B4/4 D5/4 F5/4 | Eb5/4 C5/4 C5/4 -/4',
       horn: '-/16 | -/16 | -/16 | -/8 G3/4 Eb3/4 | -/16 | -/16 | -/16 | -/8 C3/6 -/2' },
@@ -233,8 +233,8 @@ export const compile = (song) => {
       } else {
         const lines = bars(pattern), letter = (s) => (s < count * 16 ? lines[Math.floor(s / 16) % lines.length][s % 16] : '.');
         for (let s = 0; s < count * 16; s++) {
-          const c = letter(s);
-          if (c === '.' || c === '-') continue;
+          const c = letter(s), changed = play === 'chord' && c === '-' && chordAt(s) !== chordAt(s - 1); // (held into a new chord: play that one)
+          if (c === '.' || (c === '-' && !changed)) continue;
           let long = 1;
           while (letter(s + long) === '-' && chordAt(s + long) === chordAt(s)) long++;
           const chord = chordAt(s);

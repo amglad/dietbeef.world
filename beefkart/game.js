@@ -6,10 +6,10 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=37';
-import { createSound } from './sound.js?v=37';
-import { AROUND, EDGE, LENS, LETTERS, SPACE, STEP, TRACKS, buildTrack, clamp, newCanvas, randomFrom, turnTo } from './tracks.js?v=37';
-const VERSION = '?v=37'; // raise all six (here, the three lines above, sound.js and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=38';
+import { createSound } from './sound.js?v=38';
+import { AROUND, EDGE, LENS, LETTERS, SPACE, STEP, TRACKS, buildTrack, clamp, newCanvas, randomFrom, turnTo } from './tracks.js?v=38';
+const VERSION = '?v=38'; // raise all six (here, the three lines above, sound.js and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -1046,7 +1046,7 @@ export const mount = async (section) => {
   // The song for how it went: the better, the grander. The worse, the sadder
   const cheer = () => {
     const alone = field.length < 2, place = alone ? (record.place < 0 ? 5 : record.place ? 2 : 0) : order.indexOf(you);
-    const [song, how] = [['win', { layer: 3 }], ['win', { layer: 2 }], ['win', { layer: 2, speed: 0.95, shift: -2 }], ['win', { layer: 1, speed: 0.9, shift: -4 }], ['lose', { layer: 1, speed: 1.12, shift: 2 }], ['lose', { layer: 1 }], ['lose', { layer: 2, speed: 0.94, shift: -1 }], ['lose', { layer: 2, speed: 0.86, shift: -3 }]][place];
+    const [song, how] = [['win', { layer: 3 }], ['win', { layer: 2 }], ['win', { layer: 2, speed: 0.95, shift: -2 }], ['win', { layer: 1, speed: 0.9, shift: -4 }], ['lose', { layer: 1, speed: 1.15, shift: 2 }], ['lose', { layer: 1, speed: 1.05 }], ['lose', { layer: 2, speed: 0.99, shift: -1 }], ['lose', { layer: 2, speed: 0.93, shift: -3 }]][place];
     tap('finish');
     if (alone && !record.place) sound.effect('record', { delay: 0.25 });
     speak(you, place < 3 ? 'win' : place < 4 ? 'moo' : 'lose', { delay: 0.2 });
