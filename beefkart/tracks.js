@@ -504,28 +504,47 @@ const cookoutHorizon = () => { // the garden on a sunny day: a white fence, with
   return canvas;
 };
 
-// Everything on the table. dish = what's painted on the wood (with its size, and the
-// second size for long ones), food = what stands on it: picture, spot, scale, and how
-// much of it is solid. One big thing to each part of the track, with bare table around it
-const SPREAD = [
-  // A cutting board pushed in from the edge of the table, inside the first dip
-  { x: 1020, y: 262, dish: 'board', r: 104, r2: 196, food: [['steak', 0, -92, 1.7, 52], ['steak', 0, 84, 1.7, 52]] },
-  // Along the start
-  { x: 468, y: 520, dish: 'plate', r: 92, food: [['chips', 0, 0, 1.35, 56]] },
-  { x: 462, y: 985, food: [['basket', 0, 0, 1.6, 0]], solid: [[-57, 0, 57], [57, 0, 57], [0, 0, 68]], angle: 1.45 },
-  { x: 478, y: 1420, dish: 'platter', r: 92, r2: 150, angle: 0, food: [['cob', 0, -76, 1.35, 38], ['cob', 6, 0, 1.35, 38], ['cob', -4, 74, 1.35, 38]] },
-  // Between the dip and the way to the hairpin
-  { x: 1010, y: 794, dish: 'plate', r: 76, food: [['hotdog', 0, 0, 1.35, 40]] },
-  { x: 1560, y: 465, dish: 'plate', r: 112, food: [['fruit', 0, 0, 1.45, 76]] },
-  // In the middle of the hairpin
-  { x: 985, y: 1122, food: [['pitcher', 0, 0, 1.6, 46]] },
-  { x: 1560, y: 1062, dish: 'platter', r: 138, r2: 86, angle: 0, food: [['ribs', 0, 0, 1.3, 50]] },
-  // Between the hairpin and the way home
-  { x: 770, y: 1490, dish: 'plate', r: 94, food: [['melon', 0, 0, 1.3, 42]] },
-  { x: 1520, y: 1510, dish: 'plate', r: 116, food: [['burger', 0, 0, 1.9, 62]] },
-  { x: 1034, y: 1850, food: [['ketchup', -34, 0, 1.4, 30], ['mustard', 34, 8, 1.4, 30]] },
+// The table is set for a real meal. Guests sit at its edges, each with a plate, a napkin, a
+// fork on the left, a knife and spoon on the right, and a drink. What they share is between
+// them, a course to each part of the track: drinks and the basket along the start, sweet
+// things in the first loop, condiments in the hairpin, and what's off the grill in the last loop
+const GUESTS = [ // where their plate is, which way they face, and what they're having
+  { x: 1000, y: 232, face: TAU / 4, r: 104, food: ['burger', 1.4, 46], drink: ['soda', 1.0, 22] },
+  { x: 1868, y: 1050, face: TAU / 2, r: 92, food: ['hotdog', 1.4, 42], drink: ['party', 1.0, 23] },
+  { x: 1034, y: 1862, face: -TAU / 4, r: 96, food: ['steak', 1.6, 50], drink: ['soda', 1.0, 22, -14] },
 ];
-const NAPKINS = [[655, 1560, 0.1], [630, 640, -0.12]];
+// Shared things. dish = what's painted on the wood (with its size, and the second size for long
+// ones), food = what stands there: picture, spot, scale, and how much of it is solid
+const SPREAD = [
+  // Something to drink: a pitcher, with cups to fill and a cola for whoever doesn't want lemonade
+  { x: 480, y: 545, food: [['pitcher', 0, -20, 1.6, 46], ['party', -86, 44, 1.0, 23], ['party', -40, 82, 1.0, 23], ['soda', 92, 50, 1.1, 24]] },
+  { x: 470, y: 975, food: [['basket', 0, 0, 1.6, 0]], solid: [[-57, 0, 57], [57, 0, 57], [0, 0, 68]], angle: 1.45 },
+  { x: 486, y: 1300, dish: 'plate', r: 104, food: [['melon', -34, -26, 1.1, 34], ['melon', 34, 28, 1.1, 34]] },
+  { x: 490, y: 1590, dish: 'platter', r: 146, r2: 84, angle: 0, food: [['cob', -62, 0, 1.3, 36], ['cob', 4, 6, 1.3, 36], ['cob', 66, -4, 1.3, 36]] },
+  // Fruit and pie
+  { x: 1604, y: 425, dish: 'plate', r: 106, food: [['fruit', 0, 0, 1.45, 76]] },
+  { x: 1580, y: 660, dish: 'plate', r: 88, food: [['pie', 0, 0, 1.15, 46]] },
+  // Hot dogs, on the way from one to the other
+  { x: 716, y: 770, dish: 'platter', r: 108, r2: 72, angle: 0.3, food: [['hotdog', -34, 0, 1.2, 34], ['hotdog', 38, 0, 1.2, 34]] },
+  // Condiments, where everybody can reach them, next to the ribs
+  { x: 1010, y: 1116, food: [['ketchup', -32, 4, 1.2, 26], ['mustard', 30, -10, 1.2, 26], ['shaker', 78, 18, 1.0, 20]] },
+  { x: 1440, y: 1082, dish: 'platter', r: 128, r2: 74, angle: -0.08, food: [['ribs', 0, 0, 1.3, 50]] },
+  // Chips and more burgers
+  { x: 772, y: 1470, dish: 'plate', r: 88, food: [['chips', 0, 0, 1.35, 56]] },
+  { x: 1090, y: 1440, dish: 'platter', r: 118, r2: 66, angle: 0, food: [['burger', -50, 0, 1.0, 34], ['burger', 48, 0, 1.0, 34]] },
+  // Steaks, resting on the cutting board
+  { x: 1570, y: 1545, dish: 'board', r: 186, r2: 112, food: [['steak', -74, 6, 1.7, 52], ['steak', 78, -6, 1.7, 52]] },
+];
+const SILVERWARE = [[1706, 662, 1.4, 2, 1.2], [1560, 1698, 0, 1, 1.5]]; // for the pie and the steaks: spot, direction, which (0 fork, 1 knife, 2 spoon), scale
+const NAPKINS = [];
+for (const { x, y, face, r, food: [name, scale, room], drink } of GUESTS) {
+  const at = (right, on) => [x - Math.sin(face) * right + Math.cos(face) * on, y + Math.cos(face) * right + Math.sin(face) * on];
+  SPREAD.push({ x, y, dish: 'plate', r, food: [[name, 0, 0, scale, room]] });
+  const near = drink[3] ?? 30, [dx, dy] = at(r + near, r + 18 + Math.min(0, near) / 2); // (closer in, where the road is)
+  SPREAD.push({ x: dx, y: dy, food: [[drink[0], 0, 0, drink[1], drink[2]]] });
+  NAPKINS.push([...at(-r - 46, -6), face + TAU / 4]);
+  SILVERWARE.push([...at(-r - 46, -6), face, 0, 1.15], [...at(r + 24, -14), face, 1, 1.15], [...at(r + 54, -14), face, 2, 1.15]);
+}
 const SAUCES = [ // puddles on the road that make karts slide: part of a lap, side, size, sauce
   [0.274, -0.62, 25, 'ketchup'], [0.798, 0.62, 25, 'mustard'],
 ];
@@ -552,26 +571,19 @@ const COOKOUT = {
   dust: ['#f8f0e8', '#e89890', '#d8c8b8'], clods: ['#f8f0e8', '#c83840', '#e89890'],
   sky: ['#3088e0', '#4098e8', '#50a8f0', '#68b8f0', '#80c8f8', '#98d8f8', '#b0e0f8', '#c8e8f8', '#d8f0f8'],
   hills: cookoutHorizon, clouds: () => paintClouds(),
-  furnish(t, { place, outsides, road }) {
-    const { N, beside, solids, offTrack } = t, random = randomFrom(44);
+  furnish(t, { place, road }) {
+    const { N, beside, solids } = t, random = randomFrom(44);
     t.slicks = SAUCES.map(([part, side, r, sauce]) => ({ ...beside(part * N, side * t.pathAt(part * N).half), r, sauce }));
     for (const { x, y, angle = 0, food, solid = [] } of SPREAD) {
       const cos = Math.cos(angle), sin = Math.sin(angle), at = (a, b) => [x + a * cos - b * sin, y + a * sin + b * cos];
       food.forEach(([name, a, b, scale, room], k) => place(name, ...at(a, b), { scale, angle: name === 'basket' ? angle - TAU / 4 : k * 0.7 + x, solid: room }));
       for (const [a, b, r] of solid) { const [sx, sy] = at(a, b); solids.push({ x: sx, y: sy, r }); }
     }
-    // Paper cups mark the outside of the corners
-    outsides(0.0045, 17, 40, (x, y) => place('party', x, y, { scale: 0.62, solid: 11 }));
-    // Ants, on their way to the steaks
-    for (let k = 0; k < 9; k++) place('ant', 716 + k * 21, 118 + k * 5 + Math.sin(k * 0.7) * 10, { scale: 0.5, angle: 0.24 });
-    // Signs on the outside of the sharp turns
-    let last = -99;
-    for (let k = 0; k < N; k++) if (Math.abs(t.path[k].bend) > 0.0056 && Math.abs(t.path[(k + N - 1) % N].bend) <= 0.0056 && k - last > 26) {
-      const m = Math.sign(t.path[k].bend), spots = [8, 4, 12, 0, 16].map((j) => beside(k + j, -m * (road + 46))), spot = spots.find(({ x, y }) => Math.abs(offTrack(x, y)) > road + 40 && t.things.every((o) => Math.hypot(o.x - x, o.y - y) > (o.name === 'party' ? 34 : 90)));
-      if (!spot) continue;
-      last = k;
-      place(m > 0 ? 'turn-right' : 'turn-left', spot.x, spot.y, { scale: 0.8, solid: 12 });
-    }
+    // Ants, on their way to the pie
+    for (let k = 0; k < 9; k++) place('ant', 1240 + k * 24, 762 - k * 6 + Math.sin(k * 0.7) * 8, { scale: 0.5, angle: -0.24 });
+    // The hairpin is easier to read with a sign at the end of it
+    const turn = t.path.reduce((most, p, k) => (Math.abs(p.bend) > Math.abs(t.path[most].bend) ? k : most), 0), spot = beside(turn - 14, t.path[turn].bend > 0 ? -road - 44 : road + 44);
+    place(t.path[turn].bend > 0 ? 'turn-right' : 'turn-left', spot.x, spot.y, { scale: 0.8, solid: 12 });
     t.drops = COURSES.map(([part, side, what]) => { const [name, scale, r, grip] = SERVED[what]; return { at: Math.round(part * N), plan: side, name, scale, r, grip }; });
     // A crowd at the start line
     for (const m of [-1, 1]) for (let k = 0; k < 5; k++) {
@@ -614,8 +626,7 @@ const COOKOUT = {
       panel(x + 4, y + 6, 40, 56, a, () => dark);
       panel(x, y, 40, 56, a, (u, v) => (Math.abs(u) > 38 || Math.abs(v) > 54 || Math.abs(u) < 1.5 ? fold : Math.abs(v) > 40 && Math.abs(v) < 46 ? blue : paper));
     }
-    // The track: a long checkered cloth with a white hem. In the corners, plastic forks,
-    // knives and spoons lie along its edge
+    // The track: a long checkered cloth with a white hem
     const cloth = [ink('#f8f4ec'), ink('#ec9890'), ink('#d84448')], hem = ink('#f8f8f8'), stitch = ink('#d04048');
     const check = (x, y) => (Math.floor(x / 48) & 1) + (Math.floor(y / 48) & 1);
     const plastic = ink('#f8f8f8'), dull = ink('#c0c8dc'), line = ink('#606c94');
@@ -626,15 +637,13 @@ const COOKOUT = {
       const tines = u > 92 && w < 11 && Math.min(Math.abs(w - 3.6), 9) < 1.7 ? -1 : 9; // fork
       return Math.max(Math.min(3.6 - w, u - 40, 80 - u), handle, Math.min(11 - w - Math.max(0, 80 - u) * 0.7, u - 66, 118 - u, tines));
     };
-    const long = 160, laid = Array.from({ length: Math.floor(path.length * STEP / long) }, (_, k) => path[Math.round((k + 0.4) * long / STEP)].bend); // (one piece for each stretch this long)
-    along(R + 60, (x, y, side, far, p) => {
-      const d = Math.abs(side) - p.half + R, k = Math.floor(far / long), u = far - k * long, v = d - R - 18, bend = laid[k] || 0;
-      if (Math.abs(bend) > 0.0028 && side * bend < 0) { // (the outside of the corner)
-        const inside = cutlery(u, v, k % 3);
-        if (inside > 1.7) return (v > 2 && inside < 4) || (u > 8 && u < 58 && Math.abs(v) < 1.3) ? dull : plastic; // (shaded on one side, with a groove down the handle)
-        if (inside > 0) return line;
-        if (d > R + 4 && cutlery(u - 3, v - 4, k % 3) > 0) return dark;
-      }
+    for (const [cx, cy, angle, kind, scale] of SILVERWARE) {
+      const lay = (paint) => (u, v) => paint(cutlery(u / scale + 60, v / scale, kind), u / scale + 60, v / scale);
+      panel(cx + 5, cy + 7, 72 * scale, 16 * scale, angle, lay((inside) => (inside > 0 ? dark : undefined)));
+      panel(cx, cy, 72 * scale, 16 * scale, angle, lay((inside, u, v) => (inside > 1.4 ? ((v > 2 && inside < 3.6) || (u > 8 && u < 58 && Math.abs(v) < 1.2) ? dull : plastic) : inside > 0 ? line : undefined))); // (shaded on one side, with a groove down the handle)
+    }
+    along(R + 40, (x, y, side, far, p) => {
+      const d = Math.abs(side) - p.half + R;
       if (d < R - 6) return cloth[check(x, y)];
       if (d < R + 3) return d > R - 3 && d < R - 0.5 && far % 16 < 9 ? stitch : hem;
       return d < R + 7 ? dark : undefined;
