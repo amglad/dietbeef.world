@@ -6,10 +6,10 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=54';
-import { createSound } from './sound.js?v=54';
-import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, buildTrack, clamp, newCanvas, randomFrom, turnTo } from './tracks.js?v=54';
-const VERSION = '?v=54'; // raise all six (here, the three lines above, sound.js and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=55';
+import { createSound } from './sound.js?v=55';
+import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, putBack, randomFrom, turnTo } from './tracks.js?v=55';
+const VERSION = '?v=55'; // raise all six (here, the three lines above, sound.js and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -134,6 +134,8 @@ export const mount = async (section) => {
     for (const b of track.beefs || []) b.sway = b.swing = 0;
     // Picnic Park's last lap. (In a race, each thing lands on either side. In a time
     // trial they're always the same, to keep it fair)
+    for (const d of [...track.craters].reverse()) putBack(track, d.was);
+    track.craters.length = 0;
     for (const d of track.drops || []) { d.side = d.plan * (field.length > 1 && Math.abs(d.plan) < 1 && Math.random() < 0.5 ? -1 : 1); Object.assign(d, track.beside(d.at, d.side * pathAt(d.at).half), { time: -1, gone: false }); }
   };
   // Giant hands come down and set the table while you race on it
@@ -145,12 +147,13 @@ export const mount = async (section) => {
     hear('smash', d);
     for (let n = 0; n < 26; n++) bits.push({ x: d.x, y: d.y, up: 8 + Math.random() * 20, rise: 40 + Math.random() * 70, vx: k.vx * 0.7 + (Math.random() - 0.5) * 160, vy: k.vy * 0.7 + (Math.random() - 0.5) * 160, life: 0.5 + Math.random() * 0.4, size: 2 + Math.random() * 2.5, color: ['#f8f8f8', '#d83028', '#e6bc50', '#70c83c'][n % 4] });
   };
-  // Milky Way Raceway's last lap: a shower of milk comets. The ones aimed at the road
-  // leave craters, and others streak past it into space
+  // Milky Way Raceway's last lap: a shower of meatballs. The ones aimed at the road go
+  // right through it and leave a hole, and others streak past it into space
   let shower = [], nextStreak = 0;
   const splash = (d) => {
     hear('impact', d, 900);
-    for (let n = 0; n < 34; n++) { const a = n / 34 * TAU, fast = 40 + Math.random() * 70; bits.push({ x: d.x + Math.cos(a) * d.r * 0.6, y: d.y + Math.sin(a) * d.r * 0.6, up: 2, rise: 50 + Math.random() * 90, vx: Math.cos(a) * fast, vy: Math.sin(a) * fast, life: 0.5 + Math.random() * 0.4, size: 2 + Math.random() * 2.6, color: ['#f8f8f8', '#a8dcf8', '#f8f8f8', '#f8b0d0'][n % 4] }); }
+    d.was = breakOff(track, d); track.craters.push(d);
+    for (let n = 0; n < 40; n++) { const a = n / 34 * TAU, fast = 40 + Math.random() * 70; bits.push({ x: d.x + Math.cos(a) * d.r * 0.6, y: d.y + Math.sin(a) * d.r * 0.6, up: 2, rise: 50 + Math.random() * 90, vx: Math.cos(a) * fast, vy: Math.sin(a) * fast, life: 0.5 + Math.random() * 0.4, size: 2 + Math.random() * (n % 4 ? 2.6 : 4.5), color: ['#f8f0e0', '#e06030', '#a0d4f8', '#a4583c', '#f8acc6'][n % 5] }); }
   };
   const streaks = (dt) => {
     if (!track.space) return;
@@ -171,15 +174,15 @@ export const mount = async (section) => {
       if (d.time < 0) {
         if (you.at < come + d.at || you.done) continue;
         d.time = 0;
+        if (d.comet) d.missed = field.filter((k) => k !== you && Math.random() < 0.13); // (now and then someone isn't looking)
         if (d === track.drops[0]) tap(d.comet ? 'shower' : 'dinner');
         hear(d.comet ? 'comet' : 'reach', d, 1500);
         if (d === track.drops[0] && !d.comet) say('DINNER IS SERVED!', '#f8d838', tall() ? 1 : 2);
       }
       const before = d.time;
       d.time += dt;
-      if (d.comet) { // (hitting one is like hitting spilled milk, but it doesn't go away)
+      if (d.comet) {
         if (before < DOWN && landed(d)) splash(d);
-        if (landed(d)) for (const k of field) if (k.up < 5 && Math.hypot(k.x - d.x, k.y - d.y) < d.r + 2) spinOut(k, MILK);
       } else if (before < DOWN && d.time >= DOWN) {
         hear('served', d, 900);
         for (let n = 0; n < 16; n++) { const a = n / 16 * TAU; bits.push({ x: d.x + Math.cos(a) * d.r, y: d.y + Math.sin(a) * d.r, up: 1, rise: 14 + Math.random() * 16, vx: Math.cos(a) * 60, vy: Math.sin(a) * 60, life: 0.35 + Math.random() * 0.2, size: 2.4, color: track.dust[n % 3] }); }
@@ -452,8 +455,19 @@ export const mount = async (section) => {
   // Down in the tunnel or up on the street, and how far below the street that is
   const settle = (o, was = o.low) => { o.low = track.isLow(o.x, o.y, was); o.z = o.low ? track.depthAt(o.x, o.y) : 0; };
   const level2 = (a, b) => Boolean(a.low) === Boolean(b.low) || Math.abs((a.z || 0) - (b.z || 0)) < 30; // on the same level, so they can meet
+  // The holes the meatballs leave
+  const holeAt = (x, y) => track.craters.find((c) => Math.hypot(x - c.x, y - c.y) < jagged(c, Math.atan2(y - c.y, x - c.x))) || null;
+  const dodge = (k, lane, ahead, room, human = false) => { // this lane, or as near to it as leaves room beside any hole coming up
+    for (const c of track.drops || []) {
+      const far = c.at - ((k.at % N) + N) % N;
+      if (!c.comet || c.time < 0 || far < -7 || far > ahead || (human && c.missed.includes(k))) continue;
+      const { half } = pathAt(c.at), m = Math.sign(c.side), open = Math.abs(c.side) * half - c.r * 1.1; // (from here to the other edge)
+      lane = m * Math.min(m * lane, Math.max(open - room, (open - half) / 2));
+    }
+    return lane;
+  };
   const setBack = (k) => { // onto the track, where it last was, dropped from a little way up
-    const q = lineAt(k, 0), m = aside(k, q);
+    const q = lineAt(k, 0), m = dodge(k, aside(k, q), 12, 24);
     Object.assign(k, { x: q.x - Math.sin(q.angle) * m, y: q.y + Math.cos(q.angle) * m, angle: q.angle, vx: 0, vy: 0, stuck: 0, up: 26, rise: 0, drift: 0, boost: 0 });
     settle(k, track.roofed(((k.at % N) + N) % N));
   };
@@ -564,7 +578,7 @@ export const mount = async (section) => {
   // Running with the herd: carried along the middle of the track
   const stampede = (k, dt) => {
     k.herd = Math.max(0.001, k.herd - dt);
-    const q = lineAt(k, 10), fast = Math.min(topSpeed * 1.5, Math.hypot(k.vx, k.vy) + 700 * dt), m = aside(k, q, 10);
+    const q = lineAt(k, 10), fast = Math.min(topSpeed * 1.5, Math.hypot(k.vx, k.vy) + 700 * dt), m = dodge(k, aside(k, q, 10), 50, 16);
     k.angle = turnTo(k.angle + turnTo(Math.atan2(q.y + Math.cos(q.angle) * m - k.y, q.x - Math.sin(q.angle) * m - k.x) - k.angle) * Math.min(1, dt * 8));
     k.vx = Math.cos(k.angle) * fast; k.vy = Math.sin(k.angle) * fast;
     k.x += k.vx * dt; k.y += k.vy * dt;
@@ -577,7 +591,7 @@ export const mount = async (section) => {
     // take over. If that's a long way off, a gentle bend will do.
     const eased = k.late > (track.fall && level.engine > 1 ? 5 : 2), room = Math.round(46 * Math.max(1, level.engine)), bend = (from, to) => { let most = 0; for (let j = from; j < to; j++) most = Math.max(most, Math.abs(lineAt(k, j).bend)); return most; };
     const curvy = eased && k.late > 3 && !track.fall, safe = curvy ? bend(-2, 16) < 0.0045 && bend(16, 32) < 0.0075 : eased ? bend(-2, 16) < 0.0035 && bend(16, 40) < 0.0056 : bend(-2, room) < (track.fall ? 0.0022 : 0.0027);
-    const blocked = k.late < 4 && storm.open && track.drops?.some((d) => !d.gone && Math.abs(d.side) < 1 && d.at - k.at % N > 0 && d.at - k.at % N < room); // (nor right in front of something)
+    const blocked = k.late < 4 && storm.open && track.drops?.some((d) => !d.gone && Math.abs(d.side) < 1 && d.at - k.at % N > (d.comet ? -8 : 0) && d.at - k.at % N < (d.comet ? 20 : room)); // (nor right in front of something)
     if (!safe || blocked || lineAt(k, 0).split || lineAt(k, 30).split || skirt(k, k.at, 0) || skirt(k, k.at + 30, 0) || Math.abs(turnTo(lineAt(k, 4).angle - k.angle)) > 0.09) return;
     const calmer = Math.min(1, topSpeed / fast); // back to a speed you can steer at
     Object.assign(k, { herd: 0, vx: k.vx * calmer, vy: k.vy * calmer, safe: 1.5 });
@@ -616,6 +630,10 @@ export const mount = async (section) => {
     if (k.herd > 0) return stampede(k, dt);
     if (k.fall > 0) { // over the edge, tumbling into space
       k.fall += dt; k.rise -= 260 * dt; k.up += k.rise * dt;
+      if (k.pit) { // down through a hole, clear of its sides
+        const slow = Math.exp(-dt * 7), pull = Math.min(1, dt * 5);
+        k.vx *= slow; k.vy *= slow; k.x += (k.pit.x - k.x) * pull; k.y += (k.pit.y - k.y) * pull;
+      }
       k.x += k.vx * dt * 0.6; k.y += k.vy * dt * 0.6;
       if (k.fall > FALL_TIME) { setBack(k); if (k === you) hear('rescue'); Object.assign(k, { fall: 0, up: 44, rescue: RESCUE_TIME, safe: RESCUE_TIME + 1, bell: 0, drift: 0 }); }
       return;
@@ -631,7 +649,7 @@ export const mount = async (section) => {
     k.wet = wet;
     k.onRoad = k.low || track.onRoad(k.x, k.y, track.overhang || 3) || (storm.open && track.short?.covers(k.x, k.y));
     const ice = indoors(k);
-    if (track.fall && !k.onRoad && k.up === 0) { hear('falling', k); speak(k, 'fall'); Object.assign(k, { fall: 0.001, rise: 20, spin: 0, boost: 0, drift: 0 }); return; }
+    if (track.fall && !k.onRoad && k.up === 0) { hear('falling', k); speak(k, 'fall'); Object.assign(k, { fall: 0.001, rise: 20, spin: 0, boost: 0, drift: 0, pit: holeAt(k.x, k.y) }); return; }
     // Sauce on the road: no grip for a moment
     k.slick = Math.max(0, k.slick - dt);
     for (const s of track.slicks || []) if (k.up === 0 && !tough(k) && Math.hypot(k.x - s.x, k.y - s.y) < s.r + 3) { if (k === you && k.slick <= 0) hear('squish'); k.slick = 0.45; k.sauce = s.sauce; }
@@ -766,12 +784,12 @@ export const mount = async (section) => {
     // Keep to the open side of whatever the hands are setting down, or squeeze past the
     // other side if already there
     let squeeze = null;
-    if (track.drops && storm.open) for (const d of track.drops) {
+    if (track.drops && storm.open && !track.space) for (const d of track.drops) {
       const ahead = d.at - ((k.at % N) + N) % N, spare = Math.abs(d.side * pathAt(d.at).half) - d.r - 13;
       if (d.time >= 0 && !d.gone && Math.abs(d.side) < 1 && ahead > -3 && ahead < 34) {
         const m = Math.sign(d.side), at = Math.abs(d.side * pathAt(d.at).half);
         lane = m > 0 ? Math.min(lane, spare) : Math.max(lane, -spare);
-        if (ahead < 9 && offTrack(k.x, k.y) * m > at && !track.fall) squeeze = m * (at + d.r + 12);
+        if (ahead < 9 && offTrack(k.x, k.y) * m > at) squeeze = m * (at + d.r + 12);
       }
     }
     if (k.via !== null) lane *= 0.4;
@@ -784,6 +802,7 @@ export const mount = async (section) => {
     }
     if (k.via === null) lane = skirt(k, k.at + Math.round(reach), lane);
     if (squeeze !== null) lane = squeeze;
+    if (track.space && storm.open) lane = dodge(k, lane, 60, 20, true);
     const want = Math.atan2(p.y + Math.cos(p.angle) * lane - k.y, p.x - Math.sin(p.angle) * lane - k.x);
     k.input.steer = clamp(turnTo(want - k.angle) * 3.2, -1, 1);
     const bend = Math.max(...[4, 10, 16, 22].map((j) => Math.abs(lineAt(k, j).bend)));
@@ -1777,7 +1796,6 @@ export const mount = async (section) => {
     if (item) drawIcon(item, x + 15, y + 15);
   };
   const PUDDLE = [['#a8b8d0', 1], ['#f8f8f8', 0.88]];
-  const CRATER = [['#5878d0', 1.36], ['#f8f8f8', 1.28], ['#a8c8f0', 0.86], ['#5060b0', 0.76], ['#282860', 0.6]]; // splashed milk, the rim, and the hole
   const drawSpill = (s, far, side, layers = PUDDLE) => { // milk on the ground, row by row like the ground itself
     const grow = Math.min(1, 0.3 + s.age * 4), r = s.r * grow * Math.max(1, layers[0][1]);
     const from = Math.max(horizon + 1, Math.floor(horizon + eye * LENS / (far + r))), to = Math.min(H + TILT, Math.ceil(horizon + eye * LENS / Math.max(8, far - r)));
@@ -1792,6 +1810,20 @@ export const mount = async (section) => {
         pen.fillRect(x1, y, Math.max(1, x2 - x1), 1);
       }
     }
+  };
+  // Something falling through a hole in the road: from now on only what's above the hole, or can
+  // be seen through it, is drawn (until pen.restore)
+  const intoPit = (c, see) => {
+    const spots = [];
+    for (let k = 0; k < 28; k++) { const a = k / 28 * TAU, r = jagged(c, a), [side, far] = see(c.x + Math.cos(a) * r, c.y + Math.sin(a) * r), z = Math.max(far, 6); spots.push([W / 2 + side * LENS / z, horizon + eye * LENS / z]); }
+    const xs = spots.map((p) => p[0]), ends = [Math.min(...xs), Math.max(...xs)].map((x) => spots[xs.indexOf(x)]);
+    pen.save(); pen.beginPath();
+    spots.forEach(([x, y], k) => (k ? pen.lineTo(x, y) : pen.moveTo(x, y))); pen.closePath();
+    const above = [ends[0], [-99, -TILT], [W + 99, -TILT], ends[1]], way = (list) => Math.sign(list.reduce((sum, [x, y], k) => { const [x2, y2] = list[(k + 1) % list.length]; return sum + x * y2 - x2 * y; }, 0));
+    if (way(above) !== way(spots)) above.reverse(); // (going around the same way, the two add up)
+    above.forEach(([x, y], k) => (k ? pen.lineTo(x, y) : pen.moveTo(x, y))); pen.closePath();
+    pen.clip();
+    return true;
   };
   const drawLasso = (f, x, y, near, by) => { // a spinning loop, and the rope back to whoever threw it
     const [side, far] = by, loop = Math.max(2, 9 * near), cy = y - 16 * near;
@@ -2280,7 +2312,7 @@ export const mount = async (section) => {
       if (d.comet) {
         const [side, far] = see(d.x, d.y);
         if (d.time < 0 || far > 1500) return;
-        if (d.time >= DOWN) { if (far > 14 - d.r) drawSpill({ r: d.r, age: d.time - DOWN, seed: d.seed }, Math.max(far, 15), side, CRATER); return; }
+        if (d.time >= DOWN) return;
         if (far < 24) return;
         const near = falling(d, side, far, d.time / DOWN);
         drawShadow(W / 2 + side * near, horizon + eye * near, d.r * near * (0.5 + 0.7 * d.time / DOWN)); // where it's going to land
@@ -2356,6 +2388,7 @@ export const mount = async (section) => {
         const frame = ((Math.round((shownAngle(kart) - toward) / TAU * 32) % 32) + 32) % 32;
         const moving = Math.hypot(kart.vx, kart.vy) > 40 && kart.up === 0;
         const shake = moving ? (Math.floor(clock * (kart.onRoad ? 14 : 24) + kart.size * 9) & 1) * Math.max(1, zoom) * (kart.onRoad ? 0.5 : 1.2) : 0;
+        if (kart.fall > 0 && kart.pit && !held) held = intoPit(kart.pit, see);
         if (faint) pen.globalAlpha = faint;
         else if (kart.fall > 0) zoom *= 1 - kart.fall / FALL_TIME * 0.6;
         else if (kart.up === 0 || !track.fall || track.onRoad(kart.x, kart.y)) drawShadow(x, y - 2 * zoom, 24 * zoom * kart.size);

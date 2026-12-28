@@ -105,13 +105,14 @@ const layOut = (plan) => {
   // A road can have wide and narrow parts, and a hole in the middle to go around. split = how
   // far a point is into going around one (0 to 1), and lane = the middle of the way past it
   const raw = path.map((p) => plan.widths?.(p) || p.wide || road), holes = path.map((p) => plan.hole?.(p) || 0);
+  const deepest = Math.max(...holes);
   path.forEach((p, k) => {
     let sum = 0, gap = 99;
     for (let j = -14; j <= 14; j++) sum += raw[(k + j + N) % N];
     if (plan.hole) for (let j = -24; j <= 24; j++) if (holes[(k + j + N) % N]) gap = Math.min(gap, Math.abs(j));
     const near = clamp(1 - gap / 24, 0, 1);
     Object.assign(p, { half: sum / 29, hole: holes[k], split: near * near * (3 - 2 * near) });
-    p.lane = p.split * (p.half + 32) / 2;
+    p.lane = p.split * (p.half + deepest) / 2;
   });
   // A part of the road can go down into a tunnel, under another part of it. It's in the open on
   // the ramps, from point "down" to "mouth" and from "exit" to "up", and has a roof in between
@@ -162,6 +163,7 @@ const layOut = (plan) => {
     const off = Math.abs(offTrack(x, y));
     if (off > 900) return false;
     const { half, hole } = path[nearest[(y >> 2) * cells + (x >> 2)]];
+    if (t.craters.some((c) => { const d = Math.hypot(x - c.x, y - c.y); return d < c.r * 1.25 && d < jagged(c, Math.atan2(y - c.y, x - c.x)) - over; })) return false;
     return off < half + over && (!hole || off > hole - over) && islands.every((i) => Math.hypot(x - i.x, y - i.y) > i.r - over);
   };
   // Round islands of grass in the road: where each one is along the track, and how far right of its middle
@@ -234,7 +236,7 @@ const layOut = (plan) => {
     const spread = hole ? [-middle - apart, -middle + apart, middle - apart, middle + apart] : BOX_LANES.map((side) => side * half); // (two in the middle of each way around a hole)
     return spread.map((side) => ({ ...beside(k, side), gone: 0, low: sink(k) < 0 }));
   });
-  const t = { ...plan, short, tunnel, roofed, sink, isLow, depthAt, lowAt, across, unit, size, cells, path, N, pathAt, nearest, offTrack, onRoad, beside, pastEdge, islands, things, solids, fences, pens, gate, boxes };
+  const t = { ...plan, short, tunnel, roofed, sink, isLow, depthAt, lowAt, across, unit, size, cells, path, N, pathAt, nearest, offTrack, onRoad, beside, pastEdge, islands, things, solids, fences, pens, gate, boxes, craters: [] }; // (craters: holes that open during the race)
   plan.furnish(t, { place, fence, outerFence, pen, outsides, clear, road });
   return t;
 };
@@ -894,9 +896,9 @@ const paintFronts = (power = true) => {
     door(s, w / 2 - 20, 18, '#d8a850'); door(s, w / 2 + 2, 18, '#d8a850');
     [['#b84c3c', '#f0c848'], ['#386898', '#f8f0e0'], ['#588048', '#f098a8'], ['#7848a0', '#f0c848']].forEach(([back, cow], k) => { const x = [6, 25, w - 43, w - 24][k]; box('#8c6c38', x, g + 13, 17, 26); box(on(back, '#20283e'), x + 1, g + 14, 15, 24); if (power) customer(s, x + 5, g + 20 + k % 2 * 3, cow); });
   };
-  const records = (named) => (s) => { // sleeves in the window, and a big record
+  const records = (s) => { // sleeves in the window, and a big record
     const { box, w, g } = s;
-    if (named) board(s, 47); box('#080a14', 8, g + 8, w - 44, 34); box(on('#c8b088'), 9, g + 9, w - 46, 32);
+    board(s, 47); box('#080a14', 8, g + 8, w - 44, 34); box(on('#c8b088'), 9, g + 9, w - 46, 32);
     ['#b84c3c', '#386898', '#f0c848', '#588048', '#e89850', '#7848a0', '#f098a8', '#302c48'].forEach((color, k) => { const x = 46 + (k & 3) * 11, y = g + 12 + (k >> 2) * 14; box(on(color, '#28304a'), x, y, 9, 9); box(on('#f8f0e0', '#343a52'), x + 3, y + 3, 3, 3); });
     for (let y = -13; y <= 13; y++) { const r = Math.round(Math.sqrt(169 - y * y)); box('#141226', 27 - r, g + 25 + y, r * 2, 1); } for (let y = -4; y <= 4; y++) { const r = Math.round(Math.sqrt(17 - y * y)); box(on('#d83028', '#343a52'), 27 - r, g + 25 + y, r * 2, 1); }
     door(s, w - 28, 18, '#c8b088');
@@ -909,13 +911,6 @@ const paintFronts = (power = true) => {
     for (const x of [8, 20, 33]) box('#141826', x, 38, 3, 24); for (let k = 0; k < 24; k++) { box('#141826', 9 + k, 38 + k, 2, 1); box('#141826', 33 - k, 38 + k, 2, 1); }
     for (let k = 0; k < 10; k++) box('#2c3246', 22 - k * 2, k, k * 4, 1); box('#4c4048', 3, 10, 38, 29); for (let x = 3; x < 41; x += 5) box('#3a3038', x, 10, 1, 29); box('#64545c', 5, 10, 4, 29); for (const y of [15, 25, 35]) box('#201c28', 3, y, 38, 1);
     pen.globalAlpha = power ? 1 : 0.4; for (const [x, y, a, b] of [[13, 17, 9, 6], [24, 20, 11, 7], [16, 28, 7, 5], [29, 30, 6, 4]]) box('#c8bcb8', x, y, a, b);
-    return art;
-  };
-  const blade = () => {
-    const [art, pen] = newCanvas(58, 62), box = (color, x, y, a, b) => { pen.fillStyle = color; pen.fillRect(x, y, a, b); };
-    box('#080a14', 0, 2, 58, 2); for (const x of [8, 48]) box('#080a14', x, 4, 2, 4);
-    box(power ? RED[1] : DEAD[1], 0, 7, 58, 55); box(power ? RED[0] : DEAD[0], 1, 8, 56, 53); box('#100e1c', 3, 10, 52, 49);
-    word(pen, 'DIET', 29, 13, 2, ...(power ? RED : DEAD)); word(pen, 'BEEF', 29, 31, 2, ...(power ? RED : DEAD)); word(pen, 'RECORDS', 29, 49, 1, ...(power ? GOLD : DEAD));
     return art;
   };
   const garland = () => { // lamps on a wire from one side of the street to the other
@@ -953,11 +948,9 @@ const paintFronts = (power = true) => {
       shop(34, 196, '#30303c', '#484858', { shop: diner, roofs: ['open'] }, name('PATTYS', ...ORANGE), ORANGE, 'burger'),
       shop(7, 460, '#222030', '#343048', { shop: dim, sign: ({ box, w }) => box('#080a14', w / 2 - 30, 62, 60, 84) }, beef, RED, 'steak', 250),
       shop(35, 340, '#342428', '#4c3638', { brick: true, shop: coffee }, name('COWFFEE', ...GOLD), GOLD, 'cup'),
-      shop(36, 330, '#242030', '#383048', { brick: true, shop: records(true), name: 'records' }, label, RED, 'record'),
+      shop(36, 330, '#242030', '#383048', { brick: true, shop: records, name: 'records' }, label, RED, 'record'),
       shop(37, 370, '#1c2038', '#2c3454', { shop: arcade }, name('COWCADE', ...MINT), MINT, 'game'),
     ],
-    // The branch at the starting line has its name on a sign that faces the grid
-    first: shop(36, 330, '#242030', '#383048', { brick: true, shop: records(false) }, () => {}, RED, 'record'), blade: blade(),
     garland: garland(),
     roof: { tank: [tank()], drink: [billboard(['DRINK', 'MILK'], [BLUE, ['#f8f8f8', '#5868a0']], 'milk')()], open: [billboard(['BURGERS', '24 HRS'], [ORANGE, GOLD], null)()], rare: [billboard(['EAT', 'RARE'], [RED, PINK], 'steak')()], bull: [bull(false)(), bull(true)()] },
     plain: [
@@ -1078,16 +1071,14 @@ const BUTCHER = {
         const w = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / w, uy = (b[1] - a[1]) / w, nx = -uy, ny = ux; // n: facing the street
         const selling = !tall && w > 215 && since++ % 2 === 1, set = tall ? [fronts.towers, unlit.towers] : selling ? [fronts.shops, unlit.shops] : [fronts.plain, unlit.plain], n = selling ? branch((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) : homes++ % set[0].length;
         const fits = (list) => (selling ? list[n] : list[n].reduce((best, kind) => (Math.abs(Math.log(kind.wide / w)) < Math.abs(Math.log(best.wide / w)) ? kind : best)));
-        const here = !tall && waiting((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), kind = here ? fronts.first : fits(set[0]), dim = here ? unlit.first : fits(set[1]), high = kind.high * (0.94 + random() * 0.12);
+        const kind = fits(set[0]), dim = fits(set[1]), high = kind.high * (0.94 + random() * 0.12);
         // (pictures read left to right for whoever faces them)
         t.town.push({ a, b, n: [nx, ny], high, arts: looks(kind.art), dark: looks(dim.art), ...(kind.blink ? { blink: looks(kind.blink) } : {}), ...(kind.lit ? { lit: hazy(kind.lit(), 0), flicker: 1 + random() * 9 } : {}) });
         if (kind.glow) t.glints.push({ x: (a[0] + b[0]) / 2 + nx * 8, y: (a[1] + b[1]) / 2 + ny * 8, high: kind.at, color: kind.glow, wide: 34 });
         const flat = (from, wide, tall, foot, [art, second], [off]) => t.town.push({ a: from[0], b: from[1], n: [nx, ny], high: foot + tall, foot, clear: true, arts: looks(art), dark: looks(off), ...(second ? { blink: looks(second) } : {}) });
-        if (kind.icon) for (const u of [0.04, 0.96]) if (!here) { // a sign at each end of the shop, square to the street
+        if (kind.icon) for (const u of [0.04, 0.96]) if (u > 0.5 || !waiting((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)) { // a sign at each end of the shop, square to the street (at the start, the near one would hide the shop's name)
           const x = a[0] + (b[0] - a[0]) * u, y = a[1] + (b[1] - a[1]) * u; flat([[x + nx * 2, y + ny * 2], [x + nx * 40, y + ny * 40]], 38, 52, 92, [kind.icon], [dim.icon]);
         }
-        if (here) { const on = t.pathAt(0).angle, x = (a[0] + b[0]) / 2 - Math.cos(on) * 24, y = (a[1] + b[1]) / 2 - Math.sin(on) * 24; // (400 units from the last kart on the grid, it's drawn pixel for pixel)
-          flat([[x + nx * 2, y + ny * 2], [x + nx * 118, y + ny * 118]], 116, 124, 92, [fronts.blade], [unlit.blade]); }
         // The one-storey shops have something on the roof, low enough to see from the street
         if (kind.roofs) {
           const pick = kind.roofs[roofs++ % kind.roofs.length], art = fronts.roof[pick], wide = art[0].width * TEXEL, tallness = art[0].height * TEXEL, mid = [(a[0] + b[0]) / 2 - nx * 8, (a[1] + b[1]) / 2 - ny * 8];
@@ -1164,7 +1155,6 @@ const BUTCHER = {
       if (Math.abs(path[k].bend) > 0.001 || onRamp(k)) continue;
       const m = k % 52 === 12 ? 1 : -1, { x, y } = beside(k, m * (road + 16));
       if (gate.some((g) => Math.hypot(g.x - x, g.y - y) < 60) || byDoor(x, y) || pastEdge(x, y) < 12) continue;
-      if (m < 0 && k < 60) continue; // (it would stand in front of the record shop's sign)
       place('lamp', x, y, { angle: path[k].angle, scale: 1.7, solid: 5 });
       t.lamps.push(beside(k, m * (road - 22)));
       t.glints.push({ x, y, high: 156, color: '#f0c880', wide: 9 });
@@ -1269,20 +1259,24 @@ const spaceBackdrop = () => { // stars and glowing clouds, all the way around an
   pen.putImageData(art, 0, 0);
   return { canvas, pixels: px };
 };
-// On the last lap, milk comets crash into the road and leave craters full of milk:
-// part of a lap, side, and the crater's size
-const COMETS = [[0.075, -0.42, 20], [0.125, 0.42, 20], [0.215, -0.44, 21], [0.262, 0.45, 20], [0.318, -0.45, 21], [0.352, 0.44, 20], [0.415, -0.42, 19], [0.452, 0.42, 18], [0.498, -0.45, 21], [0.695, 0.44, 19], [0.93, -0.42, 20], [0.965, 0.42, 20]];
+// On the last lap, meatballs from space crash through the road and take a piece of its edge
+// with them: part of a lap, side, and the size of the hole
+const COMETS = [[0.135, -0.62, 36], [0.205, 0.62, 36], [0.285, -0.61, 40], [0.385, 0.62, 34], [0.575, -0.65, 28], [0.655, 0.62, 33], [0.955, -0.62, 34]];
+// The edge of a hole is jagged: how far it reaches in this direction
+export const jagged = (c, angle) => c.r * (1 + 0.1 * Math.sin(angle * 3 + c.seed) + 0.07 * Math.sin(angle * 7 + c.seed * 2.3) + 0.04 * Math.sin(angle * 13 + c.seed * 5));
+const GROWN = 1.1875, grown = (list) => list.map((v) => v * GROWN); // everything on this course was first drawn at 1, and is this much bigger
 const MILKYWAY = {
-  id: 'milkyway', times: 'milkyway-5', name: 'MILKY WAY RACEWAY', road: 62, rough: 0.8, sheet: true, fall: true,
+  id: 'milkyway', times: 'milkyway-6', name: 'MILKY WAY RACEWAY', road: 62 * GROWN, unit: GROWN, rough: 0.8, sheet: true, fall: true,
   overhang: 9, // how far past the edge the middle of a kart can be before it drops: two wheels over is fine
   // One big loop of straights and corners, with a narrow bridge and a split around a hole on the way home
-  route: streets([[170, 902], [170, 170], [1460, 170], [1460, 894], [650, 894], [650, 1333], [1850, 1333], [1850, 1851], [170, 1851]], 165),
+  route: streets([[170, 902], [170, 170], [1460, 170], [1460, 894], [650, 894], [650, 1333], [1850, 1333], [1850, 1851], [170, 1851]].map(grown), 165 * GROWN),
   // How wide the road is on each side of its middle, and the hole in it (it eases from one to the next)
-  widths: ({ x, y }) => {
-    if (y > 1800) return x > 1590 || x < 360 ? 62 : x > 1040 ? 42 : 104;
-    return y < 240 ? 68 : Math.abs(x - 1460) < 40 && y < 800 ? 78 : Math.abs(x - 650) < 40 && y > 850 ? 78 : Math.abs(y - 1333) < 40 && x > 780 && x < 1720 ? 54 : 62;
+  widths: (p) => {
+    const x = p.x / GROWN, y = p.y / GROWN;
+    if (y > 1800) return GROWN * (x > 1590 || x < 360 ? 62 : x > 1040 ? 42 : 104);
+    return GROWN * (y < 240 ? 68 : Math.abs(x - 1460) < 40 && y < 800 ? 78 : Math.abs(x - 650) < 40 && y > 850 ? 78 : Math.abs(y - 1333) < 40 && x > 780 && x < 1720 ? 54 : 62);
   },
-  hole: ({ x, y }) => { const end = y > 1800 ? Math.min(x - 500, 880 - x) : 0; return end > 0 ? 32 * Math.sqrt(1 - (1 - Math.min(1, end / 32)) ** 2) : 0; },
+  hole: (p) => { const x = p.x / GROWN, end = p.y / GROWN > 1800 ? Math.min(x - 500, 880 - x) : 0; return end > 0 ? GROWN * 32 * Math.sqrt(1 - (1 - Math.min(1, end / 32)) ** 2) : 0; },
   boxRows: [0.17, 0.53, 0.82],
   dust: ['#f8f8f8', '#f8c0d0', '#c0e0f8'], clods: ['#f8f8f8', '#c0e0f8', '#d8c8f8'],
   space: spaceBackdrop,
@@ -1292,13 +1286,13 @@ const MILKYWAY = {
     const room = (x, y) => Math.min(...path.map((p) => Math.hypot(p.x - x, p.y - y) - p.half + road)), far = (x, y, r) => t.things.every((o) => Math.hypot(o.x - x, o.y - y) > r);
     // Little stars light the outside of the corners
     outsides(0.0034, 8, 14, (x, y, p, k) => place('star', x, y, { scale: 0.42, lift: 9, spin: 2, start: k }));
-    place('moon', 820, 540, { scale: 2.6, lift: 30 });
-    place('planet', 1180, 1560, { scale: 1.6, lift: 40 });
-    place('planet', 1740, 560, { scale: 1.5, lift: 70 });
-    place('moon', 1960, 1990, { scale: 2.4, lift: 70 });
-    for (const [x, y] of [[420, 420], [400, 1120], [1180, 470], [1000, 1115], [1560, 1115], [1700, 260], [1620, 1590], [420, 1600]]) if (room(x, y) > road + 34) place('ufo', x, y, { scale: 0.86, lift: 74, beam: random() * 5, bob: 4 });
+    place('moon', 820 * GROWN, 540 * GROWN, { scale: 2.6, lift: 30 });
+    place('planet', 1180 * GROWN, 1560 * GROWN, { scale: 1.6, lift: 40 });
+    place('planet', 1740 * GROWN, 560 * GROWN, { scale: 1.5, lift: 70 });
+    place('moon', 1960 * GROWN, 1990 * GROWN, { scale: 2.4, lift: 70 });
+    for (const [x, y] of [[420, 420], [400, 1120], [1180, 470], [1000, 1115], [1560, 1115], [1700, 260], [1620, 1590], [420, 1600]].map(grown)) if (room(x, y) > road + 34) place('ufo', x, y, { scale: 0.86, lift: 74, beam: random() * 5, bob: 4 });
     for (let k = 0, put = 0; k < 900 && put < 46; k++) {
-      const x = -100 + random() * (SIZE + 200), y = -100 + random() * (SIZE + 200), name = ['meteor1', 'meteor2', 'meteor1', 'rocket'][put % 4];
+      const x = -100 + random() * (t.size + 200), y = -100 + random() * (t.size + 200), name = ['meteor1', 'meteor2', 'meteor1', 'rocket'][put % 4];
       if (room(x, y) < road + 44 || !far(x, y, 110)) continue;
       put++;
       place(name, x, y, { scale: 0.7 + random() * 0.7, lift: 8 + random() * 90, bob: 3 + random() * 5 });
@@ -1308,7 +1302,7 @@ const MILKYWAY = {
   paint(map, { along, t }) {
     map.fill(0); // nothing at all
     const flavors = FLAVORS.map(ink), milk = ink('#f8f8f8'), glow = ink('#80c8f8'), haze = ink('#4060b8'), blue = ink('#a0c8f0'), R = t.road;
-    along(116, (x, y, across, far, p) => {
+    along(116 * GROWN, (x, y, across, far, p) => {
       const side = across * R / p.half, d = R + Math.max(Math.abs(across) - p.half, p.hole ? p.hole - Math.abs(across) : -99) + Math.sin(far / 13) * 1.2; // (d is R at any edge)
       if (d > R + 7) return;
       if (d > R + 4) return x + y & 1 ? haze : undefined;
@@ -1322,6 +1316,25 @@ const MILKYWAY = {
     });
   },
 };
+
+// Break a piece out of the road, in every copy of the painting. It gives back what was there
+export const breakOff = (t, c) => {
+  const crust = [ink('#4a2438'), ink('#c89868'), ink('#f8f0e0')], sauce = ink('#e06030'), dark = ink('#b84420'), was = [];
+  t.ground.forEach(({ map, size }, level) => {
+    const scale = t.unit * (1 << level), far = Math.ceil(c.r * 1.7 / scale), ci = Math.round(c.x / scale), cj = Math.round(c.y / scale), pixels = [];
+    for (let j = Math.max(0, cj - far); j < Math.min(size, cj + far); j++) for (let i = Math.max(0, ci - far); i < Math.min(size, ci + far); i++) {
+      const x = i * scale - c.x, y = j * scale - c.y, k = j * size + i, near = Math.hypot(x, y);
+      if (!map[k] || near > c.r * 1.7) continue;
+      const d = near - jagged(c, Math.atan2(y, x));
+      const v = d < 5 ? 0 : rough(x + c.x, y + c.y, 9), color = d < 0 ? 0 : d < 1.6 ? crust[0] : d < 3.6 ? crust[1] : d < 5 ? crust[2] : d < 4 + v * v * 24 && v > 0.5 ? (v > 0.8 ? dark : sauce) : undefined; // (a hole, the broken edge, and splashed sauce)
+      if (color === undefined) continue;
+      pixels.push(k, map[k]); map[k] = color;
+    }
+    was.push(pixels);
+  });
+  return was;
+};
+export const putBack = (t, was) => was.forEach((pixels, level) => { const { map } = t.ground[level]; for (let k = pixels.length - 2; k >= 0; k -= 2) map[pixels[k]] = pixels[k + 1]; });
 
 export const TRACKS = [FARM, COOKOUT, BUTCHER, MILKYWAY]; // in order for the grand prix
 export const buildTrack = (id) => {

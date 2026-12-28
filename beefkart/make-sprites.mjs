@@ -543,10 +543,11 @@ const star = () => { // five points, and a friendly face
   for (const y of [-1, 1]) for (const m of [-1, 1]) s.push(ball([m * 3.6, y * 7.4, 26], [1.3, 1.6, 2.8], C.ink));
   return s;
 };
-const comet = (beat) => { // a ball of milk, with its tail streaming up behind it
-  const s = [], tail = [C.white, ramp('#a8dcf8'), ramp('#f8b0d0'), ramp('#b8a0f0')];
-  for (let k = 13; k > 0; k--) { const u = k / 13, wag = Math.sin(k * 1.1 + beat * 2.1) * 3.4 * u; const r = 12 * (1 - u) ** 1.35 + 2; s.push(ball([8 + u * 56 + wag, k * 0.8, 17 + u * 74 - wag], [r, r, r], (k + beat) % 4 ? tail[Math.min(3, Math.floor(u * 3.2 + 0.7))] : C.white)); }
-  s.push(ball([0, 0, 16], [15.5, 15.5, 15.5], (p) => (blotch(p, 5 + beat, 7) > 0.68 ? tail[1] : tail[0])));
+const comet = (beat) => { // a meatball straight out of the pan, with a tail of fire and sauce
+  const s = [], tail = [ramp('#f8e070'), ramp('#f89030'), ramp('#d83c24'), ramp('#8c2438')];
+  for (let k = 13; k > 0; k--) { const u = k / 13, wag = Math.sin(k * 1.1 + beat * 2.1) * 3.4 * u; const r = 12 * (1 - u) ** 1.35 + 2; s.push(ball([8 + u * 56 + wag, k * 0.8, 17 + u * 74 - wag], [r, r, r], tail[Math.min(3, Math.floor(u * 3.4 + ((k + beat) % 3) * 0.3))])); }
+  const meat = (seed) => (p) => (blotch(p, seed, 6) > 0.6 ? S.meat2 : blotch(p, seed + 9, 5) > 0.76 ? tail[2] : S.meat);
+  s.push(ball([0, 0, 16], [15.5, 15.5, 15.5], meat(5)), ...[[-9, -7, 22, 8], [8, -9, 12, 7.5], [2, -8, 25, 6.5], [-7, -10, 9, 6]].map(([x, y, z, r], k) => ball([x, y, z], [r, r, r], meat(6 + k))));
   return s;
 };
 const milkRocket = () => [
