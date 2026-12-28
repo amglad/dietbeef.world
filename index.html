@@ -579,9 +579,13 @@
 
   <!-- The racing game. Everything about it is in the beefkart folder, and only
        loads when someone opens it. -->
-  <section class="product game" id="beefkart" data-path="/beefkart/" data-title="BEEFKART - diet beef" inert>
-    <h1 class="hidden-title" tabindex="-1">BEEFKART</h1>
-    <canvas role="img" aria-label="BEEFKART, a cow racing game. Choose with the arrow keys and Enter, drive with the arrow keys, hold Space to drift, press X to use an item, Escape to pause or go back."></canvas>
+  <section class="product game" id="beefkart" data-path="/beefkart/" data-title="BEEFKART - diet beef" translate="no" inert>
+    <!-- Browsers guess a page's language from its words. "BEEFKART" and a few short ones aren't
+         much to go on, and Safari offered to translate them. So the name is only a label here,
+         and the hidden sentences (also for screen readers) are plainly English -->
+    <h1 class="hidden-title" tabindex="-1" aria-label="BEEFKART"></h1>
+    <p class="hidden-title">This is a small racing game about cows. Choose with the arrow keys and Enter, and drive with the arrow keys. Hold the space bar to drift, press X to use an item, and press Escape to pause the race or to go back.</p>
+    <canvas role="img" aria-label="BEEFKART, a cow racing game"></canvas>
     <p class="loading" role="status">loading the cows...</p>
     <a class="back" href="/">back to diet beef</a>
   </section>
