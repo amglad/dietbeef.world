@@ -6,10 +6,10 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=48';
-import { createSound } from './sound.js?v=48';
-import { AROUND, EDGE, LENS, LETTERS, SPACE, STEP, TRACKS, buildTrack, clamp, newCanvas, randomFrom, turnTo } from './tracks.js?v=48';
-const VERSION = '?v=48'; // raise all six (here, the three lines above, sound.js and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=49';
+import { createSound } from './sound.js?v=49';
+import { AROUND, EDGE, LENS, LETTERS, SPACE, STEP, TRACKS, buildTrack, clamp, newCanvas, randomFrom, turnTo } from './tracks.js?v=49';
+const VERSION = '?v=49'; // raise all six (here, the three lines above, sound.js and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -1578,6 +1578,16 @@ export const mount = async (section) => {
     const art = lettering(text, color, size);
     pen.drawImage(art, Math.round(x - art.width / 2), Math.round(y));
   };
+  // The version, in the main menu's corner: V1.0. and then the number at the top of this file, so
+  // it goes up with every change. Its letters are 3 pixels wide, smaller than the rest: five rows each, 3 bits a row
+  const TINY = { V: '55552', '.': '00002', 0: '75557', 1: '26227', 2: '71747', 3: '71717', 4: '55711', 5: '74717', 6: '74757', 7: '71122', 8: '75757', 9: '75717' };
+  const drawVersion = () => {
+    const words = `V1.0.${VERSION.replace(/\D/g, '')}`, dots = [];
+    let x = W - 5;
+    for (const c of [...words].reverse()) { x -= c === '.' ? 2 : 4; [...TINY[c]].forEach((row, j) => { for (let i = 0; i < 3; i++) if (row & (4 >> i)) dots.push([x + i - (c === '.' ? 1 : 0), H - 9 + j]); }); }
+    pen.fillStyle = '#180c1c'; for (const [i, j] of dots) pen.fillRect(i - 1, j - 1, 3, 3);
+    pen.fillStyle = '#f8f8f8'; for (const [i, j] of dots) pen.fillRect(i, j, 1, 1);
+  };
   const COG = ['.....###.....', '.##..###..##.', '.###########.', '..#########..', '..###...###..', '####.....####', '####.....####', '####.....####', '..###...###..', '..#########..', '.###########.', '.##..###..##.', '.....###.....'];
   const drawSwitch = (b) => { // a setting: its name, and a switch
     box(b, b.on);
@@ -2061,8 +2071,7 @@ export const mount = async (section) => {
     else if (news && mode === 'race') write(news.text, W / 2, newsAt, news);
     if (mode === 'finish') { if (resultsUp()) (record ? drawRecord : drawResults)(); else write('FINISH!', W / 2, H * 0.12, { size: 4, color: '#f8d838' }); }
     if (mode === 'title') {
-      const version = VERSION.replace('?v=', 'V'); // (goes up by itself with every change)
-      pen.drawImage(lettering(version, '#f8f8f8', 1), W - version.length * 6 - 6, H - 15);
+      drawVersion();
       const { w, h, at: [[sx, sy]] } = SPRITES.logo.sizes[0];
       pen.drawImage(sheet, sx, sy, w, h, Math.round((W - w) / 2), Math.round(H * (H > W ? 0.07 : 0.05)), w, h);
       if (calm || clock % 1 < 0.65) write(touch ? 'TAP TO START' : 'PRESS ENTER OR CLICK TO START', W / 2, H * (H > W ? 0.72 : 0.9), { color: '#f8d838' });
