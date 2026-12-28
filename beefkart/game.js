@@ -6,9 +6,9 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=26';
-import { AROUND, EDGE, LENS, LETTERS, SPACE, STEP, TRACKS, buildTrack, clamp, newCanvas, randomFrom, turnTo } from './tracks.js?v=26';
-const VERSION = '?v=26'; // raise all four (here, the two lines above, and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=27';
+import { AROUND, EDGE, LENS, LETTERS, SPACE, STEP, TRACKS, buildTrack, clamp, newCanvas, randomFrom, turnTo } from './tracks.js?v=27';
+const VERSION = '?v=27'; // raise all four (here, the two lines above, and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -689,11 +689,12 @@ export const mount = async (section) => {
   };
   // The choices when the race is stopped or over
   const options = () => ({
-    paused: cup ? ['RESUME', 'MAIN MENU'] : ['RESUME', 'RESTART', 'MAIN MENU'],
+    paused: cup ? ['RESUME', 'SETTINGS', 'MAIN MENU'] : ['RESUME', 'RESTART', 'SETTINGS', 'MAIN MENU'],
     finish: cup ? ['NEXT'] : [type() === 'trial' ? 'TRY AGAIN' : 'RACE AGAIN', 'NEW TRACK', 'MAIN MENU'],
     standings: [cup && cup.race < TRACKS.length - 1 ? 'NEXT RACE' : 'TROPHIES'],
     podium: ['MAIN MENU'],
   })[mode];
+  const pauseTop = () => Math.round(H * (tall() ? 0.4 : 0.35));
   const resultsUp = () => clock > (mode === 'finish' ? 3 : 0.5);
   // The best times: a table, with what you can do with the picked one on its right. On
   // a phone held upright there's no room beside it, so that goes underneath
@@ -706,8 +707,20 @@ export const mount = async (section) => {
   const forget = () => { const row = bestTimes(TRACKS[picks.track].id)[chosen]; delete ghosts[row.ghost]; delete row.ghost; keep(); keepGhosts(); choice = 0; enter('records'); };
   // Settings, from the gear on the first menu
   let gear = false; // whether the keyboard is on that gear
+  let adjusting = false; // whether they're open in the pause menu
   const settingRows = () => [['effects', 'SOUND EFFECTS'], ['music', 'MUSIC'], ['map', 'MINIMAP'], ['calm', 'LESS MOTION'], ...(touch ? [['swap', 'SWAP BUTTON SIDES']] : [])];
   const flip = (id) => { settings[id] = !settings[id]; calm = settings.calm; keep(); };
+  const switches = (y, h) => { // a button for each setting, from y down
+    const w = tall() ? W - 24 : 230;
+    return settingRows().map(([id, label], k) => ({ id, label, value: settings[id], x: Math.round((W - w) / 2), y: y + k * h, w, h: h - 3, act: () => { choice = k; flip(id); } }));
+  };
+  const adjust = (open) => { adjusting = open; choice = open ? 0 : options().indexOf('SETTINGS'); };
+  const pauseSwitches = () => {
+    const h = tall() ? 32 : 25, list = switches(tall() ? Math.round(H * 0.4) - 60 : 36, h), last = list.at(-1);
+    list.push({ id: 'done', label: 'BACK', x: Math.round(W / 2) - 45, y: last.y + h + (tall() ? 6 : 2), w: 90, h: 24, act: () => adjust(false) });
+    if (!touch || choice === list.length - 1) list[Math.min(choice, list.length - 1)].on = true;
+    return list;
+  };
   const hasData = () => [saved.times, saved.cups, saved.perfect, ghosts].some((o) => Object.keys(o).length);
   const resetData = () => { // everything but the settings
     Object.assign(saved, { times: {}, cups: {}, perfect: {} });
@@ -723,8 +736,8 @@ export const mount = async (section) => {
       const y = Math.round(H / 2) + 18, [label, act] = mode === 'delete' ? ['DELETE', forget] : ['RESET', resetData];
       list = [{ id: 'keep', label: 'CANCEL', x: middle - 80, y, w: 78, h: 24, act: leave }, { id: mode, label, x: middle + 2, y, w: 78, h: 24, act }];
     } else if (mode === 'settings') {
-      const high = tall(), w = high ? W - 24 : 230, h = high ? 34 : 25, y = high ? 44 : 30 + Math.max(0, Math.floor((H - 66 - settingRows().length * h) / 2));
-      list = settingRows().map(([id, label], k) => ({ id, label, value: settings[id], x: Math.round((W - w) / 2), y: y + k * h, w, h: h - 3, act: () => { choice = k; flip(id); } }));
+      const h = tall() ? 34 : 25;
+      list = switches(tall() ? 44 : 30 + Math.max(0, Math.floor((H - 66 - settingRows().length * h) / 2)), h);
       list.push({ id: 'wipe', label: 'RESET ALL GAME DATA', x: W - 138, y: H - 30, w: 130, h: 22, off: !hasData(), act: () => { choice = 0; enter('reset'); } });
     } else {
       const row = bestTimes(TRACKS[picks.track].id)[chosen], off = !hasGhost(row), t = table(), under = t.y + t.h * 10 + 5, solo = Math.round((W - 16) * 0.4);
@@ -744,7 +757,8 @@ export const mount = async (section) => {
       const list = options(), y = H - (tall() ? 44 : 29), w = list.length > 1 ? 66 : 78, x = Math.round(W / 2 - (w * list.length + 2 * (list.length - 1)) / 2);
       return resultsUp() ? list.map((label, k) => ({ id: label, label, x: x + k * (w + 2), y, w, h: 24, on: k === choice })) : [];
     }
-    if (mode === 'paused') return options().map((label, k) => ({ id: label, label, x: Math.round(W / 2) - 45, y: Math.round(H * 0.4) + k * 30, w: 90, h: 24, on: k === choice }));
+    if (mode === 'paused' && adjusting) return pauseSwitches();
+    if (mode === 'paused') return options().map((label, k) => ({ id: label, label, x: Math.round(W / 2) - 45, y: pauseTop() + k * 30, w: 90, h: 24, on: k === choice }));
     if (MENUS.includes(mode)) return [{ id: 'back', label: 'BACK', x: 8, y: H - 30, w: 52, h: 22 }, { id: 'next', label: mode === steps().at(-1) && mode !== 'track' ? 'RACE!' : 'NEXT', x: W - 60, y: H - 30, w: 52, h: 22, on: !(mode === 'type' && gear) }, ...(mode === 'type' ? [{ id: 'settings', x: W - 30, y: tall() ? 8 : 5, w: 24, h: 22, on: gear }] : [])];
     if (mode !== 'race' && mode !== 'ready') return [];
     const list = [{ id: 'pause', x: W - 28, y: 8, w: 20, h: 20 }];
@@ -786,7 +800,7 @@ export const mount = async (section) => {
     enter('loading');
   };
   const begin = () => { cup = type() === 'cup' ? { race: 0, points: Object.fromEntries(RACERS.map((r) => [r.file, 0])), won: {}, table: [], wins: 0 } : null; go(); };
-  const pause = () => { if (mode === 'race' || mode === 'ready') { resumeTo = mode; mode = 'paused'; choice = 0; keys.clear(); fingers.clear(); show(); } };
+  const pause = () => { if (mode === 'race' || mode === 'ready') { resumeTo = mode; mode = 'paused'; adjusting = false; choice = 0; keys.clear(); fingers.clear(); show(); } };
   // After a grand prix race: hand out points, and sort everyone by their total
   const perfect = () => cup.wins === TRACKS.length; // won every single race
   const score = () => {
@@ -800,6 +814,7 @@ export const mount = async (section) => {
   };
   const pickOption = (id) => {
     if (id === 'RESTART' || id === 'RACE AGAIN' || id === 'TRY AGAIN') go();
+    else if (id === 'SETTINGS') adjust(true);
     else if (id === 'NEW TRACK') enter('track');
     else if (id === 'MAIN MENU') reset();
     else if (id === 'NEXT') score();
@@ -862,7 +877,7 @@ export const mount = async (section) => {
   const press = (at) => {
     if (pressed !== mode) return;
     if (mode === 'title') enter('type');
-    else if (options()) { const b = under(...at, 3); if (b) pickOption(b.id); }
+    else if (options()) { const b = under(...at, 3); if (b?.act) b.act(); else if (b) pickOption(b.id); }
     else if (PAGES.includes(mode)) {
       const b = under(...at, 3), s = mode === 'records' && under(...at, 0, rowsOnShow());
       if (clock < 0.25) return; // (a double tap on the screen before)
@@ -898,9 +913,10 @@ export const mount = async (section) => {
     if (mode === 'title') { if (yes) enter('type'); }
     else if (mode === 'loading' || (mode !== 'paused' && options() && !resultsUp())) return;
     else if (options()) {
-      const count = options().length;
+      const count = mode === 'paused' ? buttons().length : options().length;
       if (move) choice = (choice + Math.sign(move) + count) % count;
-      if (yes) pickOption(options()[choice]);
+      if (mode === 'paused' && adjusting) { if (yes) buttons()[choice].act(); else if (no || event.code === 'Backspace') adjust(false); }
+      else if (yes) pickOption(options()[choice]);
       else if (mode === 'paused' && (no || event.code === 'KeyP')) pickOption('RESUME');
     } else if (PAGES.includes(mode)) {
       const list = buttons().filter((b) => b.id !== 'back' && !b.off), rows = mode === 'records' ? rowsOnShow().length : 0;
@@ -1902,7 +1918,7 @@ export const mount = async (section) => {
       if (!touch && !cup?.race) { write('ARROW KEYS DRIVE', W / 2, H - 26); write(field.length > 1 ? 'SPACE DRIFTS - X USES ITEMS' : 'SPACE DRIFTS', W / 2, H - 14); }
     }
     else if (mode === 'race' && clock < 1.1) write('MOOO!', W / 2, tall() ? 34 + MAP + 4 : horizon - 46, { size: tall() ? 4 : 5, color: '#f8f8f8' });
-    if (mode === 'paused') { pen.fillStyle = 'rgb(24 12 28 / 0.55)'; pen.fillRect(0, 0, W, H); write('PAUSED', W / 2, H * 0.4 - 36, { size: 3, color: '#f8d838' }); }
+    if (mode === 'paused') { pen.fillStyle = 'rgb(24 12 28 / 0.55)'; pen.fillRect(0, 0, W, H); if (adjusting) write('SETTINGS', W / 2, buttons()[0].y - 28, { size: 2, color: '#f8d838' }); else write('PAUSED', W / 2, pauseTop() - 36, { size: 3, color: '#f8d838' }); }
     for (const b of buttons()) drawButton(b);
   };
 
