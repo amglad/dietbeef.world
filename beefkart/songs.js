@@ -4,7 +4,7 @@
 // A song has parts (which instrument, how loud, where from left to right) and sections,
 // played in "order". After the last one it starts again from section number "loop".
 //   Tunes: a note, its octave, a slash and its length in sixteenths. C5/4 = one beat,
-//   -/4 = a rest. A bar is 16 long, and | marks where one ends.
+//   -/4 = a rest, ~/4 = keep holding the last note. A bar is 16 long, and | marks where one ends.
 //   chords: the harmony, a bar at a time. The rest is patterns, 16 letters to a bar:
 //     bass: R = the chord's root, 3 5 7 8 = other notes of it, l = leading to the next one
 //     chord: x = play it, - = keep holding, . = nothing
@@ -13,6 +13,8 @@
 //   play: 'harmony' follows the lead part, a few notes lower, on notes of the chord.
 // key: how far the song is from C, so the effects can match it.
 // swing: how late every other sixteenth is (0.5 = not at all). shuffle: the same for eighths.
+// tape: the song plays from an old tape that wavers in pitch, and sounds a little dull.
+// pump: the part ducks under every kick drum and swells back.
 // wail: long notes start with a big swoop.
 // louder: a section with few instruments can be turned up, so it doesn't drop away next to the
 //   others. Its bass stays as it is, since that's not what a small speaker is missing.
@@ -104,47 +106,41 @@ export const SONGS = {
       solo: 'A4/2 C5/2 D5/2 E5/2 -/2 G5/2 E5/4 | F#5/4 D5/4 -/8 | A4/2 C5/2 D5/2 E5/2 -/2 A5/2 G5/4 | F#5/2 -/2 E5/2 -/2 D5/4 -/4' },
   },
 
-  // Neo Beef City: midnight city pop. The band's riff opens it and keeps coming back between
-  // the lines. A verse on a smooth synth, a slower part on a reed, a chorus in another key with
-  // backing singers, then everyone trades the riff, climbing as they go
+  // Neo Beef City: city pop heard through an old tape at 2 in the morning. Big soft synths
+  // that breathe with the kick, neon arpeggios, a chopped-up voice, a sax, and chords that
+  // slide between faraway keys
   butcher: {
-    bpm: 120, gain: 1.17, order: ['I', 'A', 'B', 'C', 'D', 'A2', 'C'], loop: 1,
+    bpm: 96, swing: 0.55, gain: 1.06, tape: 1, order: ['I', 'A', 'B', 'C', 'D', 'A2', 'C'], loop: 1,
     parts: {
-      lead: { on: 'night', vol: 0.62, echo: 0.4 }, low: { on: 'night', vol: 0.36, pan: -0.35, play: 'harmony', echo: 0.3 }, reed: { on: 'reed', vol: 0.6, pan: 0.1, echo: 0.45 },
-      laser: { on: 'laser', vol: 0.62, pan: -0.15, echo: 0.4 }, riff: { on: 'brass', vol: 0.56, pan: 0.3, echo: 0.2 }, voices: { on: 'ooh', vol: 0.62, pan: -0.4, echo: 0.5 }, counter: { on: 'strings', vol: 0.38, pan: 0.35 },
-      bells: { on: 'glass', vol: 0.36, pan: 0.45, echo: 0.6 }, arp: { on: 'pluck', vol: 0.32, pan: -0.5, play: 'arp', echo: 0.5 },
-      keys: { on: 'epiano', vol: 0.6, pan: -0.25, play: 'chord', voices: 4, echo: 0.2 }, poly: { on: 'poly', vol: 0.68, pan: 0.2, play: 'chord', voices: 3, echo: 0.25 }, clav: { on: 'clav', vol: 0.4, pan: 0.5, play: 'chord', voices: 2 },
-      bass: { on: 'slap', vol: 0.6, play: 'bass' }, drums: { vol: 0.6, play: 'drums' }, bongos: { vol: 0.6, pan: 0.35, play: 'drums' },
+      lead: { on: 'vhs', vol: 0.62, echo: 0.55 }, low: { on: 'vhs', vol: 0.3, pan: -0.35, play: 'harmony', echo: 0.4 }, reed: { on: 'reed', vol: 0.6, pan: 0.1, echo: 0.7 },
+      chop: { on: 'chop', vol: 0.6, pan: 0.25, echo: 0.6 }, bells: { on: 'glass', vol: 0.4, pan: -0.4, echo: 0.8 },
+      pad: { on: 'haze', vol: 0.8, play: 'chord', voices: 4, pump: true }, keys: { on: 'epiano', vol: 0.55, pan: -0.25, play: 'chord', voices: 4, echo: 0.35 }, arp: { on: 'pluck', vol: 0.36, pan: 0.45, play: 'arp', echo: 0.5, pump: true },
+      bass: { on: 'synthbass', vol: 0.6, play: 'bass' }, drums: { vol: 0.62, play: 'drums' }, dust: { vol: 0.9, play: 'drums' },
     },
     patterns: {
-      keys: 'x-----..x-......|x-----........x.', clav: '......x..x......|......x..x....x.', bass: 'R..R..8.....7.8.|R..R..8...5.7.l.',
-      drums: { k: 'x......x..x.....|x......x..x...x.', s: '....x.......x...', t: 'x.oox.oox.oox.oo' },
+      pad: 'x---------------', keys: 'x-----....x-....|..x---....x-....', arp: '0.2.4.3.1.3.4.2.', bass: 'R.....R...R.5...|R.....R...8.7.l.', dust: { v: 'x...............' },
+      drums: { k: 'x.....x...x.....|x.....x..x......', g: '....x.......x...', t: 'x.o.x.o.x.o.x.oo' },
     },
-    I: { louder: 1.5, chords: 'Am9 | Am9 | Fmaj9 | E7#9', keys: null, clav: null, bass: 'R..R..R.5.7.8...|....5.7.8.......', drums: { k: 'x..x..x.........|x......x..x.....', f: '....x.......x...', t: 'x.o.x.o.x.o.x.o.' },
-      riff: 'A4/2 -/1 C5/1 -/2 D5/2 Eb5/1 D5/1 C5/2 -/4 | -/4 G4/2 A4/2 -/8 | A4/2 -/1 C5/1 -/2 D5/2 Eb5/1 D5/1 C5/2 A4/4 | -/4 G5/2 E5/2 D5/2 B4/2 G#4/4',
-      laser: '-/16 | -/8 E5/2 D5/2 C5/2 G4/2 | -/16 | -/16' },
-    A: { chords: 'Am9 | D9 | Fmaj9 | E7#9 | Am9 | D9 | Bbmaj9 | E7sus4 E7',
-      lead: 'E5/3 G5/3 A5/2 -/2 B5/2 C6/4 | B5/3 A5/3 F#5/6 -/4 | E5/3 G5/3 A5/2 -/2 G5/2 E5/4 | D5/3 E5/3 G5/4 -/6 | E5/3 G5/3 A5/2 -/2 B5/2 D6/4 | C6/3 B5/3 A5/4 F#5/4 -/2 | A5/2 C6/2 D6/6 C6/2 A5/4 | B5/6 A5/2 G#5/6 -/2',
-      riff: '-/16 | -/12 D5/2 Eb5/1 D5/1 | C5/2 -/14 | -/10 G4/2 B4/2 D5/2 | E5/2 -/14 | -/16 | -/16 | -/16', poly: '................|................|................|................|................|................|x---------------|x-------x-------' },
-    B: { chords: 'Dm9 | G9sus4 | Em7 | A7b9 | Dm9 | Ebmaj9 | Fm9 | Bb9sus4', // the lights blur, and it builds
-      keys: 'x---------------', clav: null, arp: '0.1.2.3.4.3.2.1.', poly: '................|................|................|................|x---------------|x---------------|x---------------|x---------------',
-      bass: 'R.....R.R.....5.|R.....R.R...5.l.', drums: { k: 'x.......x.x.....', f: '....x.......x...', t: 'x.o.x.o.x.o.x.o.', u: '................|................|................|................|................|................|................|........x.x.xxxx' }, bongos: { y: '..x..x....x..x..', z: '.......x.......x' },
-      reed: '-/4 A5/2 F5/2 E5/2 F5/6 | G5/6 A5/2 D5/8 | -/4 B5/2 G5/2 F#5/2 G5/6 | A5/6 Bb5/2 C#6/8 | D6/6 C6/2 A5/4 F5/4 | D6/6 Bb5/2 G5/8 | C5/3 Eb5/3 G5/2 Ab5/2 C6/2 Eb6/4 | C6/6 Bb5/2 -/8',
-      bells: '-/16 | -/10 D6/2 A5/2 F5/2 | -/16 | -/16 | -/16 | -/16 | -/16 | -/16', lead: '-/16 | -/16 | -/16 | -/16 | -/16 | -/16 | -/16 | -/12 G5/2 Bb5/2' },
-    C: { louder: 0.85, chords: 'Abmaj9 | G7#9 | Cm9 | Bbm9 Eb9 | Abmaj9 | Bb/Ab | Gm9 C7b9 | Fm9 E7#9', low: 'lead', // the chorus, and at the end it slips back into the first key
-      lead: 'C6/3 C6/3 D6/2 Eb6/4 C6/2 Bb5/2 | B5/3 B5/3 D6/2 G5/6 -/2 | Eb6/3 D6/3 C6/2 G5/4 Bb5/2 C6/2 | Db6/3 C6/3 Bb5/2 G5/6 -/2 | C6/3 C6/3 D6/2 Eb6/4 F6/4 | D6/6 Bb5/2 F5/8 | Bb5/3 A5/3 G5/2 Bb5/2 Db6/2 C6/4 | Ab5/3 G5/3 Eb5/2 D5/2 G#5/2 B5/4',
-      voices: '-/16 | -/10 D5/2 F5/4 | -/16 | -/10 Bb4/2 Db5/4 | -/16 | -/8 D5/2 F5/2 Bb5/4 | -/16 | -/16', poly: 'x-----..x-------', keys: '..x..x....x..x..', bass: 'R.8.R.8.R.8.R.8.|R.8.R.8.R.8.5.l.',
-      drums: { k: 'x...x...x...x...', c: '....x.......x...', s: '....x.......x...', o: '..x...x...x...x.', x: 'o...............|................|................|................|................|................|................|................', u: '................|................|................|............x.x.|................|................|................|............x.xx' } },
-    D: { louder: 1.15, chords: 'Am9 | Am9 | Cm9 | Cm9 | Ebm9 | Ebm9 | E7sus4 | E7#9', // the riff goes around the band, up a step each time
-      keys: null, clav: '..x..x....x..x..', bass: 'R..R8.7.5.7.8...|R..R..5.8.....l.', drums: { k: 'x......x..x.....', f: '....x.......x...', t: 'x.oox.oox.oox.oo', u: '................|................|................|................|................|................|................|........x.x.xxxx' }, bongos: { y: 'x..x..x...x.....|x..x..x.....x.x.', z: '............x.x.|..........x.....' },
-      poly: '................|................|................|................|................|................|x---------------|x-------........',
-      laser: '-/2 A4/1 C5/1 D5/2 Eb5/1 D5/1 C5/2 A4/2 G4/4 | -/16 | -/2 C5/1 Eb5/1 F5/2 Gb5/1 F5/1 Eb5/2 C5/2 Bb4/4 | -/16 | -/2 Eb5/1 Gb5/1 Ab5/2 A5/1 Ab5/1 Gb5/2 Eb5/2 Db5/4 | -/16 | -/16 | -/16',
-      bells: '-/16 | E6/2 -/1 D6/1 -/2 B5/2 G5/2 -/6 | -/16 | G6/2 -/1 F6/1 -/2 D6/2 Bb5/2 -/6 | -/16 | -/16 | -/16 | -/16',
-      reed: '-/16 | -/16 | -/16 | -/16 | -/16 | Bb5/3 Db6/3 F6/4 -/6 | A5/2 B5/2 D6/2 E6/10 | D6/3 B5/3 G#5/2 -/8', riff: '-/16 | -/16 | -/16 | -/16 | -/16 | -/16 | A4/2 B4/2 D5/2 E5/10 | D5/3 B4/3 G#4/2 -/8' },
-    A2: { louder: 0.95, chords: 'Am9 | D9 | Fmaj9 | E7#9 | Am9 | D9 | Bbmaj9 | E7sus4 E7', arp: '0...2...3...2...',
-      reed: 'E5/3 G5/3 A5/2 -/2 B5/2 C6/4 | D6/3 C6/3 A5/4 -/2 F#5/2 A5/2 | C6/3 B5/3 G5/2 E5/4 -/4 | D5/2 E5/2 G5/2 B5/2 D6/4 -/4 | E6/6 D6/2 C6/2 B5/2 G5/4 | A5/3 B5/3 C6/2 F#5/6 -/2 | D6/3 C6/3 A5/2 F5/4 A5/4 | E5/2 A5/2 B5/2 D6/2 G#5/6 -/2',
-      counter: 'E5/16 | F#5/16 | E5/8 C5/8 | D5/8 G#4/8 | C5/8 E5/8 | F#5/16 | F5/8 D5/8 | E5/8 G#4/8', riff: '-/16 | -/16 | -/12 D5/2 Eb5/1 D5/1 | B4/2 -/14 | -/16 | -/12 A4/2 C5/2 | D5/2 -/14 | -/16',
-      drums: { k: 'x......x..x.....|x......x..x...x.', s: '....x.......x...', t: 'x.oox.oox.oox.oo', u: '................|................|................|................|................|................|................|........x.x.xxxx' } },
+    I: { louder: 1.2, chords: 'Fmaj9 | G/F | Fmaj9 | G/F', keys: null, arp: '0.1.2.3.4.3.2.1.', bass: 'R---------------', drums: { k: '................|................|................|x.....x...x.....', g: '................|................|................|....x.......x.xx' },
+      chop: '-/16 | -/2 G5/1 -/1 G5/1 -/1 D5/2 B4/6 -/2 | -/16 | -/2 G5/1 -/1 G5/1 -/1 B5/2 D6/6 -/2' },
+    A: { chords: 'Am9 | Fmaj9 | Dbmaj9 | Ebmaj9 | Am9 | Fmaj9 | Dbmaj9 | Ebmaj9 E7#9',
+      lead: 'E5/6 D5/2 C5/4 G5/4 | ~/4 E5/6 C5/2 A4/4 | Eb5/6 C5/2 F5/4 Ab5/4 | ~/2 G5/6 F5/2 D5/2 Bb4/4 | C5/2 E5/2 B5/6 A5/2 G5/4 | ~/2 A5/4 G5/2 E5/8 | F5/3 Ab5/3 C6/6 Bb5/4 | G5/6 F5/2 D5/2 G#5/6',
+      chop: '-/16 | -/16 | -/16 | -/16 | -/16 | -/10 C5/1 -/1 C5/1 -/1 E5/2 | -/16 | -/16', bells: '-/16 | -/10 E6/2 C6/2 G5/2 | -/16 | -/10 F6/2 D6/2 Bb5/2 | -/16 | -/16 | -/16 | -/16' },
+    B: { chords: 'Dbmaj9 | Dbmaj9 | Cm9 | F7b9 | Bbm9 | Eb9sus4 | Abmaj9 | G7#9', // the sax, on an empty street
+      keys: 'x-------x-......', arp: null, bass: 'R.......R.....5.', drums: { k: 'x.........x.....', f: '....x.......x...', t: '..o...o...o...o.', u: '................|................|................|................|................|................|................|........x.x.x.xx' },
+      reed: '-/4 F5/2 Ab5/2 C6/8 | ~/2 Bb5/2 Ab5/2 F5/2 Eb5/8 | -/4 Eb5/2 G5/2 Bb5/8 | ~/2 A5/2 Gb5/2 Eb5/2 A5/8 | -/4 Db5/2 F5/2 Ab5/4 C6/4 | Bb5/6 Ab5/2 F5/8 | G5/6 Eb5/2 C6/8 | B5/8 Bb5/2 F5/2 D5/4',
+      bells: '-/16 | -/16 | G6/2 -/2 Eb6/2 -/10 | -/16 | F6/2 -/2 Db6/2 -/10 | -/16 | -/10 Eb6/2 G6/4 | -/16', chop: '-/16 | -/10 Ab4/1 -/1 Ab4/1 -/1 C5/2 | -/16 | -/16 | -/16 | -/10 Bb4/1 -/1 Bb4/1 -/1 Db5/2 | -/16 | -/16' },
+    C: { louder: 0.85, chords: 'Abmaj9 | Bb6 | Gm9 | Cm9 | Abmaj9 | Bb6 | Dbmaj9 | E7#9', low: 'lead', // all the lights on
+      arp: '0.2.4.3.1.3.4.2.|0.1.2.3.4.3.2.1.', keys: '..x..x....x..x..', bass: 'R.R.R.R.R.R.R.R.|R.R.R.R.R.R.8.l.', drums: { k: 'x...x...x...x...', g: '....x.......x...', o: '..x...x...x...x.', t: 'x.o.x.o.x.o.x.oo', u: '................|................|................|............x.xx|................|................|................|........x.x.x.xx' },
+      lead: 'G5/3 C6/3 Eb6/6 D6/4 | ~/2 C6/2 Bb5/4 F5/8 | F5/3 Bb5/3 D6/6 C6/4 | ~/2 Bb5/2 G5/4 Eb5/8 | G5/3 C6/3 Eb6/4 F6/2 Eb6/2 C6/2 | D6/6 F6/2 Bb5/8 | C6/6 Ab5/2 F5/4 Eb6/4 | D6/6 B5/2 G#5/8',
+      chop: '-/16 | -/10 D5/1 -/1 D5/1 -/1 F5/2 | -/16 | -/10 C5/1 -/1 C5/1 -/1 Eb5/2 | -/16 | -/10 D5/1 -/1 D5/1 -/1 F5/2 | -/16 | -/16' },
+    D: { louder: 1.15, chords: 'Fmaj9 | G/F | Em7 | Am9 | Fmaj9 | G/F | Abmaj9 | Bb9sus4', // underwater, with only the voice, until the beat finds its way back
+      arp: '................|................|................|................|0.1.2.3.4.3.2.1.|0.1.2.3.4.3.2.1.|0.2.4.3.1.3.4.2.|0.2.4.3.1.3.4.2.', bass: 'R---------------', drums: { k: '................|................|................|................|x.......x.......|x.......x.......|x...x...x...x...|x...x...x...x...', t: '................|................|................|................|x.o.x.o.x.o.x.oo|x.o.x.o.x.o.x.oo|x.o.x.o.x.o.x.oo|x.o.x.o.x.o.x.oo', g: '................|................|................|................|................|................|............x...|....x.......x.xx' },
+      chop: '-/2 C5/1 -/1 C5/1 -/1 E5/2 G5/6 -/2 | -/2 D5/1 -/1 D5/1 -/1 G5/2 B5/6 -/2 | -/2 B4/1 -/1 B4/1 -/1 E5/2 G5/6 -/2 | -/2 C5/1 -/1 C5/1 -/1 E5/2 B5/6 -/2 | -/2 C5/1 -/1 C5/1 -/1 E5/2 G5/6 -/2 | -/2 D5/1 -/1 D5/1 -/1 G5/2 D6/6 -/2 | -/2 C5/1 -/1 C5/1 -/1 Eb5/2 G5/6 -/2 | -/2 F5/1 -/1 F5/1 -/1 Ab5/2 C6/6 -/2',
+      bells: '-/12 E6/2 C6/2 | -/12 D6/2 B5/2 | -/12 D6/2 B5/2 | -/12 E6/2 C6/2 | -/16 | -/16 | -/16 | -/16' },
+    A2: { louder: 0.95, chords: 'Am9 | Fmaj9 | Dbmaj9 | Ebmaj9 | Am9 | Fmaj9 | Dbmaj9 | Ebmaj9 E7#9', // the tune again, and the sax wanders through it
+      lead: 'E5/6 D5/2 C5/4 G5/4 | ~/4 E5/6 C5/2 A4/4 | Eb5/6 C5/2 F5/4 Ab5/4 | ~/2 G5/6 F5/2 D5/2 Bb4/4 | C5/2 E5/2 B5/6 A5/2 G5/4 | ~/2 A5/4 G5/2 E5/8 | F5/3 Ab5/3 C6/6 Bb5/4 | G5/6 F5/2 D5/2 G#5/6',
+      reed: '-/16 | -/10 C6/2 E6/4 | -/16 | -/10 D6/2 F6/4 | -/16 | -/8 A5/4 C6/4 | Eb6/12 -/4 | D6/8 B5/8' },
   },
 
   // Milky Way Raceway: a tune that keeps slipping into another key, like falling between stars
@@ -242,7 +238,9 @@ export const compile = (song) => {
     const inWindow = (chord, low, voices = 9) => (voices < chord.steps.length ? [1, 3, 4, 2, 0].filter((n) => n < chord.steps.length).slice(0, voices).map((n) => chord.steps[n]) : chord.steps).map((s) => low + (((chord.root + s - low) % 12) + 12) % 12).sort((a, b) => a - b); // the chord's notes from "low" up, so chords stay close together
     const tune = (text) => {
       let step = 0;
-      return text.split(/[\s|]+/).filter(Boolean).flatMap((word) => { const [note, long] = word.split('/'), from = step; step += +long; return note === '-' ? [] : [{ step: from, note: midi(note), long: +long }]; });
+      const out = [];
+      for (const word of text.split(/[\s|]+/).filter(Boolean)) { const [note, long] = word.split('/'); if (note === '~') out[out.length - 1].long += +long; else if (note !== '-') out.push({ step, note: midi(note), long: +long }); step += +long; }
+      return out;
     };
     for (const [part, { play = 'tune', octave = 0, voices }] of Object.entries(song.parts)) {
       const pattern = part in section ? section[part] : song.patterns[part];

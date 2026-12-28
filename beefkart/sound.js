@@ -1,7 +1,7 @@
 // ==== BEEFKART's sound: every instrument, effect and moo is made here, with no recordings ====
 // Works like a 16-bit console: short waves made up front, played back at different speeds,
 // through one shared echo. The songs themselves are in songs.js.
-import { SONGS, compile } from './songs.js?v=58'; // (raise this along with the others: see the top of game.js)
+import { SONGS, compile } from './songs.js?v=59'; // (raise this along with the others: see the top of game.js)
 
 const RATE = 32000, TAU = Math.PI * 2, LOW = 0.0001;
 const hz = (note) => 440 * 2 ** ((note - 69) / 12);
@@ -80,6 +80,9 @@ const INSTRUMENTS = {
   night: { bases: [72, 84], loop: true, make: (f) => cycles(f, falling(16, 1.05, (h) => (h % 2 ? 1 : 0.6)), [0, [2, 0.5]]), env: [0.014, 0.2, 0.75, 0.14], sweep: [900, 4200, 2000, 0.3], glide: 0.94, vibrato: 0.24, vol: 0.6 }, // a smooth old synth, sliding into its notes
   reed: { bases: [70, 82], loop: true, make: (f) => cycles(f, falling(18, 0.7, (h) => near(h, f, [[650, 350, 1], [1500, 500, 0.8], [2900, 700, 0.35]])), [0, [1, 0.3]]), env: [0.03, 0.15, 0.85, 0.1], sweep: [1200, 4600, 3000, 0.25], glide: 0.965, vibrato: 0.28, vol: 0.6 }, // a breathy electronic sax
   laser: { bases: [64, 76], loop: true, make: (f) => cycles(f, falling(20, 0.8, (h) => (h % 2 ? 1 : 0.15)), [0, [3, 0.3]]), env: [0.004, 0.12, 0.7, 0.07], sweep: [500, 6500, 1300, 0.16], glide: 0.9, vibrato: 0.3, vol: 0.55 }, // a squelchy one, for showing off
+  vhs: { bases: [72, 84], loop: true, make: (f) => cycles(f, falling(16, 1, (h) => (h % 2 ? 1 : 0.35)), [0, [3, 0.7], [-2, 0.4]]), env: [0.02, 0.3, 0.75, 0.3], sweep: [1100, 4400, 2200, 0.4], glide: 0.95, vibrato: 0.3, vol: 0.58 }, // a synth off a worn-out video
+  haze: { bases: [60, 72], loop: true, make: (f) => cycles(f, falling(12, 1.05), [-3, -1, [0, 0.8], 2, 4]), env: [0.12, 0.4, 0.85, 0.45], vol: 0.62 }, // a wide wall of old synths
+  chop: { bases: [67, 79], loop: true, make: (f) => cycles(f, vowel([[820, 260, 1], [1300, 300, 0.7], [2900, 500, 0.3]])(f), [0, [2, 0.5]]), env: [0.008, 0.1, 0.8, 0.05], glide: 0.9, vibrato: 0.3, vol: 0.62 }, // a snippet of somebody singing "ah", cut up
   poly: { bases: [60, 72], loop: true, make: (f) => cycles(f, falling(14, 1), [-2, [0, 0.8], 2]), env: [0.02, 0.35, 0.7, 0.22], sweep: [700, 3200, 1300, 0.35], vol: 0.55 }, // and a big warm one, for chords
   dark: { bases: [60], loop: true, make: (f) => cycles(f, falling(7, 1.3), [-1, 0, 1]), env: [0.25, 0.3, 0.9, 0.4], vol: 0.55 },
   star: { bases: [72, 84], loop: true, make: (f) => cycles(f, falling(14, 1.05, (h) => (h % 2 ? 1 : 0.55)), [0, [-1, 0.35], [2, 0.3]]), env: [0.012, 0.15, 0.8, 0.12], sweep: [1600, 5200, 3200, 0.2], glide: 0.96, vibrato: 0.2, vol: 0.55 },
@@ -107,6 +110,8 @@ const DRUMS = {
   t: [() => hiss(0.06, 0.05, -0.2), 0.2],
   f: [() => mix([hiss(0.09, 0.05, -0.35), 0.8], [struck(1500, 0.06, [[1, 1, 0.03], [1.7, 0.6, 0.02]]), 0.7]), 0.42], // a finger snap
   q: [() => { const out = new Float32Array(RATE * 0.12); for (let n = 0, phase = 0; n < out.length; n++) { const t = n / RATE; phase += (520 + 9000 * t) / RATE; out[n] = Math.sin(TAU * phase) * Math.exp(-t * 32); } return out; }, 0.4], // a drip
+  g: [() => { const tail = hiss(0.26, 1.4, 0.35); return mix([thump(240, 165, 0.16), 0.9], [hiss(0.05, 0.04, -0.6), 0.35], [tail.map((v, n) => v * Math.min(1, (tail.length - n) / 700)), 0.75]); }, 0.62], // a big 80s snare in a big room, cut off short
+  v: [() => { const out = hiss(2.4, 1e9, 0.2).map((v) => v * 0.05); for (let k = 0; k < 26; k++) { const at = Math.floor(Math.random() * (out.length - 400)), loud = 0.25 + Math.random() ** 3 * 0.75; for (let n = 0; n < 60; n++) out[at + n] += loud * (Math.random() * 2 - 1) * Math.exp(-n / 9); } return out; }, 0.4], // a dusty record
   u: [() => mix([thump(250, 95, 0.4, 9), 1], [hiss(0.03, 0.02), 0.2]), 0.6], // an electric tom
   y: [() => mix([thump(420, 330, 0.16, 40), 1], [hiss(0.01, 0.01), 0.3]), 0.5], // bongos: the small one
   z: [() => mix([thump(290, 225, 0.22, 40), 1], [hiss(0.01, 0.01), 0.25]), 0.55], // and the big one
@@ -324,11 +329,17 @@ export const createSound = (settings, given) => {
   // ---- Music ----
   // Notes are handed over a moment before they're due, so layers, speed and key can change on the way
   const scoreOf = (name) => { const s = compile(SONGS[name]), steps = Array.from({ length: s.steps }, () => []); for (const n of s.notes) steps[n.at].push(n); return { ...s, steps }; };
+  // An old tape: two slow waves in how fast it turns, and the very highest sounds worn off
+  const oldTape = (to) => {
+    const late = ctx.createDelay(0.1), worn = ctx.createBiquadFilter(), waves = [[0.55, 0.0011], [4.7, 0.00006]].map(([speed, much]) => { const o = ctx.createOscillator(); o.frequency.value = speed; o.connect(gain(much, late.delayTime)); o.start(); return o; });
+    late.delayTime.value = 0.012; worn.type = 'lowpass'; worn.frequency.value = 8500; worn.Q.value = 0.5; late.connect(worn); worn.connect(to);
+    return { in: late, stop: () => waves.forEach((o) => o.stop()) };
+  };
   const startSong = (name, { delay = 0.05, from = 0, through } = {}) => { // (through: played from a place on the track instead)
     const score = once(`song ${name}`, () => scoreOf(name));
-    const bus = gain(SONGS[name].gain, through || music), parts = {};
-    for (const [id, part] of Object.entries(SONGS[name].parts)) { const g = ctx.createGain(); g.gain.value = 0; g.connect(through ? bus : panned(part.pan, bus)); if (part.echo && !through) g.connect(gain(part.echo, echo.music)); parts[id] = g; }
-    return { name, score, bus, parts, step: from ? score.loop : 0, next: ctx.currentTime + delay, layer: 99, speed: 1, shift: 0 };
+    const bus = gain(SONGS[name].gain, through || music), parts = {}, tape = SONGS[name].tape && !through ? oldTape(bus) : null, pump = gain(1, tape?.in || bus);
+    for (const [id, part] of Object.entries(SONGS[name].parts)) { const g = ctx.createGain(); g.gain.value = 0; g.connect(through ? bus : panned(part.pan, part.pump ? pump : tape?.in || bus)); if (part.echo && !through) g.connect(gain(part.echo, echo.music)); parts[id] = g; }
+    return { name, score, bus, parts, tape, pump, step: from ? score.loop : 0, next: ctx.currentTime + delay, layer: 99, speed: 1, shift: 0 };
   };
   const setLayers = (s, quick) => { for (const [id, g] of Object.entries(s.parts)) { const { vol, layer = 0 } = SONGS[s.name].parts[id], level = layer <= s.layer ? vol : 0; if (quick) g.gain.value = level; else g.gain.setTargetAtTime(level, ctx.currentTime, 0.18); } };
   let passer = null; // someone else's golden cowbell, going past
@@ -343,6 +354,7 @@ export const createSound = (settings, given) => {
       if (settings.music && !(special && s === song) && !(s === passer && s.vol < 0.01)) for (const n of s.score.steps[s.step]) {
         if (passing) { if (n.drum === 'b') drum(s.parts[n.part], s.next + late, 'b', n.loud * 5, 2 ** ((s.bend || 0) / 12)); continue; } // (only the bell: the song keeps playing)
         if ((about.parts[n.part].layer || 0) > s.layer) continue;
+        if (n.drum === 'k') { const g = s.pump.gain, at = Math.max(s.next + late, ctx.currentTime); g.setTargetAtTime(0.3, at, 0.012); g.setTargetAtTime(1, at + 0.07, 0.11); }
         if (n.drum) drum(s.parts[n.part], s.next + late, n.drum, n.loud);
         else note(s.parts[n.part], s.next + late, about.parts[n.part].on, n.note + s.shift + (s.bend || 0), n.long * sixteenth * 0.92, n.loud, about.parts[n.part].wail);
       }
@@ -351,7 +363,7 @@ export const createSound = (settings, given) => {
       if (++s.step >= s.score.steps.length) s.step = s.score.loop;
     }
   };
-  const drop = (s, seconds) => { const g = s.bus.gain; g.cancelScheduledValues(ctx.currentTime); g.setTargetAtTime(0, ctx.currentTime, seconds / 3); setTimeout(() => s.bus.disconnect(), seconds * 1000 + 600); };
+  const drop = (s, seconds) => { const g = s.bus.gain; g.cancelScheduledValues(ctx.currentTime); g.setTargetAtTime(0, ctx.currentTime, seconds / 3); setTimeout(() => { s.bus.disconnect(); s.tape?.stop(); }, seconds * 1000 + 600); };
   let wanted = null;
   const playSong = (name, { layer = 99, speed = 1, shift = 0, again = false, delay, from, fade = 0.25, quiet = false } = {}) => {
     wanted = name && { name, layer, speed, shift, from };
