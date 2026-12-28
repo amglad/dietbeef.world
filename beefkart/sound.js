@@ -1,7 +1,7 @@
 // ==== BEEFKART's sound: every instrument, effect and moo is made here, with no recordings ====
 // Works like a 16-bit console: short waves made up front, played back at different speeds,
 // through one shared echo. The songs themselves are in songs.js.
-import { SONGS, compile } from './songs.js?v=56'; // (raise this along with the others: see the top of game.js)
+import { SONGS, compile } from './songs.js?v=57'; // (raise this along with the others: see the top of game.js)
 
 const RATE = 32000, TAU = Math.PI * 2, LOW = 0.0001;
 const hz = (note) => 440 * 2 ** ((note - 69) / 12);
@@ -77,6 +77,8 @@ const INSTRUMENTS = {
   finger: { bases: [40], loop: true, make: (f) => cycles(f, falling(9, 1.2)), env: [0.004, 0.35, 0.4, 0.05], sweep: [1500, 1300, 420, 0.25], vol: 0.8 },
   ooh: { bases: [60, 70], loop: true, make: (f) => cycles(f, vowel([[380, 200, 1], [820, 220, 0.4], [2500, 400, 0.06]])(f), [0, [1, 0.35]]), env: [0.025, 0.1, 0.85, 0.09], glide: 0.96, vibrato: 0.12, vol: 0.62 },
   neon: { bases: [72], loop: true, make: (f) => cycles(f, falling(12, 1.35), [0, [1, 0.35]]), env: [0.05, 0.2, 0.85, 0.25], sweep: [500, 2300, 1400, 0.35], glide: 0.93, vibrato: 0.25, vol: 0.62 },
+  night: { bases: [72, 84], loop: true, make: (f) => cycles(f, falling(16, 1.05, (h) => (h % 2 ? 1 : 0.6)), [0, [2, 0.5]]), env: [0.014, 0.2, 0.75, 0.14], sweep: [900, 4200, 2000, 0.3], glide: 0.94, vibrato: 0.24, vol: 0.6 }, // a smooth old synth, sliding into its notes
+  poly: { bases: [60, 72], loop: true, make: (f) => cycles(f, falling(14, 1), [-2, [0, 0.8], 2]), env: [0.02, 0.35, 0.7, 0.22], sweep: [700, 3200, 1300, 0.35], vol: 0.55 }, // and a big warm one, for chords
   dark: { bases: [60], loop: true, make: (f) => cycles(f, falling(7, 1.3), [-1, 0, 1]), env: [0.25, 0.3, 0.9, 0.4], vol: 0.55 },
   star: { bases: [72, 84], loop: true, make: (f) => cycles(f, falling(14, 1.05, (h) => (h % 2 ? 1 : 0.55)), [0, [-1, 0.35], [2, 0.3]]), env: [0.012, 0.15, 0.8, 0.12], sweep: [1600, 5200, 3200, 0.2], glide: 0.96, vibrato: 0.2, vol: 0.55 },
   uke: { bases: [60, 70], make: (f) => pluck(f, 0.8, { bright: 0.45, keep: 0.985 }), vol: 1.07 },
@@ -103,6 +105,7 @@ const DRUMS = {
   t: [() => hiss(0.06, 0.05, -0.2), 0.2],
   f: [() => mix([hiss(0.09, 0.05, -0.35), 0.8], [struck(1500, 0.06, [[1, 1, 0.03], [1.7, 0.6, 0.02]]), 0.7]), 0.42], // a finger snap
   q: [() => { const out = new Float32Array(RATE * 0.12); for (let n = 0, phase = 0; n < out.length; n++) { const t = n / RATE; phase += (520 + 9000 * t) / RATE; out[n] = Math.sin(TAU * phase) * Math.exp(-t * 32); } return out; }, 0.4], // a drip
+  u: [() => mix([thump(250, 95, 0.4, 9), 1], [hiss(0.03, 0.02), 0.2]), 0.6], // an electric tom
   y: [() => mix([thump(420, 330, 0.16, 40), 1], [hiss(0.01, 0.01), 0.3]), 0.5], // bongos: the small one
   z: [() => mix([thump(290, 225, 0.22, 40), 1], [hiss(0.01, 0.01), 0.25]), 0.55], // and the big one
   x: [() => hiss(1.3, 1.1, -0.4), 0.34],
@@ -242,7 +245,13 @@ const EFFECTS = {
   thunder: (p) => { for (let n = 0; n < 4; n++) p.noise(0.08 + n * 0.3 + Math.random() * 0.1, { type: 'lowpass', f: 620 - n * 80, to: 110, time: 2 - n * 0.2, vol: 1.3 - n * 0.2, q: 0.6, a: 0.14 }); },
   rumbles: (p) => { for (let n = 0; n < 3; n++) p.noise(n * 0.3 + Math.random() * 0.1, { type: 'lowpass', f: 330, to: 100, time: 2, vol: 0.9 - n * 0.2, q: 0.6, a: 0.3 }); }, // far away
   powerdown: (p) => { p.tone(0.25, { f: 440, to: 28, time: 1.4, vol: 0.24, wave: 'sawtooth', low: 1600 }); p.tone(0.25, { f: 223, to: 20, time: 1.5, vol: 0.16 }); p.drum(0.2, 'm', 0.9); },
-  shutter: (p) => { for (let n = 0; n < 12; n++) { p.noise(n * 0.075, { f: 1500 + (n % 2) * 500, to: 900, time: 0.05, vol: 0.5, q: 3 }); p.tone(n * 0.075, { f: 190 + n * 9, time: 0.035, vol: 0.1 }); } p.drum(0.93, 'k', 1); p.note(0.93, 'bell', 76, 0.4, 0.3); },
+  shutter: (p) => { // a motor hauls the door up, its slats rolling past, then it stops with a clunk and cold air pours out
+    p.drum(0, 'm', 0.8); p.note(0, 'bell', 64, 0.3, 0.25);
+    p.tone(0.05, { f: 62, to: 118, time: 1.35, vol: 0.34, wave: 'sawtooth', low: 700, a: 0.12 }); p.tone(0.05, { f: 124.6, to: 237, time: 1.35, vol: 0.12, wave: 'sawtooth', low: 1100, a: 0.12 });
+    for (let n = 0; n < 15; n++) p.noise(0.12 + n * 0.09, { f: 520 + n * 26, to: 300, time: 0.07, vol: 0.55, q: 1.6 });
+    p.drum(1.46, 'k', 1.2); p.drum(1.46, 'm', 1); p.note(1.46, 'bell', 57, 0.5, 0.35);
+    p.noise(1.2, { f: 1800, to: 700, time: 1.3, vol: 0.4, q: 0.5, a: 0.35 });
+  },
   vent: (p) => { p.noise(0, { f: 2800, to: 5200, time: 0.7, vol: 0.5, q: 0.5, a: 0.03 }); },
   launch: (p) => { p.tone(0, { f: 200, to: 1300, time: 0.35, vol: 0.18 }); p.noise(0, { f: 900, to: 5000, time: 0.5, vol: 0.5, q: 0.7 }); },
   beef: (p) => { p.drum(0, 'm', 0.9); p.noise(0, { f: 420, to: 170, time: 0.2, vol: 0.8 }); p.note(0.03, 'bell', 71, 0.2, 0.2); }, // a swinging side of beef, on a chain
@@ -257,7 +266,7 @@ const EFFECTS = {
   warp: (p) => { p.tone(0, { f: 300, to: 1500, time: 0.3, vol: 0.14 }); p.note(0.2, 'bell', 91, 0.4, 0.3); },
 };
 const LEVELS = { // evens them out: how loud each one should be in the game
-  tick: 6.84, move: 4.57, pick: 1.78, back: 2.88, nope: 1.19, on: 0.7, off: 0.76, erase: 1.05, start: 0.68, pause: 0.62, resume: 0.58, tally: 0.81, pop: 4.62, hop: 2.07, land: 1.58, charged: 1.58, boost: 1.52, bump: 1.62, crash: 1.78, putback: 0.63, box: 0.98, spin: 0.95, got: 1.7, milk: 1.05, milkhit: 1.19, patty: 3.8, pattyhit: 1.86, sauce: 1.84, lasso: 1.4, lassohit: 2.19, cowbell: 0.98, bellhit: 1.36, herd: 0.76, herdhit: 0.58, thunder: 2.09, rumbles: 2.24, powerdown: 0.64, shutter: 0.9, vent: 1.4, launch: 1.64, beef: 1.0, dinner: 0.63, reach: 1.57, served: 1.08, comet: 0.97, impact: 0.88, shower: 0.72, falling: 1.14, rescue: 1.9, warp: 1.23, count: 1.07, green: 1.38, lap: 0.73, final: 0.91, finish: 1.33, wrong: 1.16, record: 0.66, trophy: 0.66, smash: 1.6, squish: 1.6, splash: 1.6,
+  tick: 6.84, move: 4.57, pick: 1.78, back: 2.88, nope: 1.19, on: 0.7, off: 0.76, erase: 1.05, start: 0.68, pause: 0.62, resume: 0.58, tally: 0.81, pop: 4.62, hop: 2.07, land: 1.58, charged: 1.58, boost: 1.52, bump: 1.62, crash: 1.78, putback: 0.63, box: 0.98, spin: 0.95, got: 1.7, milk: 1.05, milkhit: 1.19, patty: 3.8, pattyhit: 1.86, sauce: 1.84, lasso: 1.4, lassohit: 2.19, cowbell: 0.98, bellhit: 1.36, herd: 0.76, herdhit: 0.58, thunder: 2.09, rumbles: 2.24, powerdown: 0.64, shutter: 0.8, vent: 1.4, launch: 1.64, beef: 1.0, dinner: 0.63, reach: 1.57, served: 1.08, comet: 0.97, impact: 0.88, shower: 0.72, falling: 1.14, rescue: 1.9, warp: 1.23, count: 1.07, green: 1.38, lap: 0.73, final: 0.91, finish: 1.33, wrong: 1.16, record: 0.66, trophy: 0.66, smash: 1.6, squish: 1.6, splash: 1.6,
 };
 const HEAD_START = 0.03; // an effect begins this long after it's asked for (seconds), so a phone has time to get it ready
 const QUIET = { spin: 0.03, bump: 0.12, crash: 0.2, box: 0.05, pop: 0.05, land: 0.1 }; // the least time between two of the same, in seconds

@@ -16,6 +16,8 @@
 // wail: long notes start with a big swoop.
 // louder: a section with few instruments can be turned up, so it doesn't drop away next to the
 //   others. Its bass stays as it is, since that's not what a small speaker is missing.
+// voices: how many notes of a rich chord to play. The most colorful ones come first, since the
+//   bass already has the root.
 // layer: the part only plays when the game asks for at least that much. The menus add one
 //   on every screen, and the winning and losing songs grow with how well or badly it went.
 
@@ -102,22 +104,31 @@ export const SONGS = {
       solo: 'A4/2 C5/2 D5/2 E5/2 -/2 G5/2 E5/4 | F#5/4 D5/4 -/8 | A4/2 C5/2 D5/2 E5/2 -/2 A5/2 G5/4 | F#5/2 -/2 E5/2 -/2 D5/4 -/4' },
   },
 
-  // Neo Beef City: something's going on down there. A slow tune with a lot of empty
-  // street around it, so the bass can prowl
+  // Neo Beef City: midnight city pop. A slapped bass, glassy electric piano and warm old
+  // synths. The tune is one short phrase that slides down the street with the chords, and rests
   butcher: {
-    bpm: 128, gain: 1.1, order: ['I', 'A', 'A', 'B', 'C', 'A', 'B'], loop: 1,
+    bpm: 116, gain: 1.17, order: ['I', 'A', 'A2', 'B', 'A2', 'C', 'B'], loop: 1,
     parts: {
-      lead: { on: 'neon', vol: 0.6, echo: 0.6 }, ghost: { on: 'glass', vol: 0.28, pan: 0.45, play: 'copy', echo: 0.7 },
-      arp: { on: 'pluck', vol: 0.28, pan: -0.5, play: 'arp', echo: 0.4 }, pad: { on: 'dark', vol: 0.5, pan: 0.15, play: 'chord' }, stabs: { on: 'clav', vol: 0.58, pan: 0.4, play: 'chord', echo: 0.5 },
-      bass: { on: 'slap', vol: 0.72, play: 'bass' }, drums: { vol: 0.6, play: 'drums' }, drips: { vol: 0.80, pan: -0.4, play: 'drums', echo: 0.7 },
+      lead: { on: 'night', vol: 0.66, echo: 0.5 }, low: { on: 'night', vol: 0.28, pan: -0.3, play: 'harmony', echo: 0.3 }, bells: { on: 'glass', vol: 0.4, pan: 0.4, echo: 0.7 },
+      keys: { on: 'epiano', vol: 0.66, pan: -0.25, play: 'chord', voices: 4, echo: 0.2 }, poly: { on: 'poly', vol: 0.68, pan: 0.2, play: 'chord', voices: 3, echo: 0.25 }, clav: { on: 'clav', vol: 0.4, pan: 0.5, play: 'chord', voices: 2 },
+      bass: { on: 'slap', vol: 0.68, play: 'bass' }, drums: { vol: 0.6, play: 'drums' },
     },
-    patterns: { ghost: 'lead', arp: '0...2...1...2...', pad: 'x---------------', stabs: '................|......x.........', bass: 'R..R..8.....7.8.|R..R......5.7.l.', drums: { k: 'x.....x...x.....', s: '....x.......x...', h: 'x.o.x.o.x.o.x.oo' }, drips: { q: '................|..........x.....|................|.............x..' } },
-    I: { louder: 1.7, chords: 'Am9 | Am9', arp: null, drums: { h: 'x.o.x.o.x.o.x.oo', k: 'x.......x.......' } },
-    A: { chords: 'Am9 | Am9 | Fmaj7 | Fmaj7 | Dm9 | Dm9 | Bbmaj7 | E7',
-      lead: 'A4/6 E5/10 | -/8 D5/2 C5/2 B4/4 | A4/6 C5/10 | -/16 | D5/6 A5/10 | -/8 G5/2 F5/2 E5/4 | D5/6 F5/10 | -/8 E5/2 F5/2 G#5/4' },
-    B: { chords: 'Fmaj7 | G6 | Am7 | Am7 | Fmaj7 | G6 | E7sus4 | E7', bass: 'R..R..8...R...8.', drums: { k: 'x...x...x...x...', c: '....x.......x...', h: 'x.o.x.o.x.o.x.oo' },
-      lead: 'C5/4 E5/8 A5/4 | G5/6 D5/10 | E5/12 -/4 | -/16 | C5/4 E5/8 A5/4 | B5/6 G5/10 | A5/12 -/4 | G#5/12 -/4' },
-    C: { louder: 1.6, chords: 'Am9 | Bbmaj7 | Am9 | Bbmaj7', arp: null, stabs: null, bass: 'R..R8.7.5.7.8...|R..R..5.8.....l.', drums: { k: 'x.....x...x.....', f: '....x.......x...', h: 'x.o.x.o.x.o.x.oo' } }, // the bass's turn
+    patterns: {
+      keys: 'x-----..x-......|x-----........x.', poly: '................|..........x..x..', clav: '......x..x......|......x..x....x.', bass: 'R..R..8.....7.8.|R..R..8...5.7.l.',
+      drums: { k: 'x......x..x.....|x......x..x...x.', s: '....x.......x...', t: 'x.oox.oox.oox.oo' },
+    },
+    I: { louder: 1.5, chords: 'Fmaj9 | E7#9', poly: 'x--.......x..x--', clav: null },
+    A: { chords: 'Fmaj9 | E7#9 | Ebmaj9 | D9 | Dm9 | E7#9 | Am9 | Am9',
+      lead: '-/2 E5/3 G5/3 A5/8 | G5/6 E5/8 -/2 | -/2 D5/3 F5/3 G5/8 | F#5/6 E5/8 -/2 | -/2 E5/3 A5/3 C6/8 | B5/6 G#5/8 -/2 | A5/14 -/2 | -/16',
+      bells: '-/16 | -/16 | -/16 | -/16 | -/16 | -/16 | -/16 | -/6 E6/2 B5/2 G5/2 -/4' },
+    A2: { chords: 'Fmaj9 | E7#9 | Ebmaj9 | D9 | Dm9 | E7#9 | Am9 | Gm9 C9', low: 'lead',
+      lead: '-/2 E5/3 G5/3 A5/8 | G5/6 E5/8 -/2 | -/2 D5/3 F5/3 G5/8 | F#5/6 E5/8 -/2 | -/2 E5/3 A5/3 C6/8 | B5/6 G#5/8 -/2 | A5/14 -/2 | -/16',
+      bells: '-/16 | -/16 | -/16 | -/16 | -/16 | -/16 | -/16 | -/6 D6/2 Bb5/2 A5/2 -/4', drums: { k: 'x......x..x.....|x......x..x...x.', s: '....x.......x...', t: 'x.oox.oox.oox.oo', u: '................|................|................|................|................|................|................|............x.x.' } },
+    B: { louder: 0.85, chords: 'Abmaj9 | Bb/Ab | Gm9 | Cm9 | Fm9 | Bb9sus4 | E7sus4 | E7b9', // the lights come up: into another key and back
+      poly: 'x---------------', keys: '..x..x....x..x..', bass: 'R.8.R.8.R.8.R.8.', drums: { k: 'x...x...x...x...', c: '....x.......x...', s: '....x.......x...', o: '..x...x...x...x.' }, low: 'lead',
+      lead: 'C6/6 Bb5/2 G5/8 | -/8 F5/4 G5/4 | Bb5/6 A5/2 F5/8 | -/8 D5/4 Eb5/4 | Ab5/6 G5/2 Eb5/8 | -/8 F5/4 Ab5/4 | A5/14 -/2 | G#5/14 -/2' },
+    C: { louder: 1.6, chords: 'Am9 | D9 | Am9 | Bbmaj9', poly: null, bass: 'R..R8.7.5.7.8...|R..R..5.8.....l.', // the bass's turn
+      bells: '-/16 | -/8 F#5/2 A5/2 E6/4 | -/16 | -/8 D6/2 C6/2 A5/4', drums: { k: 'x......x..x.....', f: '....x.......x...', t: 'x.oox.oox.oox.oo' } },
   },
 
   // Milky Way Raceway: a tune that keeps slipping into another key, like falling between stars
@@ -197,7 +208,7 @@ export const SONGS = {
 const NAMES = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 const pitch = (name) => NAMES[name[0]] + (name[1] === '#' ? 1 : name[1] === 'b' ? -1 : 0);
 export const midi = (note) => { const [, name, octave] = note.match(/^([A-G][#b]?)(\d)$/); return pitch(name) + 12 * (+octave + 1); };
-const KINDS = { '': [0, 4, 7], m: [0, 3, 7], 6: [0, 4, 7, 9], m6: [0, 3, 7, 9], 7: [0, 4, 7, 10], m7: [0, 3, 7, 10], maj7: [0, 4, 7, 11], 9: [0, 4, 7, 10, 14], m9: [0, 3, 7, 10, 14], dim: [0, 3, 6, 9], '7sus4': [0, 5, 7, 10] };
+const KINDS = { '': [0, 4, 7], m: [0, 3, 7], 6: [0, 4, 7, 9], m6: [0, 3, 7, 9], 7: [0, 4, 7, 10], m7: [0, 3, 7, 10], maj7: [0, 4, 7, 11], 9: [0, 4, 7, 10, 14], m9: [0, 3, 7, 10, 14], dim: [0, 3, 6, 9], '7sus4': [0, 5, 7, 10], '9sus4': [0, 5, 7, 10, 14], maj9: [0, 4, 7, 11, 14], '7#9': [0, 4, 7, 10, 15], '7b9': [0, 4, 7, 10, 13] };
 const chordNotes = (name) => { // C/G = a C chord with G in the bass
   const [chord, under] = name.split('/'), [, root, kind] = chord.match(/^([A-G][#b]?)(.*)$/), turn = (n) => ((n % 12) + 12) % 12;
   return { root: turn(pitch(root)), steps: KINDS[kind], bass: turn(pitch(under || root)), slash: !!under };
@@ -212,12 +223,12 @@ export const compile = (song) => {
     const section = song[name], harmony = bars(section.chords).map((bar) => bar.split(/\s+/).map(chordNotes)), count = harmony.length;
     starts.push(at);
     const chordAt = (step) => { const bar = harmony[Math.floor(step / 16) % count]; return bar[Math.floor((step % 16) / (16 / bar.length))]; };
-    const inWindow = (chord, low) => chord.steps.map((s) => low + (((chord.root + s - low) % 12) + 12) % 12).sort((a, b) => a - b); // the chord's notes from "low" up, so chords stay close together
+    const inWindow = (chord, low, voices = 9) => (voices < chord.steps.length ? [1, 3, 4, 2, 0].filter((n) => n < chord.steps.length).slice(0, voices).map((n) => chord.steps[n]) : chord.steps).map((s) => low + (((chord.root + s - low) % 12) + 12) % 12).sort((a, b) => a - b); // the chord's notes from "low" up, so chords stay close together
     const tune = (text) => {
       let step = 0;
       return text.split(/[\s|]+/).filter(Boolean).flatMap((word) => { const [note, long] = word.split('/'), from = step; step += +long; return note === '-' ? [] : [{ step: from, note: midi(note), long: +long }]; });
     };
-    for (const [part, { play = 'tune', octave = 0 }] of Object.entries(song.parts)) {
+    for (const [part, { play = 'tune', octave = 0, voices }] of Object.entries(song.parts)) {
       const pattern = part in section ? section[part] : song.patterns[part];
       if (!pattern) continue;
       const lift = play === 'bass' ? 1 : section.louder || 1;
@@ -241,7 +252,7 @@ export const compile = (song) => {
           let long = 1;
           while (letter(s + long) === '-' && chordAt(s + long) === chordAt(s)) long++;
           const chord = chordAt(s);
-          if (play === 'chord') { for (const n of inWindow(chord, 59)) put(s, n, long === 1 ? 1.6 : long, 1 / Math.sqrt(chord.steps.length)); }
+          if (play === 'chord') { const tones = inWindow(chord, 59, voices); for (const n of tones) put(s, n, long === 1 ? 1.6 : long, 1 / Math.sqrt(tones.length)); }
           else if (play === 'arp') { const tones = inWindow(chord, 67); put(s, tones[+c % tones.length] + 12 * Math.floor(+c / tones.length), 2); }
           else { // bass
             while (long === 1 && letter(s + long) === '.' && long < 3) { long++; if (letter(s + long) !== '.') break; }

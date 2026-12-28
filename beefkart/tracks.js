@@ -802,6 +802,7 @@ const paintFronts = (power = true) => {
     for (const side of [4, w - 26]) { box('#080a14', side, g + 10, 22, 26); for (let y = g + 12; y < g + 35; y += 3) box('#28304a', side + 1, y, 20, 2); }
     box('#080a14', x - 5, g - 5, a + 10, 49); box('#8090a8', x - 4, g - 4, a + 8, 48); box('#586880', x - 4, g + 20, 3, 24); box('#586880', x + a + 1, g + 20, 3, 24);
     box('#080a14', x - 1, g - 1, a + 2, 45); for (let y = g; y < g + 44; y += 4) { box('#4c5468', x, y, a, 3); box('#646c84', x, y, a, 1); }
+    for (let k = 0; k < a; k++) box(k % 12 < 6 ? '#c8a038' : '#181a28', x + k, g + 40, 1, 4); // the striped edge that rolls up
     box('#080a14', 8, g - 68, w - 16, 60); box('#1c2438', 10, g - 66, w - 20, 56);
   };
   const lockerSign = ({ pen, box, w, g }, on) => {
@@ -811,6 +812,7 @@ const paintFronts = (power = true) => {
   };
   const doorLight = ({ box, w, g }) => { const x = (w - DOOR.wide / TEXEL) / 2, a = DOOR.wide / TEXEL; for (const [color, by] of [['#2088b0', 5], ['#c8f8f8', 3]]) { box(color, x - by, g - by, a + by * 2, 2); box(color, x - by, g - by, 2, 44 + by); box(color, x + a + by - 2, g - by, 2, 44 + by); } };
   const wayIn = (art) => { const [copy, pen] = newCanvas(art.width, art.height); pen.drawImage(art, 0, 0); pen.clearRect((art.width - DOOR.wide / TEXEL) / 2, art.height - DOOR.high / TEXEL, DOOR.wide / TEXEL, DOOR.high / TEXEL); return copy; };
+  const rollDoor = (art) => { const [w, h] = [DOOR.wide / TEXEL, DOOR.high / TEXEL], [door, pen] = newCanvas(w, h); pen.drawImage(art, (art.width - w) / 2, art.height - h, w, h, 0, 0, w, h); return door; };
   // Inside: frosty panels, with ice along the top and snow drifted up below
   const frost = (seed, wide, hole) => {
     const [art, pen] = newCanvas(wide / TEXEL, 60), random = randomFrom(seed), w = art.width, box = (color, x, y, a, b) => { pen.fillStyle = color; pen.fillRect(Math.round(x), Math.round(y), Math.round(a), Math.round(b)); };
@@ -938,7 +940,7 @@ const paintFronts = (power = true) => {
     return art;
   };
   return {
-    locker: { shut, open: wayIn(shut), lit: front(8, 260, 300, '', '', { neon: lockerSign, only: true }), out: wayIn(front(9, 260, 300, '#263044', '#3a465c', { step: 200, shop: locker })), outLit: front(9, 260, 300, '', '', { neon: doorLight, only: true }), frost: [1, 2, 3, 4].map((k) => frost(k, 316)), frostEnd: frost(5, DOOR.wide, true) },
+    locker: { shut, door: rollDoor(shut), open: wayIn(shut), lit: front(8, 260, 300, '', '', { neon: lockerSign, only: true }), out: wayIn(front(9, 260, 300, '#263044', '#3a465c', { step: 200, shop: locker })), outLit: front(9, 260, 300, '', '', { neon: doorLight, only: true }), frost: [1, 2, 3, 4].map((k) => frost(k, 316)), frostEnd: frost(5, DOOR.wide, true) },
     shops: [
       shop(1, 204, '#30202c', '#443040', { brick: true, shop: butcher, roofs: ['rare'] }, name('MEATS', ...PINK), PINK, 'ham'),
       shop(31, 200, '#1c2c40', '#2c4058', { shop: milkBar, roofs: ['tank', 'drink'] }, name('MILK BAR', ...BLUE), BLUE, 'milk'),
@@ -1136,6 +1138,8 @@ const BUTCHER = {
     for (const [x, m] of [[front, 1], [back, -1]]) t.town.push({ a: at(x, -130 * m), b: at(x, 130 * m), n: [-m, 0], high: 300, arts: day, dark: day, shut: true }); // (while it's closed)
     wall(at(front, -130), at(front, 130), [-1, 0], 300, day, { dark: hazy(locker.open), hole: true, lit: hazy(locker.lit, 0) });
     wall(at(back, 130), at(back, -130), [1, 0], 300, day, { dark: hazy(locker.out), hole: true, lit: hazy(locker.outLit, 0) });
+    const door = hazy(locker.door); // (hung in both doorways, and seen from both sides)
+    for (const x of [front, back]) for (const m of [1, -1]) wall(at(x, -62 * m), at(x, 62 * m), [-m, 0], DOOR.high, door, { hole: true, rolls: true });
     const long = back - front, room = long / 4;
     for (let k = 0; k < 4; k++) {
       const x = front + room * k, art = hazy(locker.frost[k], 0);
