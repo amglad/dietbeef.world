@@ -6,10 +6,10 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=39';
-import { createSound } from './sound.js?v=39';
-import { AROUND, EDGE, LENS, LETTERS, SPACE, STEP, TRACKS, buildTrack, clamp, newCanvas, randomFrom, turnTo } from './tracks.js?v=39';
-const VERSION = '?v=39'; // raise all six (here, the three lines above, sound.js and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=40';
+import { createSound } from './sound.js?v=40';
+import { AROUND, EDGE, LENS, LETTERS, SPACE, STEP, TRACKS, buildTrack, clamp, newCanvas, randomFrom, turnTo } from './tracks.js?v=40';
+const VERSION = '?v=40'; // raise all six (here, the three lines above, sound.js and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -132,7 +132,7 @@ export const mount = async (section) => {
     for (const b of track.beefs || []) b.sway = b.swing = 0;
     // Picnic Park's last lap. (In a race, each thing lands on either side. In a time
     // trial they're always the same, to keep it fair)
-    for (const d of track.drops || []) { d.side = d.plan * (field.length > 1 && Math.abs(d.plan) < 1 && Math.random() < 0.5 ? -1 : 1); Object.assign(d, track.beside(d.at, d.side * track.road), { time: -1, gone: false }); }
+    for (const d of track.drops || []) { d.side = d.plan * (field.length > 1 && Math.abs(d.plan) < 1 && Math.random() < 0.5 ? -1 : 1); Object.assign(d, track.beside(d.at, d.side * pathAt(d.at).half), { time: -1, gone: false }); }
   };
   // Giant hands come down and set the table while you race on it
   const DOWN = 1.45, LET_GO = 0.3, AWAY = 1.1; // seconds
@@ -407,9 +407,10 @@ export const mount = async (section) => {
   };
   const lapOf = (k) => clamp(Math.floor(k.at / N) + 1, 1, LAPS);
   const say = (text, color = '#f8d838', size = 2) => { news = { text, color, size, age: 0 }; }; // big words, for a moment
+  const aside = (k, p) => (p.lane ? p.lane * (offTrack(k.x, k.y) < 0 ? -1 : 1) : 0); // which way around a hole in the road
   const setBack = (k) => { // onto the track, where it last was, dropped from a little way up
-    const q = lineAt(k, 0);
-    Object.assign(k, { x: q.x, y: q.y, angle: q.angle, vx: 0, vy: 0, stuck: 0, up: 26, rise: 0, drift: 0, boost: 0 });
+    const q = lineAt(k, 0), m = aside(k, q);
+    Object.assign(k, { x: q.x - Math.sin(q.angle) * m, y: q.y + Math.cos(q.angle) * m, angle: q.angle, vx: 0, vy: 0, stuck: 0, up: 26, rise: 0, drift: 0, boost: 0 });
   };
   const speedOf = (k) => k.vx * Math.cos(k.angle) + k.vy * Math.sin(k.angle);
 
@@ -515,8 +516,8 @@ export const mount = async (section) => {
   // Running with the herd: carried along the middle of the track
   const stampede = (k, dt) => {
     k.herd = Math.max(0.001, k.herd - dt);
-    const q = lineAt(k, 10), fast = Math.min(topSpeed * 1.5, Math.hypot(k.vx, k.vy) + 700 * dt);
-    k.angle = turnTo(k.angle + turnTo(Math.atan2(q.y - k.y, q.x - k.x) - k.angle) * Math.min(1, dt * 8));
+    const q = lineAt(k, 10), fast = Math.min(topSpeed * 1.5, Math.hypot(k.vx, k.vy) + 700 * dt), m = aside(k, q);
+    k.angle = turnTo(k.angle + turnTo(Math.atan2(q.y + Math.cos(q.angle) * m - k.y, q.x - Math.sin(q.angle) * m - k.x) - k.angle) * Math.min(1, dt * 8));
     k.vx = Math.cos(k.angle) * fast; k.vy = Math.sin(k.angle) * fast;
     k.x += k.vx * dt; k.y += k.vy * dt;
     Object.assign(k, { up: 0, rise: 0, drift: 0, steer: 0, onRoad: true, safe: 1 });
@@ -529,7 +530,7 @@ export const mount = async (section) => {
     const eased = k.late > (track.fall && level.engine > 1 ? 5 : 2), room = Math.round(46 * Math.max(1, level.engine)), bend = (from, to) => { let most = 0; for (let j = from; j < to; j++) most = Math.max(most, Math.abs(lineAt(k, j).bend)); return most; };
     const curvy = eased && k.late > 3 && !track.fall, safe = curvy ? bend(-2, 16) < 0.0045 && bend(16, 32) < 0.0075 : eased ? bend(-2, 16) < 0.0035 && bend(16, 40) < 0.0056 : bend(-2, room) < (track.fall ? 0.0022 : 0.0027);
     const blocked = k.late < 4 && storm.open && track.drops?.some((d) => !d.gone && Math.abs(d.side) < 1 && d.at - k.at % N > 0 && d.at - k.at % N < room); // (nor right in front of something)
-    if (!safe || blocked || Math.abs(turnTo(lineAt(k, 4).angle - k.angle)) > 0.09) return;
+    if (!safe || blocked || lineAt(k, 0).split || lineAt(k, 30).split || Math.abs(turnTo(lineAt(k, 4).angle - k.angle)) > 0.09) return;
     const calmer = Math.min(1, topSpeed / fast); // back to a speed you can steer at
     Object.assign(k, { herd: 0, vx: k.vx * calmer, vy: k.vy * calmer, safe: 1.5 });
   };
@@ -580,7 +581,7 @@ export const mount = async (section) => {
     const wet = track.pond && Math.hypot(k.x - track.pond.x, k.y - track.pond.y) < track.pond.r;
     if (k === you && wet && !k.wet) hear('splash');
     k.wet = wet;
-    k.onRoad = Math.abs(offTrack(k.x, k.y)) < track.road + (track.overhang || 3) || (storm.open && track.short?.covers(k.x, k.y));
+    k.onRoad = track.onRoad(k.x, k.y, track.overhang || 3) || (storm.open && track.short?.covers(k.x, k.y));
     const ice = indoors(k);
     if (track.fall && !k.onRoad && k.up === 0) { hear('falling', k); speak(k, 'fall'); Object.assign(k, { fall: 0.001, rise: 20, spin: 0, boost: 0, drift: 0 }); return; }
     // Sauce on the road: no grip for a moment
@@ -704,17 +705,21 @@ export const mount = async (section) => {
     // other side if already there
     let squeeze = null;
     if (track.drops && storm.open) for (const d of track.drops) {
-      const ahead = d.at - ((k.at % N) + N) % N, spare = Math.abs(d.side * track.road) - d.r - 13;
+      const ahead = d.at - ((k.at % N) + N) % N, spare = Math.abs(d.side * pathAt(d.at).half) - d.r - 13;
       if (d.time >= 0 && !d.gone && Math.abs(d.side) < 1 && ahead > -3 && ahead < 34) {
-        const m = Math.sign(d.side), at = Math.abs(d.side * track.road);
+        const m = Math.sign(d.side), at = Math.abs(d.side * pathAt(d.at).half);
         lane = m > 0 ? Math.min(lane, spare) : Math.max(lane, -spare);
         if (ahead < 9 && offTrack(k.x, k.y) * m > at && !track.fall) squeeze = m * (at + d.r + 12);
       }
     }
     if (k.via !== null) lane *= 0.4;
     const p = lineAt(k, reach);
-    const rim = track.fall ? 26 : 16; // (well clear of the edge, if there's nothing beyond it)
-    lane = clamp(lane + clamp(p.bend * 2600, -16, 16), -track.road + rim, track.road - rim); // cut corners a bit
+    const narrow = Math.min(p.half ?? track.road, pathAt(k.at).half), rim = track.fall ? Math.min(26, narrow * 0.55) : 16; // (well clear of the edge, if there's nothing beyond it)
+    lane = clamp(lane + clamp(p.bend * 2600, -16, 16), -narrow + rim, narrow - rim); // cut corners a bit
+    if (p.split || pathAt(k.at).split) { // around a hole, on the side it's already on
+      const now = pathAt(k.at), side = now.split > 0.5 ? Math.sign(offTrack(k.x, k.y)) || 1 : Math.sign(k.lane) || 1;
+      lane = side * p.lane + lane * (1 - Math.max(p.split, now.split)) + clamp(lane, -12, 12) * p.split;
+    }
     if (squeeze !== null) lane = squeeze;
     const want = Math.atan2(p.y + Math.cos(p.angle) * lane - k.y, p.x - Math.sin(p.angle) * lane - k.x);
     k.input.steer = clamp(turnTo(want - k.angle) * 3.2, -1, 1);
@@ -2007,7 +2012,7 @@ export const mount = async (section) => {
         const shake = moving ? (Math.floor(clock * (kart.onRoad ? 14 : 24) + kart.size * 9) & 1) * Math.max(1, zoom) * (kart.onRoad ? 0.5 : 1.2) : 0;
         if (faint) pen.globalAlpha = faint;
         else if (kart.fall > 0) zoom *= 1 - kart.fall / FALL_TIME * 0.6;
-        else if (kart.up === 0 || !track.fall || Math.abs(offTrack(kart.x, kart.y)) < track.road) drawShadow(x, y - 2 * zoom, 24 * zoom * kart.size);
+        else if (kart.up === 0 || !track.fall || track.onRoad(kart.x, kart.y)) drawShadow(x, y - 2 * zoom, 24 * zoom * kart.size);
         // Flickers for a moment after a spin-out, while nothing can hit it
         if (kart.safe > 0 && kart.spin <= 0 && kart.herd <= 0 && kart.rescue <= 0 && Math.floor(performance.now() / 60) % 3 === 0) continue;
         const golden = kart.bell > 0 && (kart.bell > 1.5 || Math.floor(kart.bell * 8) % 2); // blinks as it runs out

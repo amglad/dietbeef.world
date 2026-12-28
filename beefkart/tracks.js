@@ -89,6 +89,17 @@ const evenly = (fine) => {
 const layOut = (plan) => {
   const path = evenly(plan.route), N = path.length, { road, unit = 1 } = plan, size = SIZE * unit, cells = size / 4;
   const pathAt = (k) => path[((Math.round(k) % N) + N) % N];
+  // A road can have wide and narrow parts, and a hole in the middle to go around. split = how
+  // far a point is into going around one (0 to 1), and lane = the middle of the way past it
+  const raw = path.map((p) => plan.widths?.(p) || road), holes = path.map((p) => plan.hole?.(p) || 0);
+  path.forEach((p, k) => {
+    let sum = 0, gap = 99;
+    for (let j = -14; j <= 14; j++) sum += raw[(k + j + N) % N];
+    if (plan.hole) for (let j = -24; j <= 24; j++) if (holes[(k + j + N) % N]) gap = Math.min(gap, Math.abs(j));
+    const near = clamp(1 - gap / 24, 0, 1);
+    Object.assign(p, { half: sum / 29, hole: holes[k], split: near * near * (3 - 2 * near) });
+    p.lane = p.split * (p.half + 32) / 2;
+  });
   // The nearest track point to every 4x4 patch of ground (-1 = far from the track)
   const nearest = new Int16Array(cells * cells).fill(-1), best = new Float32Array(cells * cells).fill(1e9), reach = Math.ceil((road + 62) / 4);
   path.forEach((p, k) => {
@@ -105,6 +116,13 @@ const layOut = (plan) => {
     if (k < 0) return 999;
     const p = path[k];
     return -(x - p.x) * Math.sin(p.angle) + (y - p.y) * Math.cos(p.angle);
+  };
+  // Is this spot on the road (or this far past its edge, or over the edge of a hole)?
+  const onRoad = (x, y, over = 0) => {
+    const off = Math.abs(offTrack(x, y));
+    if (off > 900) return false;
+    const { half, hole } = path[nearest[(y >> 2) * cells + (x >> 2)]];
+    return off < half + over && (!hole || off > hole - over);
   };
   const beside = (k, m) => { const p = pathAt(k); return { x: p.x - Math.sin(p.angle) * m, y: p.y + Math.cos(p.angle) * m }; };
 
@@ -156,8 +174,8 @@ const layOut = (plan) => {
   // The finish line's banner hangs between two posts, either side of path[0]
   const gate = [-1, 1].map((m) => beside(0, m * (road + 9)));
   for (const g of gate) solids.push({ ...g, r: 4 });
-  const boxes = plan.boxRows.flatMap((part) => BOX_LANES.map((side) => ({ ...beside(Math.round(part * N), side * road), gone: 0 })));
-  const t = { ...plan, short, unit, size, cells, path, N, pathAt, nearest, offTrack, beside, things, solids, fences, pens, gate, boxes };
+  const boxes = plan.boxRows.flatMap((part) => BOX_LANES.map((side) => ({ side, k: Math.round(part * N) })).filter(({ side, k }) => Math.abs(side) * pathAt(k).half >= pathAt(k).hole).map(({ side, k }) => ({ ...beside(k, side * pathAt(k).half), gone: 0 })));
+  const t = { ...plan, short, unit, size, cells, path, N, pathAt, nearest, offTrack, onRoad, beside, things, solids, fences, pens, gate, boxes };
   plan.furnish(t, { place, fence, outerFence, pen, outsides, clear, road });
   return t;
 };
@@ -918,28 +936,32 @@ const spaceBackdrop = () => { // stars and glowing clouds, all the way around an
 };
 // On the last lap, milk comets crash into the road and leave craters full of milk:
 // part of a lap, side, and the crater's size
-const COMETS = [[0.1, -0.42, 21], [0.142, 0.4, 18], [0.193, -0.45, 20], [0.325, 0.42, 18], [0.429, -0.45, 21], [0.476, 0.4, 19], [0.552, -0.42, 20], [0.66, 0.42, 18], [0.712, -0.45, 20], [0.863, 0.42, 21], [0.91, -0.4, 19], [0.957, 0.45, 20]];
+const COMETS = [[0.075, -0.42, 20], [0.125, 0.42, 20], [0.215, -0.44, 21], [0.262, 0.45, 20], [0.318, -0.45, 21], [0.352, 0.44, 20], [0.415, -0.42, 19], [0.452, 0.42, 18], [0.498, -0.45, 21], [0.695, 0.44, 19], [0.93, -0.42, 20], [0.965, 0.42, 20]];
 const MILKYWAY = {
-  id: 'milkyway', times: 'milkyway-4', name: 'MILKY WAY RACEWAY', road: 62, rough: 0.8, sheet: true, fall: true,
+  id: 'milkyway', times: 'milkyway-5', name: 'MILKY WAY RACEWAY', road: 62, rough: 0.8, sheet: true, fall: true,
   overhang: 9, // how far past the edge the middle of a kart can be before it drops: two wheels over is fine
-  route: curve([
-    [1300, 1780], [1000, 1800], [650, 1780], [320, 1640], [240, 1330], [420, 1100], [700, 1080], [850, 930], [840, 770], [700, 640], [440, 596], [312, 540], [257, 412], [309, 284], [440, 231], [760, 230], [1080, 330],
-    [1230, 560], [1250, 860], [1180, 1150], [1330, 1380], [1560, 1300], [1600, 1020], [1540, 700], [1522, 430], [1573, 297], [1690, 247], [1807, 297], [1858, 430], [1852, 800], [1840, 1200], [1780, 1560], [1580, 1760],
-  ]),
-  boxRows: [0.3, 0.76],
+  // One big loop of straights and corners, with a narrow bridge and a split around a hole on the way home
+  route: streets([[170, 902], [170, 170], [1460, 170], [1460, 894], [650, 894], [650, 1333], [1850, 1333], [1850, 1851], [170, 1851]], 165),
+  // How wide the road is on each side of its middle, and the hole in it (it eases from one to the next)
+  widths: ({ x, y }) => {
+    if (y > 1800) return x > 1590 || x < 360 ? 62 : x > 1040 ? 42 : 104;
+    return y < 240 ? 68 : Math.abs(x - 1460) < 40 && y < 800 ? 78 : Math.abs(x - 650) < 40 && y > 850 ? 78 : Math.abs(y - 1333) < 40 && x > 780 && x < 1720 ? 54 : 62;
+  },
+  hole: ({ x, y }) => { const end = y > 1800 ? Math.min(x - 500, 880 - x) : 0; return end > 0 ? 32 * Math.sqrt(1 - (1 - Math.min(1, end / 32)) ** 2) : 0; },
+  boxRows: [0.17, 0.53, 0.82],
   dust: ['#f8f8f8', '#f8c0d0', '#c0e0f8'], clods: ['#f8f8f8', '#c0e0f8', '#d8c8f8'],
   space: spaceBackdrop,
   furnish(t, { place, outsides }) {
     const random = randomFrom(62), { path, road } = t;
     t.drops = COMETS.map(([part, side, r]) => ({ at: Math.round(part * t.N), plan: side, r, comet: true, seed: part * 60 }));
-    const room = (x, y) => Math.min(...path.map((p) => Math.hypot(p.x - x, p.y - y))), far = (x, y, r) => t.things.every((o) => Math.hypot(o.x - x, o.y - y) > r);
+    const room = (x, y) => Math.min(...path.map((p) => Math.hypot(p.x - x, p.y - y) - p.half + road)), far = (x, y, r) => t.things.every((o) => Math.hypot(o.x - x, o.y - y) > r);
     // Little stars light the outside of the corners
     outsides(0.0034, 8, 14, (x, y, p, k) => place('star', x, y, { scale: 0.42, lift: 9, spin: 2, start: k }));
-    place('moon', 1000, 1480, { scale: 2.3, lift: 30 });
-    place('planet', 1010, 640, { scale: 1.5, lift: 50 });
-    place('planet', 130, 860, { scale: 1.3, lift: 90 });
-    place('moon', 1960, 1960, { scale: 2.6, lift: 60 });
-    for (const [x, y] of [[560, 1400], [1430, 200], [550, 420], [1700, 640], [1000, 1010], [1420, 1580], [120, 1120], [1720, 900]]) if (room(x, y) > road + 34) place('ufo', x, y, { scale: 0.86, lift: 74, beam: random() * 5, bob: 4 });
+    place('moon', 820, 540, { scale: 2.6, lift: 30 });
+    place('planet', 1180, 1560, { scale: 1.6, lift: 40 });
+    place('planet', 1740, 560, { scale: 1.5, lift: 70 });
+    place('moon', 1960, 1990, { scale: 2.4, lift: 70 });
+    for (const [x, y] of [[420, 420], [400, 1120], [1180, 470], [1000, 1115], [1560, 1115], [1700, 260], [1620, 1590], [420, 1600]]) if (room(x, y) > road + 34) place('ufo', x, y, { scale: 0.86, lift: 74, beam: random() * 5, bob: 4 });
     for (let k = 0, put = 0; k < 900 && put < 46; k++) {
       const x = -100 + random() * (SIZE + 200), y = -100 + random() * (SIZE + 200), name = ['meteor1', 'meteor2', 'meteor1', 'rocket'][put % 4];
       if (room(x, y) < road + 44 || !far(x, y, 110)) continue;
@@ -951,8 +973,8 @@ const MILKYWAY = {
   paint(map, { along, t }) {
     map.fill(0); // nothing at all
     const flavors = FLAVORS.map(ink), milk = ink('#f8f8f8'), glow = ink('#80c8f8'), haze = ink('#4060b8'), blue = ink('#a0c8f0'), R = t.road;
-    along(R + 9, (x, y, side, far) => {
-      const d = Math.abs(side) + Math.sin(far / 13) * 1.2;
+    along(116, (x, y, across, far, p) => {
+      const side = across * R / p.half, d = R + Math.max(Math.abs(across) - p.half, p.hole ? p.hole - Math.abs(across) : -99) + Math.sin(far / 13) * 1.2; // (d is R at any edge)
       if (d > R + 7) return;
       if (d > R + 4) return x + y & 1 ? haze : undefined;
       if (d > R + 1) return glow;
