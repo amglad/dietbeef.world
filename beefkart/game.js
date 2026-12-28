@@ -6,10 +6,10 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=46';
-import { createSound } from './sound.js?v=46';
-import { AROUND, EDGE, LENS, LETTERS, SPACE, STEP, TRACKS, buildTrack, clamp, newCanvas, randomFrom, turnTo } from './tracks.js?v=46';
-const VERSION = '?v=46'; // raise all six (here, the three lines above, sound.js and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=47';
+import { createSound } from './sound.js?v=47';
+import { AROUND, EDGE, LENS, LETTERS, SPACE, STEP, TRACKS, buildTrack, clamp, newCanvas, randomFrom, turnTo } from './tracks.js?v=47';
+const VERSION = '?v=47'; // raise all six (here, the three lines above, sound.js and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -2061,6 +2061,8 @@ export const mount = async (section) => {
     else if (news && mode === 'race') write(news.text, W / 2, newsAt, news);
     if (mode === 'finish') { if (resultsUp()) (record ? drawRecord : drawResults)(); else write('FINISH!', W / 2, H * 0.12, { size: 4, color: '#f8d838' }); }
     if (mode === 'title') {
+      const version = VERSION.replace('?v=', 'V'); // (goes up by itself with every change)
+      pen.drawImage(lettering(version, '#f8f8f8', 1), W - version.length * 6 - 6, H - 15);
       const { w, h, at: [[sx, sy]] } = SPRITES.logo.sizes[0];
       pen.drawImage(sheet, sx, sy, w, h, Math.round((W - w) / 2), Math.round(H * (H > W ? 0.07 : 0.05)), w, h);
       if (calm || clock % 1 < 0.65) write(touch ? 'TAP TO START' : 'PRESS ENTER OR CLICK TO START', W / 2, H * (H > W ? 0.72 : 0.9), { color: '#f8d838' });
