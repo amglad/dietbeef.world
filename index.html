@@ -1052,7 +1052,7 @@
         try {
           // After changing the game, raise this number here and at the top of game.js,
           // so browsers don't mix old saved files with new ones
-          const { mount } = await import('/beefkart/game.js?v=35');
+          const { mount } = await import('/beefkart/game.js?v=36');
           game = await mount(section);
           section.classList.add('ready');
           if (section.classList.contains('shown')) game.open();
@@ -1063,6 +1063,11 @@
         loading = false;
       });
       section.addEventListener('close', () => game?.close());
+      // Sound is only allowed from a click, so this one starts it, before the game has even loaded
+      document.querySelector('[data-open="/beefkart/"]').addEventListener('click', () => {
+        const Audio = window.AudioContext || window.webkitAudioContext;
+        try { section.audio ??= new Audio(); section.audio.resume().catch(() => {}); } catch { /* no sound, then */ }
+      });
     }
 
     // Play the download arrow's drop on every click, even quick repeats
