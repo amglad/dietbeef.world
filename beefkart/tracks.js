@@ -174,7 +174,11 @@ const layOut = (plan) => {
   // The finish line's banner hangs between two posts, either side of path[0]
   const gate = [-1, 1].map((m) => beside(0, m * (road + 9)));
   for (const g of gate) solids.push({ ...g, r: 4 });
-  const boxes = plan.boxRows.flatMap((part) => BOX_LANES.map((side) => ({ side, k: Math.round(part * N) })).filter(({ side, k }) => Math.abs(side) * pathAt(k).half >= pathAt(k).hole).map(({ side, k }) => ({ ...beside(k, side * pathAt(k).half), gone: 0 })));
+  const boxes = plan.boxRows.flatMap((part) => {
+    const k = Math.round(part * N), { half, hole } = pathAt(k), middle = (hole + half) / 2, apart = (half - hole) / 4;
+    const across = hole ? [-middle - apart, -middle + apart, middle - apart, middle + apart] : BOX_LANES.map((side) => side * half); // (two in the middle of each way around a hole)
+    return across.map((side) => ({ ...beside(k, side), gone: 0 }));
+  });
   const t = { ...plan, short, unit, size, cells, path, N, pathAt, nearest, offTrack, onRoad, beside, things, solids, fences, pens, gate, boxes };
   plan.furnish(t, { place, fence, outerFence, pen, outsides, clear, road });
   return t;
