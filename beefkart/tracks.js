@@ -61,7 +61,7 @@ const curve = (points) => {
   }
   return fine;
 };
-// City streets: straight lines between the points, with rounded corners
+// Straight lines between the points, with rounded corners
 const streets = (points, round) => {
   const n = points.length;
   return points.flatMap((p, k) => {
@@ -72,15 +72,18 @@ const streets = (points, round) => {
     return Array.from({ length: 41 }, (_, j) => { const a = j / 40 * Math.PI / 2; return [0, 1].map((i) => middle[i] - to[i] * Math.cos(a) * round - from[i] * Math.sin(a) * round); });
   });
 };
-// Straight lines between points, with a corner of its own radius at each: [x, y, radius]
-const corners = (points) => points.flatMap(([x, y, r], k) => {
-  if (!r) return [[x, y]];
-  const [from, to] = [points[(k + points.length - 1) % points.length], points[(k + 1) % points.length]].map(([a, b]) => { const l = Math.hypot(a - x, b - y); return [(a - x) / l, (b - y) / l]; });
-  const half = Math.acos(from[0] * to[0] + from[1] * to[1]) / 2, l = Math.hypot(from[0] + to[0], from[1] + to[1]), out = r / Math.sin(half);
-  const middle = [x + (from[0] + to[0]) / l * out, y + (from[1] + to[1]) / l * out], cut = r / Math.tan(half);
-  const start = Math.atan2(y + from[1] * cut - middle[1], x + from[0] * cut - middle[0]), turn = turnTo(Math.atan2(y + to[1] * cut - middle[1], x + to[0] * cut - middle[0]) - start);
-  return Array.from({ length: 41 }, (_, j) => [middle[0] + Math.cos(start + turn * j / 40) * r, middle[1] + Math.sin(start + turn * j / 40) * r]);
-});
+// Round turns joined by straight lines: each turn is a circle [x, y, radius], plus for a turn
+// to the right and minus for one to the left. "start" is a spot on the last straight
+const rounds = (turns, start) => {
+  const n = turns.length, lines = turns.map(([ax, ay, ar], k) => { // the straight from each turn to the next, touching both
+    const [bx, by, br] = turns[(k + 1) % n], dx = bx - ax, dy = by - ay, long = Math.sqrt(dx * dx + dy * dy - (br - ar) ** 2), angle = Math.atan2(dy, dx) - Math.atan2(br - ar, long);
+    return { angle, from: [ax + Math.sin(angle) * ar, ay - Math.cos(angle) * ar], to: [bx + Math.sin(angle) * br, by - Math.cos(angle) * br] };
+  });
+  return [start, ...turns.flatMap(([x, y, r], k) => {
+    const a = lines[(k + n - 1) % n].angle, turn = ((lines[k].angle - a) * Math.sign(r) % TAU + TAU) % TAU * Math.sign(r);
+    return Array.from({ length: 61 }, (_, j) => { const q = a + turn * j / 60; return [x + Math.sin(q) * r, y - Math.cos(q) * r]; });
+  })];
+};
 // The road as evenly spaced points, each with its direction and how tight it bends (plus = right)
 const evenly = (fine) => {
   const out = [];
@@ -172,12 +175,12 @@ const layOut = (plan) => {
   // point "from" and is back on it at point "to"
   let short = null;
   if (plan.short) {
-    const { line, round, x1, x2, y1, y2, street } = plan.short, near = ({ x, y }) => path.reduce((best, p, k) => (Math.hypot(p.x - x, p.y - y) < Math.hypot(path[best].x - x, path[best].y - y) ? k : best), 0);
-    const points = evenly(streets(line, round)).filter((p, k, all) => p.x <= plan.short.join && k > 0 && k < all.length - 1);
+    const { x1, x2, y1, y2, y, west, east } = plan.short, near = (p) => path.reduce((best, q, k) => (Math.hypot(q.x - p.x, q.y - p.y) < Math.hypot(path[best].x - p.x, path[best].y - p.y) ? k : best), 0);
+    const points = Array.from({ length: Math.floor((east - west) / STEP) }, (_, k) => ({ x: west + k * STEP, y, angle: 0, bend: 0 }));
     short = {
       ...plan.short, path: points, from: near(points[0]), to: near(points[points.length - 1]),
       indoors: (x, y) => x > x1 && x < x2 && y > y1 && y < y2,
-      covers: (x, y) => x > x1 - 8 && x < x2 + 8 && y > y1 - street && y < y2 + street, // (with the way in and out)
+      covers: (x, y) => x > west && x < east && y > y1 - 8 && y < y2 + 8, // (with the way in and out)
     };
   }
 
@@ -806,16 +809,6 @@ const paintFronts = (power = true) => {
   };
   const doorLight = ({ box, w, g }) => { const x = (w - DOOR.wide / TEXEL) / 2, a = DOOR.wide / TEXEL; for (const [color, by] of [['#2088b0', 5], ['#c8f8f8', 3]]) { box(color, x - by, g - by, a + by * 2, 2); box(color, x - by, g - by, 2, 44 + by); box(color, x + a + by - 2, g - by, 2, 44 + by); } };
   const wayIn = (art) => { const [copy, pen] = newCanvas(art.width, art.height); pen.drawImage(art, 0, 0); pen.clearRect((art.width - DOOR.wide / TEXEL) / 2, art.height - DOOR.high / TEXEL, DOOR.wide / TEXEL, DOOR.high / TEXEL); return copy; };
-  // Its other sign sticks out over the pavement, for those coming down the street
-  const blade = (lit, back = true) => {
-    const [art, pen] = newCanvas(29, 128), box = (color, x, y, a, b) => { pen.fillStyle = color; pen.fillRect(x, y, a, b); };
-    if (back) { box('#080a14', 0, 0, 29, 84); box('#1c2438', 2, 2, 25, 80); }
-    if (lit) { box('#b01828', 1, 1, 27, 1); box('#b01828', 1, 82, 27, 1); box('#b01828', 1, 1, 1, 82); box('#b01828', 27, 1, 1, 82); }
-    ['M', 'E', 'A', 'T'].forEach((ch, k) => word(pen, ch, 14.5, 7 + k * 16, 2, ...(lit ? ['#c8f8f8', '#2088b0'] : DEAD)));
-    for (let k = 0; k < 6; k++) box(lit ? '#f8a098' : DEAD[0], 13 - k, 71 + k, 1, 11 - k * 2); // an arrow, to the door
-    box(lit ? '#f8a098' : DEAD[0], 13, 75, 9, 3);
-    return art;
-  };
   // Inside: frosty panels, with ice along the top and snow drifted up below
   const frost = (seed, wide, hole) => {
     const [art, pen] = newCanvas(wide / TEXEL, 60), random = randomFrom(seed), w = art.width, box = (color, x, y, a, b) => { pen.fillStyle = color; pen.fillRect(Math.round(x), Math.round(y), Math.round(a), Math.round(b)); };
@@ -827,36 +820,27 @@ const paintFronts = (power = true) => {
     if (hole) pen.clearRect(0, 60 - DOOR.high / TEXEL, w, 60);
     return art;
   };
-  // Across the street from the way out: big arrows on the building, lighting up in turn
-  const turn = (beat) => ({ box, w, g }) => {
-    if (beat !== null) { box('#080a14', 6, g - 24, w - 12, 58); box('#1c2438', 8, g - 22, w - 16, 54); }
-    for (let k = 0; k < 3; k++) for (let v = -20; v <= 20; v++) {
-      const x = 98 - k * 32 - 13 + Math.abs(v), on = beat === null ? null : k === beat;
-      box(on === null ? DEAD[0] : on ? '#50e0f8' : '#186078', x, g + 5 + v, 13, 1); if (on) box('#e0f8f8', x + 4, g + 5 + v, 5, 1);
-    }
-  };
-  const arrows = (beat, only) => front(10, 260, 340, '#222a3c', '#343e54', { step: 20, rise: 26, shop: dim, neon: turn(beat), only });
   const shut = front(8, 260, 300, '#263044', '#3a465c', { step: 200, shop: locker, neon: lockerSign });
+  // Whole buildings, in several widths, so none is ever cut to fit. Shops have signs, and only
+  // stand where the street is straight
+  const RED2 = RED, sizes = (seed, high, wall, trim, more, widths) => widths.map((wide, k) => ({ wide, high, art: front(seed + k * 20, wide, high, wall, trim, more) }));
+  const shop = (seed, high, wall, trim, more, neon, colors, at) => ({ wide: 260, high, art: front(seed, 260, high, wall, trim, { ...more, neon }), lit: () => front(seed, 260, high, '', '', { neon, only: true }), glow: colors[0], at });
   return {
-    arrows: { off: arrows(null), on: [0, 1, 2].map((k) => arrows(k)), lit: [0, 1, 2].map((k) => arrows(k, true)) },
-    locker: { shut, open: wayIn(shut), lit: front(8, 260, 300, '', '', { neon: lockerSign, only: true }), out: wayIn(front(9, 260, 300, '#263044', '#3a465c', { step: 200, shop: locker })), outLit: front(9, 260, 300, '', '', { neon: doorLight, only: true }), blade: blade(false), bladeLit: blade(true, false), frost: [1, 2, 3, 4].map((k) => frost(k, 316)), frostEnd: frost(5, DOOR.wide, true) },
-    street: [
-      { art: front(1, 260, 330, '#30202c', '#443040', { brick: true, shop: butcher, neon: name('MEATS', ...PINK) }), lit: () => front(1, 260, 330, '', '', { neon: name('MEATS', ...PINK), only: true }), high: 330, glow: PINK[0], at: 104 },
-      { art: front(2, 260, 440, '#1e2438', '#2e3650', { step: 15, rise: 21, lit: 0.1 }), high: 440 },
-      { art: front(3, 260, 380, '#2c2434', '#3e3448', { brick: true, shop: dim }), high: 380 },
-      { art: front(4, 260, 300, '#24283a', '#3a4056', { step: 21, rise: 27, shop: butcher, neon: name('STEAKS', ...CYAN) }), high: 300, glow: CYAN[0], at: 104 },
-      { art: front(5, 260, 520, '#181e32', '#28304a', { step: 13, rise: 18, lit: 0.12 }), high: 520 },
-      { art: front(6, 260, 350, '#342428', '#48343a', { brick: true }), high: 350 },
-      { art: front(7, 260, 460, '#222030', '#343048', { shop: dim, sign: ({ box, w }) => box('#080a14', w / 2 - 30, 62, 60, 84), neon: beef }), lit: () => front(7, 260, 460, '', '', { neon: beef, only: true }), high: 460, glow: RED[0], at: 250 },
+    locker: { shut, open: wayIn(shut), lit: front(8, 260, 300, '', '', { neon: lockerSign, only: true }), out: wayIn(front(9, 260, 300, '#263044', '#3a465c', { step: 200, shop: locker })), outLit: front(9, 260, 300, '', '', { neon: doorLight, only: true }), frost: [1, 2, 3, 4].map((k) => frost(k, 316)), frostEnd: frost(5, DOOR.wide, true) },
+    shops: [
+      shop(1, 330, '#30202c', '#443040', { brick: true, shop: butcher }, name('MEATS', ...PINK), PINK, 104),
+      shop(7, 460, '#222030', '#343048', { shop: dim, sign: ({ box, w }) => box('#080a14', w / 2 - 30, 62, 60, 84) }, beef, RED2, 250),
+      shop(4, 300, '#24283a', '#3a4056', { step: 21, rise: 27, shop: butcher }, name('STEAKS', ...CYAN), CYAN, 104),
     ],
-    tower: [
-      { art: front(11, 340, 700, '#121828', '#1c2438', { step: 14, rise: 20, lit: 0.12 }), high: 700 },
-      { art: front(12, 340, 860, '#101422', '#1a2032', { step: 12, rise: 17, lit: 0.09 }), high: 860 },
-      { art: front(13, 340, 780, '#16182a', '#20243a', { step: 19, rise: 24, lit: 0.1 }), high: 780 },
+    plain: [
+      sizes(2, 440, '#1e2438', '#2e3650', { step: 15, rise: 21, lit: 0.1 }, WIDTHS), sizes(3, 380, '#2c2434', '#3e3448', { brick: true }, WIDTHS),
+      sizes(5, 520, '#181e32', '#28304a', { step: 13, rise: 18, lit: 0.12 }, WIDTHS), sizes(6, 350, '#342428', '#48343a', { brick: true }, WIDTHS),
     ],
-    side: { art: front(21, 120, 900, '#141826', '#1e2436', { step: 24, rise: 30, lit: 0.04, brick: true }), high: 900 },
+    towers: [sizes(11, 700, '#121828', '#1c2438', { step: 14, rise: 20, lit: 0.12 }, [340, 200]), sizes(12, 860, '#101422', '#1a2032', { step: 12, rise: 17, lit: 0.09 }, [340, 200]), sizes(13, 780, '#16182a', '#20243a', { step: 19, rise: 24, lit: 0.1 }, [340, 200])],
+    side: { art: front(21, 60, 900, '#141826', '#1e2436', { step: 24, rise: 30, lit: 0.04, brick: true }), high: 900 },
   };
 };
+const WIDTHS = [260, 190, 140, 100, 70]; // of buildings
 // Smaller, hazier copies for buildings further away
 const hazy = (canvas, fog = 1) => [canvas, ...[[2, 0.3], [4, 0.62]].map(([part, haze]) => {
   const [art, pen] = newCanvas(Math.max(1, canvas.width / part), Math.max(1, canvas.height / part));
@@ -865,81 +849,122 @@ const hazy = (canvas, fog = 1) => [canvas, ...[[2, 0.3], [4, 0.62]].map(([part, 
   pen.globalAlpha = haze * fog; pen.fillStyle = HAZE; pen.fillRect(0, 0, art.width, art.height);
   return art;
 })];
-// The course, from Mitch's map: famous corners from real tracks, one after another. Points
-// are where the map has them, with how round each corner is
-const ON_MAP = 5, onStreet = (x, y) => [Math.round((x - 581.5) * ON_MAP + 1920), Math.round((y - 372) * ON_MAP + 1920)];
+// The course, from Mitch's map. Turns are where the map has them, and how wide they go around
+const ON_MAP = 6, onStreet = (x, y) => [Math.round((x - 400) * ON_MAP + 2560), Math.round((y - 389) * ON_MAP + 2560)];
 const CITY = [
-  [629, 503, 0], [641, 449, 90],                                     // Interlagos, and the bridge over the tunnel
-  [603, 262, 29.5], [544, 276, 29.5], [577, 411, 31], [516, 425, 31], // Hungaroring
-  [466, 214, 62],                                                    // Silverstone
-  [690, 118, 58], [757, 162, 59], [832, 92, 50],                    // Mugello
-  [856, 30, 34], [933, 33, 33], [921, 80, 30],                       // Nürburgring, then the long straight down into the tunnel
-  [566, 434, 110], [398, 504, 130],                                  // the bend down there, and out of it
-  [236, 504, 66], [236, 640, 66],                                    // Kyalami
-  [388, 640, 56], [435, 705, 33], [493, 651, 36], [545, 710, 42], [594, 696, 36], // Laguna Seca
+  [403, 262, -77],                                   // the broad first turn, after the bridge over the tunnel
+  [297, 192, -57], [246, 300, 46],                   // around the hook
+  [186, 172, 62], [296, 96, 62], [474, 66, -60],     // over the top
+  [727, 86, 63],                                     // the big loop, then the long straight, which goes down into the tunnel
+  [77, 566, -66],                                    // back up, and around
+  [110, 682, 50], [220, 688, -59.5], [325.5, 680, 46], // the bump, which the meat locker goes straight across
+  [418, 604, -62],                                   // and home
 ];
 const PAVEMENT = 44; // from the road to the buildings
-// The way through the meat locker, from the street at the top of the block to the one below it
+// The way through the meat locker: straight on (east) where the road turns off around the bump.
+// x1 and x2 are its doors, and from "west" to "east" is all of it, with the pavement outside
 const LOCKER = (() => {
-  const [x, top] = onStreet(328, 504), foot = onStreet(0, 640)[1], street = 74 + PAVEMENT;
-  return { x, x1: x - 62, x2: x + 62, y1: top + street, y2: foot - street, high: 120, street, join: x + 170, round: 116, line: [[x + 500, top], [x, top], [x, foot], [x + 500, foot]] };
+  const [x1, y] = onStreet(184, 632), x2 = onStreet(255, 0)[0];
+  return { y, x1, x2, y1: y - 62, y2: y + 62, high: 120, west: onStreet(112, 0)[0], east: onStreet(322, 0)[0] };
 })();
 const BUTCHER = {
-  id: 'butcher', times: 'butcher-4', short: LOCKER, blackout: true, name: 'NEO BEEF CITY', road: 74, unit: 1.875, rough: 0.62, sheet: true, rain: true, verge: PAVEMENT - 6, skip: 0.04,
-  route: corners(CITY.map(([x, y, r]) => [...onStreet(x, y), r * ON_MAP])),
-  tunnel: { down: onStreet(756, 244), mouth: onStreet(657, 343), exit: onStreet(462, 477), up: onStreet(382, 504), deep: 112, high: 90 },
-  boxRows: [0.125, 0.34, 0.6, 0.86],
+  id: 'butcher', times: 'butcher-5', short: LOCKER, blackout: true, name: 'NEO BEEF CITY', road: 100, unit: 2.5, rough: 0.75, sheet: true, rain: true, verge: PAVEMENT - 9, skip: 0.04,
+  route: rounds(CITY.map(([x, y, r]) => [...onStreet(x, y), r * ON_MAP]), onStreet(480, 545)),
+  tunnel: { down: onStreet(594.7, 225), mouth: onStreet(510.2, 268.6), exit: onStreet(180.1, 438.6), up: onStreet(95.7, 482.1), deep: 112, high: 90 },
+  boxRows: [0.13, 0.32, 0.47, 0.67, 0.87],
   dust: ['#506890', '#90a8d0', '#304060'], clods: ['#506890', '#7080a0', '#384060'],
   rails: ['#281c48', '#8880b0', '#585080'],
   sky: ['#04060e', '#050812', '#070a16', '#090c1a', '#0b0f20', '#0e1226', '#11162c', '#161a34', '#1c1e3c', '#242244'],
   hills: cityHorizon, clouds: () => paintClouds(['#0a0e1c', '#101628', '#161c32']),
   furnish(t, { place, fence, road }) {
     const { N, path, beside, pens, gate, tunnel, roofed, pastEdge } = t, walk = PAVEMENT, random = randomFrom(19), lane = road + walk;
-    const fronts = paintFronts(), unlit = paintFronts(false), ready = new Map(), looks = (kind) => { if (!ready.has(kind)) ready.set(kind, hazy(kind.art)); return ready.get(kind); };
-    const glows = new Map(), glow = (kind) => { if (!glows.has(kind)) glows.set(kind, hazy(kind.lit(), 0)); return glows.get(kind); };
-    const { x: doorAt, x1: left, x2: right, y1: top, y2: foot, high: ceiling } = LOCKER, byDoor = (x, y) => Math.abs(x - doorAt) < 100 && y > top - 118 && y < foot + 118;
+    const fronts = paintFronts(), unlit = paintFronts(false), ready = new Map(), looks = (art) => { if (!ready.has(art)) ready.set(art, hazy(art)); return ready.get(art); };
+    const { x1: front, x2: back, y: doorAt, west, east, high: ceiling } = LOCKER, byDoor = (x, y) => Math.abs(y - doorAt) < lane && x > west && x < east;
     const onRamp = (k) => k > tunnel.down - 6 && k < tunnel.up + 6; // (or down in the tunnel)
-    t.walls = []; t.glints = [];
-    // Room for a building: clear of every road, and of the view from the ramp to the bridge
-    const { x: mx, y: my, angle: ma } = path[tunnel.mouth], over = (x, y) => { const dx = x - mx, dy = y - my, on = dx * Math.cos(ma) + dy * Math.sin(ma); return on > -20 && on < 230 && Math.abs(dy * Math.cos(ma) - dx * Math.sin(ma)) < 150; };
-    // Buildings along both sides of the road, m = -1 on the left and 1 on the right. Each one is
-    // a flat front, as long as the street stays nearly straight for, and towers stand behind
-    const row = (m, back, kinds, size, offKinds) => {
-      const spots = [], off = m * (lane + back);
-      for (let k = 0; k <= N; k++) spots.push(beside(k, off));
-      let count = 0, last = null;
-      for (let from = 0; from < N;) {
-        const a = spots[from];
-        let to = from + 1, bow = 0;
-        for (; to < N; to++) { // on to the next point, while it's not too long or too bent
-          const b = spots[to + 1], long = Math.hypot(b.x - a.x, b.y - a.y), mid = spots[(from + to + 1) >> 1];
-          bow = long ? Math.abs((mid.x - a.x) * (b.y - a.y) - (mid.y - a.y) * (b.x - a.x)) / long : 0;
-          if (long > size || bow > 6) break;
-        }
-        const b = spots[to], w = Math.hypot(b.x - a.x, b.y - a.y), start = from, ux = (b.x - a.x) / (w || 1), uy = (b.y - a.y) / (w || 1), nx = uy * m, ny = -ux * m; // n: facing the road
-        from = to;
-        const forward = ux * Math.cos(path[start].angle) + uy * Math.sin(path[start].angle) > 0.5;
-        const free = [0, 0.25, 0.5, 0.75, 1].every((u) => { const x = a.x + (b.x - a.x) * u, y = a.y + (b.y - a.y) * u; return pastEdge(x, y) > (back ? 100 : walk - 8) && pastEdge(x - nx * 20, y - ny * 20) > walk - 10 && !(!back && over(x, y)) && !(back && over(x - nx * 40, y - ny * 40)); });
-        const inside = Math.min(a.x, b.x) < right + 80 && Math.max(a.x, b.x) > left - 80 && Math.min(a.y, b.y) < foot - 4 && Math.max(a.y, b.y) > top + 4; // where the locker is
-        const door = !back && Math.abs(a.y - b.y) < 6 && Math.min(a.x, b.x) < doorAt + 129 && Math.max(a.x, b.x) > doorAt - 129 && (m < 0 ? Math.abs(a.y - top) < 6 || Math.abs(a.y - foot) < 6 : Math.abs(a.y - foot - lane * 2) < 6); // (its fronts, and the arrows across the street, are made below)
-        if (w < 30 || !forward || !free || inside || door || roofed(start) || roofed(to)) { last = null; continue; }
-        const n = (count++ * 2 + (m > 0 ? 1 : 0) + (back ? 1 : 0)) % kinds.length, kind = kinds[n], dim = offKinds[n], high = kind.high * (0.92 + random() * 0.16), part = Math.min(1, w / size);
-        const [l, r] = m > 0 ? [b, a] : [a, b]; // (pictures read left to right for whoever faces them)
-        const whole = part > 0.8;
-        t.walls.push({ a: [l.x, l.y], b: [r.x, r.y], n: [nx, ny], high, part: whole ? 1 : part, arts: looks(kind), dark: looks(dim), ...(kind.lit && whole ? { lit: glow(kind), flicker: 1 + random() * 9 } : {}) });
-        if (kind.glow && whole) t.glints.push({ x: (a.x + b.x) / 2 + nx * 8, y: (a.y + b.y) / 2 + ny * 8, high: kind.at, color: kind.glow, wide: 34 });
-        // The sides show above a lower neighbour, or where a row begins and ends
-        const deep = [120, 60, 26].find((d) => [a, b].every((p) => pastEdge(p.x - nx * d, p.y - ny * d) > walk - 6)) || 0;
-        if (deep) for (const [p, s] of [[a, -1], [b, 1]]) t.walls.push({ a: [p.x, p.y], b: [p.x - nx * deep, p.y - ny * deep], n: [ux * s, uy * s], high, part: deep / 120, arts: looks(fronts.side), dark: looks(unlit.side), tall: fronts.side.high });
+    t.walls = []; t.glints = []; t.town = [];
+    // How far every spot is from the middle of the nearest street. (Past the edges of the map too)
+    const CELL2 = 16, PAST = 480, across = Math.ceil((t.size + PAST * 2) / CELL2), field = new Float32Array(across * across).fill(1e6), reach = Math.ceil((lane + 260) / CELL2);
+    for (let k = 0; k < N; k += 2) if (!roofed(k)) {
+      const px = (path[k].x + PAST) / CELL2, py = (path[k].y + PAST) / CELL2, cx = Math.round(px), cy = Math.round(py);
+      for (let y = Math.max(0, cy - reach); y <= Math.min(across - 1, cy + reach); y++) for (let x = Math.max(0, cx - reach); x <= Math.min(across - 1, cx + reach); x++) { const d = (x - px) ** 2 + (y - py) ** 2; if (d < field[y * across + x]) field[y * across + x] = d; }
+    }
+    for (let k = 0; k < field.length; k++) field[k] = Math.sqrt(field[k]) * CELL2;
+    for (let y = 0; y < across; y++) for (let x = 0; x < across; x++) { const px = x * CELL2 - PAST, py = y * CELL2 - PAST; if ((px > west && px < front) || (px > back && px < east)) field[y * across + x] = Math.min(field[y * across + x], Math.abs(py - doorAt)); } // (the pavement up to the locker's doors)
+    const distance = (x, y) => { const fx = clamp((x + PAST) / CELL2, 0, across - 1.01), fy = clamp((y + PAST) / CELL2, 0, across - 1.01), i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j, at = (a, b) => field[(j + b) * across + i + a]; return (at(0, 0) * (1 - u) + at(1, 0) * u) * (1 - v) + (at(0, 1) * (1 - u) + at(1, 1) * u) * v; };
+    // The lines exactly this far from the streets, as closed loops with the street on the right.
+    // Buildings follow these, so a row never has a gap and never runs out into another street
+    const outline = (level) => {
+      const next = new Map(), spot = new Map(), IN = (x, y) => field[y * across + x] < level;
+      const cut = (x1, y1, x2, y2) => { const a = field[y1 * across + x1], b = field[y2 * across + x2], u = (level - a) / (b - a), key = `${Math.min(x1, x2)},${Math.min(y1, y2)},${x1 === x2 ? 'v' : 'h'}`; spot.set(key, [(x1 + (x2 - x1) * u) * CELL2 - PAST, (y1 + (y2 - y1) * u) * CELL2 - PAST]); return key; };
+      for (let y = 0; y < across - 1; y++) for (let x = 0; x < across - 1; x++) {
+        const c = [[x, y], [x + 1, y], [x + 1, y + 1], [x, y + 1]], inside = c.map(([a, b]) => IN(a, b));
+        if (inside.every((v) => v === inside[0])) continue;
+        const leave = [], enter = []; // sides of the square where, going around it, the street ends or starts
+        for (let k = 0; k < 4; k++) { const j = (k + 1) % 4; if (inside[k] !== inside[j]) (inside[k] ? leave : enter).push(cut(...c[k], ...c[j])); }
+        leave.forEach((from, k) => next.set(from, enter[leave.length > 1 ? (k + 1) % 2 : 0]));
+      }
+      const loops = [];
+      while (next.size) {
+        const loop = [], first = next.keys().next().value;
+        for (let key = first; next.has(key);) { loop.push(spot.get(key)); const to = next.get(key); next.delete(key); key = to; }
+        // Evenly spaced, and smoothed a little
+        const long = loop.map((p, k) => Math.hypot(p[0] - loop[(k + 1) % loop.length][0], p[1] - loop[(k + 1) % loop.length][1])), whole = long.reduce((a, b) => a + b), n = Math.round(whole / 8);
+        if (n < 12) continue;
+        let even = [], at = 0, k = 0;
+        for (let j = 0; j < n; j++) { const want = j * whole / n; while (at + long[k] < want) at += long[k++]; const [a, b] = [loop[k], loop[(k + 1) % loop.length]], u = (want - at) / (long[k] || 1); even.push([a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u]); }
+        for (let r = 0; r < 4; r++) even = even.map((p, j) => [0, 1].map((i) => (even[(j + n - 1) % n][i] + p[i] * 2 + even[(j + 1) % n][i]) / 4));
+        loops.push(even);
+      }
+      return loops;
+    };
+    // A chain of points becomes straight pieces: as long as they can be without straying from it
+    const bow = (chain, a, b) => { const [p, q] = [chain[a], chain[b]], long = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; let most = 0; for (let k = a + 1; k < b; k++) most = Math.max(most, Math.abs((chain[k][0] - p[0]) * (q[1] - p[1]) - (chain[k][1] - p[1]) * (q[0] - p[0])) / long); return most; };
+    const pieces = (chain, size, stray) => {
+      const out = [];
+      for (let a = 0; a < chain.length - 1;) {
+        let b = a + 1;
+        while (b < chain.length - 1 && bow(chain, a, Math.min(chain.length - 1, b + 4)) < stray) b = Math.min(chain.length - 1, b + 4);
+        if (chain.length - 1 - b < 5) b = chain.length - 1; // (no slivers at the end)
+        const [p, q] = [chain[a], chain[b]], n = Math.max(1, Math.round(Math.hypot(q[0] - p[0], q[1] - p[1]) / size));
+        for (let k = 0; k < n; k++) out.push([[p[0] + (q[0] - p[0]) * k / n, p[1] + (q[1] - p[1]) * k / n], [p[0] + (q[0] - p[0]) * (k + 1) / n, p[1] + (q[1] - p[1]) * (k + 1) / n]]);
+        a = b;
+      }
+      return out;
+    };
+    let shops = 0, homes = 0, since = 0;
+    const build = (chain, tall) => {
+      for (const [a, b] of pieces(chain, tall ? 340 : 250, tall ? 14 : 6)) {
+        if (tall && [a, b].some(([x, y]) => x > front - 150 && x < back + 150 && Math.abs(y - doorAt) < 260)) continue; // (that's where the locker is)
+        const w = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / w, uy = (b[1] - a[1]) / w, nx = -uy, ny = ux; // n: facing the street
+        const selling = !tall && w > 215 && since++ % 2 === 1, set = tall ? [fronts.towers, unlit.towers] : selling ? [fronts.shops, unlit.shops] : [fronts.plain, unlit.plain], n = (selling ? shops++ : homes++) % set[0].length;
+        const fits = (list) => (selling ? list[n] : list[n].reduce((best, kind) => (Math.abs(Math.log(kind.wide / w)) < Math.abs(Math.log(best.wide / w)) ? kind : best)));
+        const kind = fits(set[0]), dim = fits(set[1]), high = kind.high * (0.94 + random() * 0.12);
+        // (pictures read left to right for whoever faces them)
+        t.town.push({ a, b, n: [nx, ny], high, arts: looks(kind.art), dark: looks(dim.art), ...(kind.lit ? { lit: hazy(kind.lit(), 0), flicker: 1 + random() * 9 } : {}) });
+        if (kind.glow) t.glints.push({ x: (a[0] + b[0]) / 2 + nx * 8, y: (a[1] + b[1]) / 2 + ny * 8, high: kind.at, color: kind.glow, wide: 34 });
+        // Its sides show above a lower neighbour. Not so deep that they come out in another street
+        const deep = [90, 60, 40, 24, 12].find((d) => [a, b].every(([x, y]) => distance(x - nx * d, y - ny * d) > lane + d * 0.6)) || 0;
+        if (deep) for (const [p, s] of [[a, -1], [b, 1]]) t.town.push({ a: p, b: [p[0] - nx * deep, p[1] - ny * deep], n: [ux * s, uy * s], high: high - 1, part: deep / 90, arts: looks(fronts.side.art), dark: looks(unlit.side.art), tall: fronts.side.high });
       }
     };
-    for (const m of [1, -1]) { row(m, 0, fronts.street, 260, unlit.street); row(m, 150, fronts.tower, 340, unlit.tower); }
-    { // the building across from the locker's way out (seen from the street, so left is east)
-      const { arrows } = unlit, on = arrows.on.map((art) => hazy(art, 0)), y = foot + lane * 2;
-      t.walls.push({ a: [doorAt + 130, y], b: [doorAt - 130, y], n: [0, -1], high: 340, arts: hazy(fronts.arrows.off), dark: on[0], frames: on, litFrames: arrows.lit.map((art) => hazy(art, 0)), litPast: foot - 60 });
+    // The locker's front and back have places of their own
+    const kept = (x, y) => Math.abs(y - doorAt) < 130 && [front, back].find((line) => Math.abs(x - line) < 24);
+    for (const loop of outline(lane)) {
+      const n = loop.length, start = loop.findIndex((p, k) => !kept(...p) && kept(...loop[(k + n - 1) % n]));
+      if (start < 0) { // begin where the loop turns most, so that no straight is split
+        let most = 0, at = 0;
+        loop.forEach((p, k) => { const [a, b] = [loop[(k + n - 6) % n], loop[(k + 6) % n]], turn = Math.abs(turnTo(Math.atan2(b[1] - p[1], b[0] - p[0]) - Math.atan2(p[1] - a[1], p[0] - a[0]))); if (turn > most) { most = turn; at = k; } });
+        build([...loop.slice(at), ...loop.slice(0, at + 1)], false); continue;
+      }
+      let chain = [], before = loop[(start + n - 1) % n];
+      const edge = ([x, y], [, y2]) => [kept(x, y), doorAt + (y2 > doorAt ? 130 : -130)];
+      for (let k = 0; k <= n; k++) {
+        const p = loop[(start + k) % n];
+        if (k < n && !kept(...p)) { if (!chain.length) chain.push(edge(before, p)); chain.push(p); } else if (chain.length) { chain.push(edge(k < n ? p : before, chain[chain.length - 1])); if (chain.length > 2) build(chain, false); chain = []; }
+        before = p;
+      }
     }
-    tunnel.beacons = []; // small lights that stay on when the power goes
-    for (let k = tunnel.mouth + 6; k < tunnel.exit; k += 26) tunnel.beacons.push({ ...beside(k, (k % 52 < 26 ? 1 : -1) * (tunnel.wall - 6)), low: true, z: t.sink(k) });
+    for (const loop of outline(lane + 170)) build([...loop, loop[0]], true);
     // A railing around the ramps and over the way in, and along the bridge
     const rail = (points) => fence(points.map(({ x, y }) => [x, y]));
     for (const [from, to, end] of [[tunnel.down, tunnel.mouth, 1], [tunnel.exit, tunnel.up, 0]]) {
@@ -949,30 +974,34 @@ const BUTCHER = {
       // and guards that lead you off the pavement and onto the ramp
       for (const m of [-1, 1]) { const top = end ? from : to, out = end ? -12 : 12; rail([beside(top + out, m * lane), beside(top, m * (tunnel.wall + 5))]); }
     }
-    // and between two roads that run side by side
-    for (const [i, m] of [[0, -1], [1, 1]]) { let run = []; for (let k = 0; k <= N; k++) { const tight = k < N && !onRamp(k) && !over(beside(k, m * lane).x, beside(k, m * lane).y) && path[k].room[i] < road + t.verge - 2; if (tight && k % 4 === 0) run.push(beside(k, m * (path[k].room[i] + 6))); if (!tight) { if (run.length > 1) rail(run); run = []; } } }
-    const bridge = path.map((p, k) => k).filter((k) => !onRamp(k) && over(beside(k, lane).x, beside(k, lane).y));
-    if (bridge.length) rail(bridge.filter((_, j) => j % 4 === 0).map((k) => beside(k, lane)));
-    // The meat locker: a way in at the top, a way out at the bottom, and a long cold room
-    // between. "hole" walls can be seen through, and "inside" ones are only there once it's open
-    const { locker } = unlit, day = hazy(fronts.locker.shut), wall = (a, b, n, high, art, more) => t.walls.push({ a, b, n, high, arts: art, ...more });
-    wall([doorAt + 130, top], [doorAt - 130, top], [0, -1], 300, day, { dark: hazy(locker.open), hole: true, lit: hazy(locker.lit, 0) });
-    wall([doorAt - 130, foot], [doorAt + 130, foot], [0, 1], 300, day, { dark: hazy(locker.out), hole: true, lit: hazy(locker.outLit, 0) });
-    for (const [a, b, n] of [[top - 58, top, -1], [top, top - 58, 1]]) wall([right + 14, a], [right + 14, b], [n, 0], 256, hazy(locker.blade), { dark: hazy(locker.blade), hole: true, see: true, ...(n > 0 ? { lit: hazy(locker.bladeLit, 0) } : {}) });
-    const room = (foot - top) / 4;
+    // and wherever the street has no buildings beside it: along the bridge, above the way down
+    for (const m of [-1, 1]) {
+      let run = [];
+      for (let k = 0; k <= N; k++) {
+        const far = beside(k, m * (lane + 14)), bare = k < N && !onRamp(k) && !byDoor(far.x, far.y) && distance(far.x, far.y) < lane + 6;
+        if (bare && k % 4 === 0) run.push(beside(k, m * (lane - 3)));
+        if (!bare) { if (run.length > 1) rail(run); run = []; }
+      }
+    }
+    // The meat locker: a way in on the west, a way out on the east, and a long cold room between.
+    // "hole" walls can be seen through, and "inside" ones are only there once it's open
+    const { locker } = unlit, day = hazy(fronts.locker.shut), at = (x, side) => [x, doorAt + side], wall = (a, b, n, high, art, more) => t.walls.push({ a, b, n, high, arts: art, inside: true, ...more });
+    for (const [x, m] of [[front, 1], [back, -1]]) t.town.push({ a: at(x, -130 * m), b: at(x, 130 * m), n: [-m, 0], high: 300, arts: day, dark: day, shut: true }); // (while it's closed)
+    wall(at(front, -130), at(front, 130), [-1, 0], 300, day, { dark: hazy(locker.open), hole: true, lit: hazy(locker.lit, 0) });
+    wall(at(back, 130), at(back, -130), [1, 0], 300, day, { dark: hazy(locker.out), hole: true, lit: hazy(locker.outLit, 0) });
+    const long = back - front, room = long / 4;
     for (let k = 0; k < 4; k++) {
-      const y = top + room * k, art = hazy(locker.frost[k], 0);
-      wall([left, y + room], [left, y], [1, 0], ceiling, art, { inside: true }); wall([right, y], [right, y + room], [-1, 0], ceiling, art, { inside: true });
+      const x = front + room * k, art = hazy(locker.frost[k], 0);
+      wall(at(x, -62), at(x + room, -62), [0, 1], ceiling, art); wall(at(x + room, 62), at(x, 62), [0, -1], ceiling, art);
     }
     const end = hazy(locker.frostEnd, 0);
-    wall([left, top], [right, top], [0, 1], ceiling, end, { inside: true, hole: true }); wall([right, foot], [left, foot], [0, -1], ceiling, end, { inside: true, hole: true });
-    pens.push([left - 60, top, left, foot], [right, top, right + 60, foot]);
-    t.shutters = [[left, top, right, foot]];
-    t.doors = [{ y: top, n: -1 }, { y: foot, n: 1 }].map((d) => ({ ...d, x1: left, x2: right, high: DOOR.high }));
-    t.glints.push({ x: doorAt, y: top - 6, high: 150, color: '#90f0f8', wide: 52, open: true }, { x: doorAt, y: foot + 6, high: 60, color: '#90f0f8', wide: 52, open: true });
+    wall(at(front, 62), at(front, -62), [1, 0], ceiling, end, { hole: true }); wall(at(back, -62), at(back, 62), [-1, 0], ceiling, end, { hole: true });
+    pens.push([front, doorAt - 122, back, doorAt - 62], [front, doorAt + 62, back, doorAt + 122]);
+    t.shutters = [[front, doorAt - 62, back, doorAt + 62]];
+    t.doors = [{ x: front, n: -1 }, { x: back, n: 1 }].map((d) => ({ ...d, y1: doorAt - 62, y2: doorAt + 62, high: DOOR.high }));
+    t.glints.push({ x: front - 6, y: doorAt, high: 150, color: '#90f0f8', wide: 52, open: true }, { x: back + 6, y: doorAt, high: 60, color: '#90f0f8', wide: 52, open: true });
     // Sides of beef on hooks, first on one side and then the other
-    t.beefs = Array.from({ length: 4 }, (_, k) => place('beef', doorAt + (k % 2 ? 36 : -36), top + 84 + k * (foot - top - 168) / 3, { scale: 0.86, angle: k * 0.8, lift: 10, open: true, sway: 0, swing: 0 }));
-    place('arrow-left', doorAt - 46, top - 118 - road - 34, { scale: 1.15, blink: 2.5, open: true });
+    t.beefs = Array.from({ length: 5 }, (_, k) => place('beef', front + 70 + k * (long - 140) / 4, doorAt + (k % 2 ? 36 : -36), { scale: 0.86, angle: k * 0.8, lift: 10, open: true, sway: 0, swing: 0 }));
     // Street lamps down both sides
     t.lamps = [];
     for (let k = 12; k < N - 8; k += 26) {
@@ -986,7 +1015,7 @@ const BUTCHER = {
     // Neon arrows light up the outside of the tight corners
     for (let k = 0; k < N; k++) if (Math.abs(path[k].bend) > 0.0026 && Math.abs(path[(k + N - 1) % N].bend) <= 0.0026 && !onRamp(k)) {
       const m = Math.sign(path[k].bend), { x, y } = beside(k + 15, -m * (road + 34));
-      if (pastEdge(x, y) < 24) continue;
+      if (pastEdge(x, y) < 24 || byDoor(x, y)) continue;
       place(m > 0 ? 'arrow-right' : 'arrow-left', x, y, { scale: 1.15, solid: 14, blink: 2.5 });
       t.glints.push({ x, y, high: 74, color: m > 0 ? '#50e0f8' : '#f850a0', wide: 34 });
     }
@@ -1051,9 +1080,9 @@ const BUTCHER = {
     });
     // The locker's floor: ice, scratched and cracked, and a steel ramp at each end
     const ice = [ink('#a0d0e8'), ink('#90c4e0')], crack = ink('#d8f0f8'), seam = ink('#78a8c8'), steel = ink('#3c445c'), steel2 = ink('#4c566e'), warn = ink('#b89030');
-    const { x, y1, y2, street } = LOCKER;
-    panel(x, (y1 + y2) / 2, 62, (y2 - y1) / 2, 0, (u, v) => { const vein = Math.abs(rough(u + 70, v + 640, 46) - 0.5); return vein < 0.012 ? crack : (v + 640) % 80 < 2 ? seam : rough(u * 3, v + 640, 22) > 0.8 ? crack : ice[rough(u, v + 700, 30) > 0.5 ? 1 : 0]; });
-    for (const [y, m] of [[y1, -1], [y2, 1]]) panel(x, y + m * (street - R + 2) / 2, 62, (street - R + 2) / 2, 0, (u, v) => (v * m < -14 ? ((u + v + 200) % 24 < 12 ? warn : gutter) : (u + 100) % 14 < 2 ? steel2 : steel));
+    const { x1, x2, y, west, east } = LOCKER;
+    panel((x1 + x2) / 2, y, (x2 - x1) / 2, 62, 0, (v, u) => { const vein = Math.abs(rough(u + 70, v + 640, 46) - 0.5); return vein < 0.012 ? crack : (v + 640) % 80 < 2 ? seam : rough(u * 3, v + 640, 22) > 0.8 ? crack : ice[rough(u, v + 700, 30) > 0.5 ? 1 : 0]; });
+    for (const [from, to, m] of [[west, x1, 1], [x2, east, -1]]) panel((from + to) / 2, y, (to - from) / 2, 62, 0, (v, u) => { const px = (from + to) / 2 + v, k = t.nearest[(y + u >> 2) * t.cells + (px >> 2)]; if (k >= 0 && Math.hypot(px - t.path[k].x, y + u - t.path[k].y) < R + 6) return; return Math.min(Math.abs(px - x1), Math.abs(px - x2)) < 14 ? ((u + v + 400) % 24 < 12 ? warn : gutter) : (u + 100) % 14 < 2 ? steel2 : steel; });
     const light = ink('#e0b868');
     for (const l of t.lamps) blob(l.x, l.y, 88, (d, x, y, was) => (d > 1 ? undefined : blend(was, light, d < 0.35 ? 0.2 : d < 0.68 ? 0.13 : 0.07)), 0.06);
     const iron = ink('#585c74'), slot = ink('#04040c');
