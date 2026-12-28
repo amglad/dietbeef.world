@@ -48,14 +48,14 @@ export const LETTERS = Object.fromEntries(`A7c1211127c B7f49494936 C3e41414122 D
   .split(' ').map((s) => [s[0], s.slice(1).match(/../g).map((v) => parseInt(v, 16))]));
 
 // ---- Laying out the road ----
-// A smooth curve through a list of points
+// A smooth curve through a list of points. (A third number is how wide the road is there, on each side)
 const curve = (points) => {
   const fine = [], n = points.length;
   for (let k = 0; k < n; k++) {
     const [a, b, c, d] = [-1, 0, 1, 2].map((j) => points[(k + j + n) % n]);
     for (let s = 0; s < 60; s++) {
       const t = s / 60;
-      fine.push([0, 1].map((j) => 0.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t ** 3)));
+      fine.push(b.map((_, j) => 0.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t ** 3)));
     }
   }
   return fine;
@@ -76,8 +76,8 @@ const evenly = (fine) => {
   const out = [];
   let left = 0;
   for (let k = 0; k < fine.length; k++) {
-    const [ax, ay] = fine[k], [bx, by] = fine[(k + 1) % fine.length], long = Math.hypot(bx - ax, by - ay);
-    for (; left < long; left += STEP) out.push({ x: ax + (bx - ax) * left / long, y: ay + (by - ay) * left / long });
+    const [ax, ay, wide] = fine[k], [bx, by] = fine[(k + 1) % fine.length], long = Math.hypot(bx - ax, by - ay);
+    for (; left < long; left += STEP) out.push({ x: ax + (bx - ax) * left / long, y: ay + (by - ay) * left / long, wide });
     left -= long;
   }
   const at = (k) => out[(k + out.length) % out.length];
@@ -91,7 +91,7 @@ const layOut = (plan) => {
   const pathAt = (k) => path[((Math.round(k) % N) + N) % N];
   // A road can have wide and narrow parts, and a hole in the middle to go around. split = how
   // far a point is into going around one (0 to 1), and lane = the middle of the way past it
-  const raw = path.map((p) => plan.widths?.(p) || road), holes = path.map((p) => plan.hole?.(p) || 0);
+  const raw = path.map((p) => plan.widths?.(p) || p.wide || road), holes = path.map((p) => plan.hole?.(p) || 0);
   path.forEach((p, k) => {
     let sum = 0, gap = 99;
     for (let j = -14; j <= 14; j++) sum += raw[(k + j + N) % N];
@@ -101,9 +101,9 @@ const layOut = (plan) => {
     p.lane = p.split * (p.half + 32) / 2;
   });
   // The nearest track point to every 4x4 patch of ground (-1 = far from the track)
-  const nearest = new Int16Array(cells * cells).fill(-1), best = new Float32Array(cells * cells).fill(1e9), reach = Math.ceil((road + 62) / 4);
+  const nearest = new Int16Array(cells * cells).fill(-1), best = new Float32Array(cells * cells).fill(1e9);
   path.forEach((p, k) => {
-    const cx = Math.floor(p.x / 4), cy = Math.floor(p.y / 4);
+    const cx = Math.floor(p.x / 4), cy = Math.floor(p.y / 4), reach = Math.ceil((Math.max(road, p.half) + 62) / 4);
     for (let y = Math.max(0, cy - reach); y <= Math.min(cells - 1, cy + reach); y++) for (let x = Math.max(0, cx - reach); x <= Math.min(cells - 1, cx + reach); x++) {
       const d = (x * 4 + 2 - p.x) ** 2 + (y * 4 + 2 - p.y) ** 2;
       if (d < best[y * cells + x]) { best[y * cells + x] = d; nearest[y * cells + x] = k; }
@@ -122,8 +122,13 @@ const layOut = (plan) => {
     const off = Math.abs(offTrack(x, y));
     if (off > 900) return false;
     const { half, hole } = path[nearest[(y >> 2) * cells + (x >> 2)]];
-    return off < half + over && (!hole || off > hole - over);
+    return off < half + over && (!hole || off > hole - over) && islands.every((i) => Math.hypot(x - i.x, y - i.y) > i.r - over);
   };
+  // Round islands of grass in the road: where each one is along the track, and how far right of its middle
+  const islands = (plan.islands || []).map(({ x, y, r }) => {
+    const at = path.reduce((near, p, k) => (Math.hypot(p.x - x, p.y - y) < Math.hypot(path[near].x - x, path[near].y - y) ? k : near), 0);
+    return { x, y, r, at, off: offTrack(x, y) };
+  });
   const beside = (k, m) => { const p = pathAt(k); return { x: p.x - Math.sin(p.angle) * m, y: p.y + Math.cos(p.angle) * m }; };
 
   // A shortcut, where the plan has one: its own line of points, which leaves the track at
@@ -166,20 +171,21 @@ const layOut = (plan) => {
       if (Math.abs(offTrack(x, y)) > road + off - 6 && x > EDGE + 14 && y > EDGE + 14 && x < size - EDGE - 14 && y < size - EDGE - 14) put(x, y, p, k);
     }
   };
+  const pastEdge = (x, y) => { const off = Math.abs(offTrack(x, y)); return off > 900 ? off : off - path[nearest[(y >> 2) * cells + (x >> 2)]].half; };
   // Is there room here? (a circle this big, clear of the road, the finish line and everything else)
   const clear = (x, y, room) => {
-    const d = Math.min(...[[0, 0], [room, 0], [-room, 0], [0, room], [0, -room]].map(([a, b]) => Math.abs(offTrack(x + a, y + b))));
-    return d > road + 14 && gate.every((g) => Math.hypot(g.x - x, g.y - y) > room + 30) && (!plan.pond || Math.hypot(x - plan.pond.x, y - plan.pond.y) > plan.pond.r + room) && things.every((t) => Math.hypot(t.x - x, t.y - y) > room + 16);
+    const d = Math.min(...[[0, 0], [room, 0], [-room, 0], [0, room], [0, -room]].map(([a, b]) => pastEdge(x + a, y + b)));
+    return d > 14 && gate.every((g) => Math.hypot(g.x - x, g.y - y) > room + 30) && (!plan.pond || Math.hypot(x - plan.pond.x, y - plan.pond.y) > plan.pond.r + room) && things.every((t) => Math.hypot(t.x - x, t.y - y) > room + 16);
   };
   // The finish line's banner hangs between two posts, either side of path[0]
-  const gate = [-1, 1].map((m) => beside(0, m * (road + 9)));
+  const gate = [-1, 1].map((m) => beside(0, m * (path[0].half + 9)));
   for (const g of gate) solids.push({ ...g, r: 4 });
   const boxes = plan.boxRows.flatMap((part) => {
     const k = Math.round(part * N), { half, hole } = pathAt(k), middle = (hole + half) / 2, apart = (half - hole) / 4;
     const across = hole ? [-middle - apart, -middle + apart, middle - apart, middle + apart] : BOX_LANES.map((side) => side * half); // (two in the middle of each way around a hole)
     return across.map((side) => ({ ...beside(k, side), gone: 0 }));
   });
-  const t = { ...plan, short, unit, size, cells, path, N, pathAt, nearest, offTrack, onRoad, beside, things, solids, fences, pens, gate, boxes };
+  const t = { ...plan, short, unit, size, cells, path, N, pathAt, nearest, offTrack, onRoad, beside, pastEdge, islands, things, solids, fences, pens, gate, boxes };
   plan.furnish(t, { place, fence, outerFence, pen, outsides, clear, road });
   return t;
 };
@@ -228,7 +234,7 @@ const paintGround = (t) => {
   t.paint(map, { along, blob, panel, all, dot, t });
   // The start line: cowhide, framed in black
   const s = path[0], white = ink('#f8f0e8'), black = ink('#282430');
-  for (let a = -16; a < 16; a += 0.5) for (let b = -road + 2; b < road - 2; b += 0.5) {
+  for (let a = -16; a < 16; a += 0.5) for (let b = -s.half + 2; b < s.half - 2; b += 0.5) {
     const x = Math.round(s.x + Math.cos(s.angle) * a - Math.sin(s.angle) * b), y = Math.round(s.y + Math.sin(s.angle) * a + Math.cos(s.angle) * b);
     dot(x, y, Math.abs(a) > 13 ? black : rough(x + 9, y + 31, 11) > 0.53 ? black : white);
   }
@@ -340,115 +346,120 @@ const farmHills = () => {
 };
 
 const FIELDS = [ // painted on the ground: ploughed soil, or rows of crops
-  { x1: 470, y1: 480, x2: 760, y2: 700, kind: 'crop' }, { x1: 1060, y1: 90, x2: 1240, y2: 420, kind: 'crop' },
-  { x1: 1860, y1: 800, x2: 1980, y2: 1200, kind: 'soil' }, { x1: 1330, y1: 1300, x2: 1560, y2: 1520, kind: 'soil' },
-  { x1: 780, y1: 1650, x2: 1060, y2: 1960, kind: 'crop' }, { x1: 1500, y1: 440, x2: 1660, y2: 660, kind: 'crop' },
+  { x1: 480, y1: 150, x2: 1130, y2: 420, kind: 'crop' }, { x1: 1720, y1: 430, x2: 2100, y2: 700, kind: 'crop' },
+  { x1: 1010, y1: 1590, x2: 1530, y2: 1830, kind: 'soil' }, { x1: 1540, y1: 2360, x2: 1900, y2: 2470, kind: 'soil' },
 ];
+const YARD = { x: 1200, y: 985 }; // the barn's, right ahead as you come down to the wiggle
 const FARM = {
-  id: 'farm', name: 'DIET MEADOWS', road: 58,
+  id: 'farm', times: 'farm-2', name: 'DIET MEADOWS', road: 66, unit: 1.25,
   rough: 0.5, // top speed off the road, compared to on it
+  // Mitch's layout: a wide loop, a wiggle along the top, and islands of grass on the way home
   route: curve([
-    [290, 1240], [290, 900], [290, 560], [410, 310], [680, 230], [890, 370], [970, 600], [1150, 690], [1310, 540],
-    [1400, 310], [1630, 230], [1810, 410], [1790, 700], [1590, 900], [1530, 1120], [1730, 1320], [1780, 1590],
-    [1560, 1800], [1290, 1730], [1130, 1500], [900, 1400], [710, 1540], [600, 1750], [410, 1800], [290, 1600],
+    [2223, 1335, 81], [2261, 1163, 79], [2301, 990, 78], [2340, 818, 78], [2360, 642, 75], [2323, 471, 67], [2212, 336, 62], [2055, 257, 61],
+    [1881, 230, 58], [1708, 263, 59], [1565, 364, 59], [1480, 519, 58], [1373, 654, 52], [1200, 665, 43], [1025, 669, 42], [866, 747, 45],
+    [700, 802, 66], [531, 757, 57], [358, 756, 77], [240, 882, 86], [227, 1056, 82], [294, 1218, 66], [393, 1364, 65], [429, 1535, 63],
+    [395, 1708, 63], [359, 1881, 65], [358, 2057, 91], [461, 2194, 99], [634, 2226, 65], [810, 2241, 63], [987, 2229, 90], [1161, 2203, 175],
+    [1334, 2163, 213], [1505, 2119, 173], [1678, 2083, 194], [1854, 2069, 172], [2004, 1981, 117], [2124, 1852, 125], [2170, 1684, 111], [2185, 1508, 82],
   ]),
-  boxRows: [0.31, 0.72], // where the two sets of item boxes are, as parts of a lap
-  pond: { x: 1080, y: 1190, r: 84 },
+  islands: [{ x: 1283, y: 2173, r: 100 }, { x: 1648, y: 2070, r: 78 }, { x: 1846, y: 2153, r: 52 }],
+  boxRows: [0.09, 0.53], // where the two sets of item boxes are, as parts of a lap
+  pond: { x: 800, y: 1590, r: 105 },
   dust: ['#dcac70', '#e8c890', '#b47c48'], clods: ['#3c8c2c', '#88cc48', '#805030'],
   rails: ['#48404c', '#f0e8e0', '#b8b0bc'],
   sky: ['#2058d8', '#2868e0', '#3078e8', '#4088f0', '#5098f0', '#68a8f0', '#80b8f8', '#a0c8f8', '#c0d8f8', '#d8e8f8'],
   hills: farmHills, clouds: () => paintClouds(),
-  furnish(t, { place, outerFence, pen, clear, road }) {
-    const { path, N, solids, pens, offTrack } = t;
-    const random = randomFrom(12);
+  furnish(t, { place, outerFence, pen, clear }) {
+    const { path, N, size, solids, offTrack, pastEdge, islands } = t, random = randomFrom(12);
+    const cow = (x, y, angle, more) => place(random() < 0.5 ? 'cow1' : 'cow2', x, y, { scale: 0.52, angle, ...more });
     outerFence();
-    // The farmyard in the middle
-    place('barn', 760, 900, { scale: 1.45, angle: 0.5 });
-    for (const m of [-42, 0, 42]) solids.push({ x: 760 + Math.cos(0.5) * m, y: 900 + Math.sin(0.5) * m, r: 44 });
-    place('silo', 872, 830, { scale: 1.35, solid: 24 });
-    place('silo', 912, 866, { scale: 1.15, solid: 21 });
-    t.mill = place('windmill', 1290, 960, { scale: 1.25, solid: 18 });
-    place('tractor', 930, 1010, { scale: 0.62, angle: 2.4, solid: 16 });
-    for (const [x, y] of [[640, 990], [656, 1000], [648, 1014]]) place('can', x, y, { scale: 0.55, solid: 6 });
+    // The farmyard
+    const { x: mx, y: my } = YARD;
+    place('barn', mx - 60, my, { scale: 1.7, angle: 0.5 });
+    for (const m of [-50, 0, 50]) solids.push({ x: mx - 60 + Math.cos(0.5) * m, y: my + Math.sin(0.5) * m, r: 52 });
+    place('silo', mx + 75, my - 85, { scale: 1.5, solid: 27 });
+    place('silo', mx + 122, my - 42, { scale: 1.3, solid: 24 });
+    place('tractor', mx + 130, my + 110, { scale: 0.66, angle: 2.4, solid: 16 });
+    for (const [x, y] of [[-190, 105], [-172, 116], [-182, 132]]) place('can', mx + x, my + y, { scale: 0.55, solid: 6 });
+    t.mill = place('windmill', 1890, 930, { scale: 1.45, solid: 20 });
+    // The islands: a big tree to steer by, a cow and her calf having lunch, and a hay bale
+    const [first, second, third] = islands;
+    place('tree1', first.x, first.y, { scale: 1.6, solid: 15 });
+    cow(second.x - 14, second.y - 12, 0.5, { scale: 0.62, solid: 12 }); cow(second.x + 26, second.y + 20, 2.6, { scale: 0.42, solid: 9 });
+    place('bale', third.x, third.y, { scale: 0.8, angle: 0.6, solid: 13 });
     // Cows in their pens, watching the race
-    pen(490, 1090, 790, 1290);
-    pen(1090, 780, 1330, 890);
-    for (const [x, y, w, h, n] of [[490, 1090, 300, 200, 9], [1090, 780, 240, 110, 5]]) for (let k = 0; k < n; k++) {
-      place(random() < 0.5 ? 'cow1' : 'cow2', x + 25 + random() * (w - 50), y + 22 + random() * (h - 44), { scale: 0.52, angle: random() * TAU });
+    for (const [x1, y1, x2, y2, n] of [[530, 1010, 830, 1270, 9], [1770, 1190, 2050, 1440, 8]]) {
+      pen(x1, y1, x2, y2);
+      for (let k = 0; k < n; k++) cow(x1 + 40 + (k % 3 + random() * 0.5) * (x2 - x1 - 80) / 2.5, y1 + 36 + (Math.floor(k / 3) + random() * 0.5) * (y2 - y1 - 72) / 2.5, random() * TAU);
     }
     // More of them along the outer fence
-    for (let k = 0; k < 16; k++) {
-      const along = 200 + random() * (SIZE - 400), side = k % 4, off = 22 + random() * 16;
-      const [x, y] = [[along, off], [SIZE - off, along], [along, SIZE - off], [off, along]][side];
-      place(random() < 0.5 ? 'cow1' : 'cow2', x, y, { scale: 0.52, angle: [Math.PI / 2, Math.PI, -Math.PI / 2, 0][side] + random() - 0.5 });
+    for (let k = 0; k < 20; k++) {
+      const along = 200 + random() * (size - 400), side = k % 4, off = 22 + random() * 16;
+      const [x, y] = [[along, off], [size - off, along], [along, size - off], [off, along]][side];
+      cow(x, y, [Math.PI / 2, Math.PI, -Math.PI / 2, 0][side] + random() - 0.5);
     }
     // Hay bales around the outside of the tight corners
     for (let k = 0; k < N; k += 5) {
       const p = path[k];
-      if (Math.abs(p.bend) < 0.0052) continue;
-      const m = -Math.sign(p.bend) * (road + 26), x = p.x - Math.sin(p.angle) * m, y = p.y + Math.cos(p.angle) * m;
-      if (Math.abs(offTrack(x, y)) > road + 20 && x > EDGE + 14 && y > EDGE + 14 && x < SIZE - EDGE - 14 && y < SIZE - EDGE - 14) place('bale', x, y, { scale: 0.62, angle: p.angle + Math.PI / 2, solid: 10 });
+      if (Math.abs(p.bend) < 0.0041) continue;
+      const m = -Math.sign(p.bend) * (p.half + 26), x = p.x - Math.sin(p.angle) * m, y = p.y + Math.cos(p.angle) * m;
+      if (pastEdge(x, y) > 20 && Math.abs(offTrack(x, y)) < 900 && Math.min(x, y, size - x, size - y) > EDGE + 14) place('bale', x, y, { scale: 0.62, angle: p.angle + Math.PI / 2, solid: 10 });
     }
-    for (const [x, y] of [[205, 700], [1010, 290], [1900, 1420], [1200, 1330], [800, 1300]]) if (clear(x, y, 10)) place('sign', x, y, { scale: 0.85, solid: 14 });
-    // Corn in the crop fields, and trees anywhere there's room
-    for (const f of FIELDS) if (f.kind === 'crop') for (let y = f.y1 + 14; y < f.y2; y += 32) for (let x = f.x1 + 12; x < f.x2; x += 26) if (clear(x, y, 4) || Math.abs(offTrack(x, y)) > road + 14) place('corn', x, y, { scale: 0.72 });
-    const inside = (x, y, [x1, y1, x2, y2]) => x > x1 - 20 && x < x2 + 20 && y > y1 - 20 && y < y2 + 20;
-    for (let k = 0, planted = 0; k < 3000 && planted < 85; k++) {
-      const x = 90 + random() * (SIZE - 180), y = 90 + random() * (SIZE - 180);
-      if (!clear(x, y, 26) || pens.some((p) => inside(x, y, p)) || FIELDS.some((f) => inside(x, y, [f.x1, f.y1, f.x2, f.y2])) || Math.hypot(x - 840, y - 930) < 190) continue;
-      place(random() < 0.5 ? 'tree1' : 'tree2', x, y, { scale: 0.95, solid: 9 });
-      planted++;
-    }
+    for (const [x, y] of [[2390, 260], [1420, 420], [150, 640], [560, 1440], [230, 2360], [2350, 1980], [2010, 1700]]) if (clear(x, y, 10)) place('sign', x, y, { scale: 0.85, solid: 14 });
+    // Corn in the crop fields
+    for (const f of FIELDS) if (f.kind === 'crop') for (let y = f.y1 + 14; y < f.y2; y += 32) for (let x = f.x1 + 12; x < f.x2; x += 28) if (pastEdge(x, y) > 14) place('corn', x, y, { scale: 0.72 });
+    // An orchard in rows, then a line of trees inside the fence and another around the big field
+    const tree = (x, y, wobble = 0) => {
+      const tx = x + (random() - 0.5) * wobble, ty = y + (random() - 0.5) * wobble;
+      if (clear(tx, ty, 26)) place(random() < 0.5 ? 'tree1' : 'tree2', tx, ty, { scale: 0.95, solid: 9 });
+    };
+    for (let y = 0; y < 3; y++) for (let x = 0; x < 5; x++) tree(1510 + x * 84 - y * 12, 800 + y * 84);
+    for (let y = 0; y < 3; y++) for (let x = 0; x < 4; x++) tree(1130 + x * 84, 1330 + y * 84);
+    for (let y = 0; y < 2; y++) for (let x = 0; x < 5; x++) tree(1660 + x * 84, 1610 + y * 90);
+    for (let along = 110; along < size - 100; along += 92) for (const [x, y] of [[along, 108], [size - 108, along], [size - along, size - 108], [108, size - along]]) tree(x, y, 34);
+    for (let along = 0; along < 7; along++) tree(500 + along * 100, 470, 20);
+    for (let k = 0; k < 7; k++) tree(YARD.x + Math.cos((k + 0.5) / 14 * TAU) * 310, YARD.y + Math.sin((k + 0.5) / 14 * TAU) * 260, 40); // (behind the barn)
   },
-  paint(map, { along, t }) {
-    const pond = FARM.pond, ROAD = t.road, random = randomFrom(3);
-    for (let k = 0; k < 65536; k++) random(); // (keeps the flowers where they've always been)
+  paint(map, { along, blob, all, t }) {
+    const { pond, islands, unit } = t, random = randomFrom(3);
     const grass = [ink('#5cb038'), ink('#50a432')], blade = ink('#3c8c2c'), tip = ink('#88cc48'), rim = ink('#387828');
     const dirt = ink('#c89058'), damp = ink('#b47c48'), dust = ink('#dcac70'), rut = ink('#a06c3c'), bank = ink('#805030');
     const white = ink('#f8f0e8'), black = ink('#282430');
     const soil = [ink('#8c5830'), ink('#744424')], crop = [ink('#a8b038'), ink('#7c9428')];
     const water = [ink('#3088d8'), ink('#2878c8')], shine = ink('#90d0f8'), mud = ink('#886038');
     const flowers = [ink('#f8f8f8'), ink('#f8d838'), ink('#f088b0')];
-    for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) {
-      // Mown squares of two greens, with tufts drawn 2 pixels thick
-      let c = grass[(x >> 6) + (y >> 6) & 1];
-      const speck = noise[((y >> 1) * 193 + (y >> 5) * 37 & 255) << 8 | (x >> 1) + (x >> 9) * 91 & 255];
-      if (speck > 0.965) c = blade; else if (speck < 0.03) c = tip;
-      map[y * SIZE + x] = c;
-    }
-    for (const f of FIELDS) for (let y = f.y1; y < f.y2; y++) for (let x = f.x1; x < f.x2; x++) {
-      const on = f.kind === 'crop' ? y % 32 < 20 : x % 16 < 9;
-      map[y * SIZE + x] = (f.kind === 'crop' ? (on ? soil[0] : crop[(x >> 2) & 1]) : soil[on ? 0 : 1]);
-    }
+    const meadow = (x, y) => { // mown squares of two greens, with tufts drawn 2 pixels thick
+      const i = Math.round(x / unit), j = Math.round(y / unit), speck = noise[((j >> 1) * 193 + (j >> 5) * 37 & 255) << 8 | (i >> 1) + (i >> 9) * 91 & 255];
+      return speck > 0.965 ? blade : speck < 0.03 ? tip : grass[(x >> 6) + (y >> 6) & 1];
+    };
+    all((x, y) => {
+      const f = FIELDS.find((f) => x >= f.x1 && x < f.x2 && y >= f.y1 && y < f.y2);
+      if (!f) return meadow(x, y);
+      return f.kind === 'crop' ? ((y - f.y1) % 32 < 20 ? soil[0] : crop[(x >> 2) & 1]) : soil[x % 16 < 9 ? 0 : 1];
+    });
     // Trodden earth around the barn
-    for (let y = 740; y < 1090; y++) for (let x = 590; x < 1010; x++) {
-      const d = Math.hypot((x - 800) / 200, (y - 915) / 165) + rough(x, y, 18) * 0.28;
-      if (d < 1) map[y * SIZE + x] = d > 0.95 ? damp : rough(x, y, 5) > 0.74 ? damp : dirt;
-    }
-    for (let y = pond.y - 120; y < pond.y + 120; y++) for (let x = pond.x - 120; x < pond.x + 120; x++) {
-      const d = Math.hypot(x - pond.x, y - pond.y) + rough(x, y, 20) * 14 - 7;
-      if (d < pond.r + 9) map[y * SIZE + x] = d > pond.r ? mud : rough(x, y * 3, 14) > 0.76 ? shine : water[(y >> 3) & 1];
-    }
+    blob(YARD.x, YARD.y, 230, (d, x, y) => (d < 1 ? (d > 0.95 || rough(x, y, 5) > 0.74 ? damp : dirt) : undefined));
+    blob(pond.x, pond.y, pond.r + 9, (d, x, y) => (d < 1 ? (d > 0.92 ? mud : rough(x, y * 3, 14) > 0.76 ? shine : water[(y >> 3) & 1]) : undefined), 0.12);
     for (let k = 0; k < 900; k++) { // little flowers
       const x = 4 + Math.floor(random() * (SIZE - 8)), y = 4 + Math.floor(random() * (SIZE - 8)), c = flowers[k % 3];
       if (!grass.includes(map[y * SIZE + x])) continue;
       for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) map[(y + b) * SIZE + x + a] = c;
     }
-
-    // The dirt track
-    along(ROAD + 12, (x, y, side, along, p) => {
-      const d = Math.abs(side) + (rough(x, y, 7) - 0.5) * 9;
-      if (d > ROAD + 5) return;
-      if (d > ROAD + 2) return rim;
-      if (d > ROAD - 2) return bank;
-      let c;
-      const r = rough(x, y, 4), wear = rough(along, side, 26);
-      c = r > 0.8 ? damp : r < 0.17 ? dust : dirt;
-      for (const lane of [-30, -14, 14, 30]) if (Math.abs(side - lane - (wear - 0.5) * 10) < 2.4 && rough(along, lane * 9, 13) > 0.36) c = rut;
+    // The dirt track, with the islands left out
+    along(230, (x, y, side, far, p) => {
+      const bump = (rough(x, y, 7) - 0.5) * 9;
+      let d = Math.abs(side) - p.half;
+      if (d > 14) return;
+      for (const i of islands) d = Math.max(d, i.r - Math.hypot(x - i.x, y - i.y));
+      d += bump;
+      if (d > 5) return;
+      if (d > 2) return rim;
+      if (d > -2) return bank;
+      const r = rough(x, y, 4), wear = rough(far, side, 26), lanes = p.half > 90 ? [-86, -58, -30, 30, 58, 86] : [-30, -14, 14, 30];
+      let c = r > 0.8 ? damp : r < 0.17 ? dust : dirt;
+      for (const lane of lanes) if (Math.abs(side - lane - (wear - 0.5) * 10) < 2.4 && rough(far, lane * 9, 13) > 0.36) c = rut;
       // Cowhide curbs on the inside of corners
-      const inner = side * Math.sign(p.bend);
-      if (Math.abs(p.bend) > 0.0042 && inner > ROAD - 13) c = inner < ROAD - 11 ? bank : rough(x + 77, y, 9) > 0.52 ? black : white;
-
+      const inner = side * Math.sign(p.bend) - p.half;
+      if (Math.abs(p.bend) > 0.003 && inner > -13) c = inner < -11 ? bank : rough(x + 77, y, 9) > 0.52 ? black : white;
       return c;
     });
   },

@@ -6,10 +6,10 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=44';
-import { createSound } from './sound.js?v=44';
-import { AROUND, EDGE, LENS, LETTERS, SPACE, STEP, TRACKS, buildTrack, clamp, newCanvas, randomFrom, turnTo } from './tracks.js?v=44';
-const VERSION = '?v=44'; // raise all six (here, the three lines above, sound.js and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=45';
+import { createSound } from './sound.js?v=45';
+import { AROUND, EDGE, LENS, LETTERS, SPACE, STEP, TRACKS, buildTrack, clamp, newCanvas, randomFrom, turnTo } from './tracks.js?v=45';
+const VERSION = '?v=45'; // raise all six (here, the three lines above, sound.js and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -407,7 +407,20 @@ export const mount = async (section) => {
   };
   const lapOf = (k) => clamp(Math.floor(k.at / N) + 1, 1, LAPS);
   const say = (text, color = '#f8d838', size = 2) => { news = { text, color, size, age: 0 }; }; // big words, for a moment
-  const aside = (k, p) => (p.lane ? p.lane * (offTrack(k.x, k.y) < 0 ? -1 : 1) : 0); // which way around a hole in the road
+  // Around the islands of grass in a road, for a kart heading for this point and this far right of
+  // the middle: on the side it's already on, once it's close
+  const skirt = (k, at, lane) => {
+    const from = (a, i) => Math.abs(((a - i.at) % N + N * 1.5) % N - N / 2) * STEP;
+    for (const i of track.islands) {
+      const room = i.r + 20, { half } = pathAt(at);
+      if (from(at, i) > i.r + 70 && from(k.at, i) > i.r + 10) continue;
+      let side = Math.sign((from(k.at, i) < i.r + 70 ? offTrack(k.x, k.y) : lane) - i.off) || 1;
+      if (side * i.off + room > half - 34) side = -side; // (too tight on that side)
+      lane = side > 0 ? Math.max(lane, i.off + room) : Math.min(lane, i.off - room);
+    }
+    return lane;
+  };
+  const aside = (k, p, ahead = 0) => (p.lane ? p.lane * (offTrack(k.x, k.y) < 0 ? -1 : 1) : skirt(k, k.at + ahead, 0)); // which way around a hole in the road, or an island
   const setBack = (k) => { // onto the track, where it last was, dropped from a little way up
     const q = lineAt(k, 0), m = aside(k, q);
     Object.assign(k, { x: q.x - Math.sin(q.angle) * m, y: q.y + Math.cos(q.angle) * m, angle: q.angle, vx: 0, vy: 0, stuck: 0, up: 26, rise: 0, drift: 0, boost: 0 });
@@ -516,7 +529,7 @@ export const mount = async (section) => {
   // Running with the herd: carried along the middle of the track
   const stampede = (k, dt) => {
     k.herd = Math.max(0.001, k.herd - dt);
-    const q = lineAt(k, 10), fast = Math.min(topSpeed * 1.5, Math.hypot(k.vx, k.vy) + 700 * dt), m = aside(k, q);
+    const q = lineAt(k, 10), fast = Math.min(topSpeed * 1.5, Math.hypot(k.vx, k.vy) + 700 * dt), m = aside(k, q, 10);
     k.angle = turnTo(k.angle + turnTo(Math.atan2(q.y + Math.cos(q.angle) * m - k.y, q.x - Math.sin(q.angle) * m - k.x) - k.angle) * Math.min(1, dt * 8));
     k.vx = Math.cos(k.angle) * fast; k.vy = Math.sin(k.angle) * fast;
     k.x += k.vx * dt; k.y += k.vy * dt;
@@ -530,7 +543,7 @@ export const mount = async (section) => {
     const eased = k.late > (track.fall && level.engine > 1 ? 5 : 2), room = Math.round(46 * Math.max(1, level.engine)), bend = (from, to) => { let most = 0; for (let j = from; j < to; j++) most = Math.max(most, Math.abs(lineAt(k, j).bend)); return most; };
     const curvy = eased && k.late > 3 && !track.fall, safe = curvy ? bend(-2, 16) < 0.0045 && bend(16, 32) < 0.0075 : eased ? bend(-2, 16) < 0.0035 && bend(16, 40) < 0.0056 : bend(-2, room) < (track.fall ? 0.0022 : 0.0027);
     const blocked = k.late < 4 && storm.open && track.drops?.some((d) => !d.gone && Math.abs(d.side) < 1 && d.at - k.at % N > 0 && d.at - k.at % N < room); // (nor right in front of something)
-    if (!safe || blocked || lineAt(k, 0).split || lineAt(k, 30).split || Math.abs(turnTo(lineAt(k, 4).angle - k.angle)) > 0.09) return;
+    if (!safe || blocked || lineAt(k, 0).split || lineAt(k, 30).split || skirt(k, k.at, 0) || skirt(k, k.at + 30, 0) || Math.abs(turnTo(lineAt(k, 4).angle - k.angle)) > 0.09) return;
     const calmer = Math.min(1, topSpeed / fast); // back to a speed you can steer at
     Object.assign(k, { herd: 0, vx: k.vx * calmer, vy: k.vy * calmer, safe: 1.5 });
   };
@@ -720,6 +733,7 @@ export const mount = async (section) => {
       const now = pathAt(k.at), side = now.split > 0.5 ? Math.sign(offTrack(k.x, k.y)) || 1 : Math.sign(k.lane) || 1;
       lane = side * p.lane + lane * (1 - Math.max(p.split, now.split)) + clamp(lane, -12, 12) * p.split;
     }
+    if (k.via === null) lane = skirt(k, k.at + Math.round(reach), lane);
     if (squeeze !== null) lane = squeeze;
     const want = Math.atan2(p.y + Math.cos(p.angle) * lane - k.y, p.x - Math.sin(p.angle) * lane - k.x);
     k.input.steer = clamp(turnTo(want - k.angle) * 3.2, -1, 1);
