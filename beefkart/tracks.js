@@ -894,9 +894,9 @@ const paintFronts = (power = true) => {
     door(s, w / 2 - 20, 18, '#d8a850'); door(s, w / 2 + 2, 18, '#d8a850');
     [['#b84c3c', '#f0c848'], ['#386898', '#f8f0e0'], ['#588048', '#f098a8'], ['#7848a0', '#f0c848']].forEach(([back, cow], k) => { const x = [6, 25, w - 43, w - 24][k]; box('#8c6c38', x, g + 13, 17, 26); box(on(back, '#20283e'), x + 1, g + 14, 15, 24); if (power) customer(s, x + 5, g + 20 + k % 2 * 3, cow); });
   };
-  const records = (s) => { // sleeves in the window, and a big record
+  const records = (named) => (s) => { // sleeves in the window, and a big record
     const { box, w, g } = s;
-    board(s, 47); box('#080a14', 8, g + 8, w - 44, 34); box(on('#c8b088'), 9, g + 9, w - 46, 32);
+    if (named) board(s, 47); box('#080a14', 8, g + 8, w - 44, 34); box(on('#c8b088'), 9, g + 9, w - 46, 32);
     ['#b84c3c', '#386898', '#f0c848', '#588048', '#e89850', '#7848a0', '#f098a8', '#302c48'].forEach((color, k) => { const x = 46 + (k & 3) * 11, y = g + 12 + (k >> 2) * 14; box(on(color, '#28304a'), x, y, 9, 9); box(on('#f8f0e0', '#343a52'), x + 3, y + 3, 3, 3); });
     for (let y = -13; y <= 13; y++) { const r = Math.round(Math.sqrt(169 - y * y)); box('#141226', 27 - r, g + 25 + y, r * 2, 1); } for (let y = -4; y <= 4; y++) { const r = Math.round(Math.sqrt(17 - y * y)); box(on('#d83028', '#343a52'), 27 - r, g + 25 + y, r * 2, 1); }
     door(s, w - 28, 18, '#c8b088');
@@ -909,6 +909,13 @@ const paintFronts = (power = true) => {
     for (const x of [8, 20, 33]) box('#141826', x, 38, 3, 24); for (let k = 0; k < 24; k++) { box('#141826', 9 + k, 38 + k, 2, 1); box('#141826', 33 - k, 38 + k, 2, 1); }
     for (let k = 0; k < 10; k++) box('#2c3246', 22 - k * 2, k, k * 4, 1); box('#4c4048', 3, 10, 38, 29); for (let x = 3; x < 41; x += 5) box('#3a3038', x, 10, 1, 29); box('#64545c', 5, 10, 4, 29); for (const y of [15, 25, 35]) box('#201c28', 3, y, 38, 1);
     pen.globalAlpha = power ? 1 : 0.4; for (const [x, y, a, b] of [[13, 17, 9, 6], [24, 20, 11, 7], [16, 28, 7, 5], [29, 30, 6, 4]]) box('#c8bcb8', x, y, a, b);
+    return art;
+  };
+  const blade = () => {
+    const [art, pen] = newCanvas(58, 62), box = (color, x, y, a, b) => { pen.fillStyle = color; pen.fillRect(x, y, a, b); };
+    box('#080a14', 0, 2, 58, 2); for (const x of [8, 48]) box('#080a14', x, 4, 2, 4);
+    box(power ? RED[1] : DEAD[1], 0, 7, 58, 55); box(power ? RED[0] : DEAD[0], 1, 8, 56, 53); box('#100e1c', 3, 10, 52, 49);
+    word(pen, 'DIET', 29, 13, 2, ...(power ? RED : DEAD)); word(pen, 'BEEF', 29, 31, 2, ...(power ? RED : DEAD)); word(pen, 'RECORDS', 29, 49, 1, ...(power ? GOLD : DEAD));
     return art;
   };
   const garland = () => { // lamps on a wire from one side of the street to the other
@@ -946,9 +953,11 @@ const paintFronts = (power = true) => {
       shop(34, 196, '#30303c', '#484858', { shop: diner, roofs: ['open'] }, name('PATTYS', ...ORANGE), ORANGE, 'burger'),
       shop(7, 460, '#222030', '#343048', { shop: dim, sign: ({ box, w }) => box('#080a14', w / 2 - 30, 62, 60, 84) }, beef, RED, 'steak', 250),
       shop(35, 340, '#342428', '#4c3638', { brick: true, shop: coffee }, name('COWFFEE', ...GOLD), GOLD, 'cup'),
-      shop(36, 330, '#242030', '#383048', { brick: true, shop: records, name: 'records' }, label, RED, 'record'),
+      shop(36, 330, '#242030', '#383048', { brick: true, shop: records(true), name: 'records' }, label, RED, 'record'),
       shop(37, 370, '#1c2038', '#2c3454', { shop: arcade }, name('COWCADE', ...MINT), MINT, 'game'),
     ],
+    // The branch at the starting line has its name on a sign that faces the grid
+    first: shop(36, 330, '#242030', '#383048', { brick: true, shop: records(false) }, () => {}, RED, 'record'), blade: blade(),
     garland: garland(),
     roof: { tank: [tank()], drink: [billboard(['DRINK', 'MILK'], [BLUE, ['#f8f8f8', '#5868a0']], 'milk')()], open: [billboard(['BURGERS', '24 HRS'], [ORANGE, GOLD], null)()], rare: [billboard(['EAT', 'RARE'], [RED, PINK], 'steak')()], bull: [bull(false)(), bull(true)()] },
     plain: [
@@ -1069,14 +1078,16 @@ const BUTCHER = {
         const w = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / w, uy = (b[1] - a[1]) / w, nx = -uy, ny = ux; // n: facing the street
         const selling = !tall && w > 215 && since++ % 2 === 1, set = tall ? [fronts.towers, unlit.towers] : selling ? [fronts.shops, unlit.shops] : [fronts.plain, unlit.plain], n = selling ? branch((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) : homes++ % set[0].length;
         const fits = (list) => (selling ? list[n] : list[n].reduce((best, kind) => (Math.abs(Math.log(kind.wide / w)) < Math.abs(Math.log(best.wide / w)) ? kind : best)));
-        const kind = fits(set[0]), dim = fits(set[1]), high = kind.high * (0.94 + random() * 0.12);
+        const here = !tall && waiting((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), kind = here ? fronts.first : fits(set[0]), dim = here ? unlit.first : fits(set[1]), high = kind.high * (0.94 + random() * 0.12);
         // (pictures read left to right for whoever faces them)
         t.town.push({ a, b, n: [nx, ny], high, arts: looks(kind.art), dark: looks(dim.art), ...(kind.blink ? { blink: looks(kind.blink) } : {}), ...(kind.lit ? { lit: hazy(kind.lit(), 0), flicker: 1 + random() * 9 } : {}) });
         if (kind.glow) t.glints.push({ x: (a[0] + b[0]) / 2 + nx * 8, y: (a[1] + b[1]) / 2 + ny * 8, high: kind.at, color: kind.glow, wide: 34 });
         const flat = (from, wide, tall, foot, [art, second], [off]) => t.town.push({ a: from[0], b: from[1], n: [nx, ny], high: foot + tall, foot, clear: true, arts: looks(art), dark: looks(off), ...(second ? { blink: looks(second) } : {}) });
-        if (kind.icon) for (const u of [0.04, 0.96]) if (!waiting((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) || u > 0.5) { // a sign at each end of the shop, square to the street
+        if (kind.icon) for (const u of [0.04, 0.96]) if (!here) { // a sign at each end of the shop, square to the street
           const x = a[0] + (b[0] - a[0]) * u, y = a[1] + (b[1] - a[1]) * u; flat([[x + nx * 2, y + ny * 2], [x + nx * 40, y + ny * 40]], 38, 52, 92, [kind.icon], [dim.icon]);
         }
+        if (here) { const on = t.pathAt(0).angle, x = (a[0] + b[0]) / 2 - Math.cos(on) * 24, y = (a[1] + b[1]) / 2 - Math.sin(on) * 24; // (400 units from the last kart on the grid, it's drawn pixel for pixel)
+          flat([[x + nx * 2, y + ny * 2], [x + nx * 118, y + ny * 118]], 116, 124, 92, [fronts.blade], [unlit.blade]); }
         // The one-storey shops have something on the roof, low enough to see from the street
         if (kind.roofs) {
           const pick = kind.roofs[roofs++ % kind.roofs.length], art = fronts.roof[pick], wide = art[0].width * TEXEL, tallness = art[0].height * TEXEL, mid = [(a[0] + b[0]) / 2 - nx * 8, (a[1] + b[1]) / 2 - ny * 8];
@@ -1153,6 +1164,7 @@ const BUTCHER = {
       if (Math.abs(path[k].bend) > 0.001 || onRamp(k)) continue;
       const m = k % 52 === 12 ? 1 : -1, { x, y } = beside(k, m * (road + 16));
       if (gate.some((g) => Math.hypot(g.x - x, g.y - y) < 60) || byDoor(x, y) || pastEdge(x, y) < 12) continue;
+      if (m < 0 && k < 60) continue; // (it would stand in front of the record shop's sign)
       place('lamp', x, y, { angle: path[k].angle, scale: 1.7, solid: 5 });
       t.lamps.push(beside(k, m * (road - 22)));
       t.glints.push({ x, y, high: 156, color: '#f0c880', wide: 9 });
