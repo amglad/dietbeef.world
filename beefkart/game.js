@@ -6,10 +6,10 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=38';
-import { createSound } from './sound.js?v=38';
-import { AROUND, EDGE, LENS, LETTERS, SPACE, STEP, TRACKS, buildTrack, clamp, newCanvas, randomFrom, turnTo } from './tracks.js?v=38';
-const VERSION = '?v=38'; // raise all six (here, the three lines above, sound.js and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=39';
+import { createSound } from './sound.js?v=39';
+import { AROUND, EDGE, LENS, LETTERS, SPACE, STEP, TRACKS, buildTrack, clamp, newCanvas, randomFrom, turnTo } from './tracks.js?v=39';
+const VERSION = '?v=39'; // raise all six (here, the three lines above, sound.js and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -48,7 +48,7 @@ const SPIN = 1.1;          // seconds a cow spins out for
 // Off the edge in space: seconds spent falling, then being lowered back by a UFO
 const FALL_TIME = 0.8, RESCUE_TIME = 1.3;
 const POINTS = [10, 8, 6, 5, 4, 3, 2, 1]; // for each place in a grand prix race
-const CUP = 'PRIME CUP';
+const CUPS = [{ name: 'PRIME CUP', tracks: [0, 1, 2, 3] }]; // each cup's tracks, by their place in TRACKS (add new ones at the end)
 const VENT = 3.6, VENT_ON = 1.3; // steam vents: seconds between blasts, and how long each lasts
 const BELL_TIME = 7, HERD_TIME = 3.2, SAUCE_TIME = 1.7;
 
@@ -171,7 +171,7 @@ export const mount = async (section) => {
         d.time = 0;
         if (d === track.drops[0]) tap(d.comet ? 'shower' : 'dinner');
         hear(d.comet ? 'comet' : 'reach', d, 1500);
-        if (d === track.drops[0]) say(d.comet ? 'MILK COMETS!' : 'DINNER IS SERVED!', '#f8d838', tall() ? 1 : 2);
+        if (d === track.drops[0] && !d.comet) say('DINNER IS SERVED!', '#f8d838', tall() ? 1 : 2);
       }
       const before = d.time;
       d.time += dt;
@@ -264,13 +264,14 @@ export const mount = async (section) => {
   let you = karts[0]; // the kart the camera follows
   let field = karts;  // everyone in this race: only you, in a time trial
   // What's been picked on the select screens
-  const picks = { type: 0, level: 1, cow: 0, kart: 0, track: 0 };
+  const picks = { type: 0, level: 1, cow: 0, kart: 0, track: 0, cup: 0 };
   const TYPES = [
     { id: 'quick', name: 'QUICK RACE', steps: ['type', 'level', 'cow', 'kart', 'track'] },
-    { id: 'cup', name: 'GRAND PRIX', steps: ['type', 'level', 'cow', 'kart'] },
+    { id: 'cup', name: 'GRAND PRIX', steps: ['type', 'level', 'cow', 'kart', 'cup'] },
     { id: 'trial', name: 'TIME TRIALS', note: '150CC', steps: ['type', 'cow', 'kart', 'track'] },
   ];
   const type = () => TYPES[picks.type].id;
+  const trophyFor = (level) => (picks.cup ? `${picks.cup}-${level}` : level); // where a cup's trophies are saved
   let cup = null; // the grand prix being raced: which race, and everyone's points
   // Best times and trophies, kept in this browser
   const saved = (() => { try { return JSON.parse(localStorage.getItem('beefkart')) || {}; } catch { return {}; } })();
@@ -291,7 +292,7 @@ export const mount = async (section) => {
   const hear = (name, o = you, reach = 420, more) => sound.effect(name, { ...from(o, reach), ...more });
   const speak = (k, mood, { delay = 0, least = 0 } = {}) => { const at = from(k, 380); sound.moo(k.cow, mood, { ...at, vol: racing() ? Math.max(at.vol, least) : 1, delay }); };
   const tap = (name) => sound.effect(name); // menus
-  const MENU_LAYER = { type: 0, settings: 0, reset: 0, level: 1, cow: 2, kart: 3, track: 4, records: 4, delete: 4, confirm: 5 }; // the menu music fills up along the way
+  const MENU_LAYER = { type: 0, settings: 0, reset: 0, level: 1, cow: 2, kart: 3, track: 4, cup: 4, records: 4, delete: 4, confirm: 5 }; // the menu music fills up along the way
   // Sounds that keep going, set again for every picture
   const PURR = { classic: 1, tractor: 0.76, burger: 0.92, milk: 1.24, hay: 0.86, grill: 1.08 }; // how high each kart's engine sounds
   let ticked = 0;
@@ -301,7 +302,7 @@ export const mount = async (section) => {
       if (now > ticked) tap(now === most ? 'tally' : 'tick');
       ticked = now;
     }
-    if (!racing()) { if (mode !== 'paused') sound.instead(null); return sound.hush(); }
+    if (!racing()) { if (mode !== 'paused') { sound.instead(null); sound.passBy(null); } return sound.hush(); }
     const fast = Math.abs(speedOf(you)) / topSpeed, down = you.up === 0 && !you.fall && !you.rescue, rolling = down && !you.spin, loudest = (test) => Math.max(0, ...field.filter(test).map((k) => from(k, 420).vol));
     const revs = mode === 'ready' ? 0.62 + (keys.has('gas') || fingers.size ? 0.35 : 0) + Math.sin(clock * 21) * 0.02 : 0.62 + fast * 1.35 + (you.boost > 0 ? 0.3 : 0) + (you.up > 0 ? 0.15 : 0);
     sound.hold('engine', you.fall || you.herd > 0 ? 0 : mode === 'finish' ? 0.1 : 0.26, revs * PURR[you.kart]);
@@ -317,6 +318,12 @@ export const mount = async (section) => {
     sound.hold('hooves', 0.6 * loudest((k) => k.herd > 0));
     sound.ring(0.8 * loudest((k) => k.bell > 0 && k !== you));
     sound.instead(you.bell > 0 && mode === 'race' ? 'golden' : null);
+    // Someone else's plays from their kart, so you can hear them coming
+    const rival = mode === 'race' && !you.bell && field.filter((k) => k !== you && k.bell > 0).sort((a, b) => Math.hypot(a.x - you.x, a.y - you.y) - Math.hypot(b.x - you.x, b.y - you.y))[0];
+    if (rival) {
+      const dx = rival.x - you.x, dy = rival.y - you.y, d = Math.hypot(dx, dy) || 1, near = clamp(1 - (d - 30) / 1000, 0, 1);
+      sound.passBy({ vol: near ** 2.2, pan: from(rival, 1000).pan, behind: dx * Math.cos(camera.angle) + dy * Math.sin(camera.angle) < 0, closing: clamp(((you.vx - rival.vx) * dx + (you.vy - rival.vy) * dy) / d / topSpeed * 7, -1.5, 1.5) });
+    } else sound.passBy(null);
   };
   const keep = () => { try { localStorage.setItem('beefkart', JSON.stringify(saved)); } catch { /* private window: they last until it closes */ } };
   const timesFor = (id) => `${TRACKS.find((t) => t.id === id).times || id}-150cc`; // (a track that's been redrawn starts a new list)
@@ -370,7 +377,7 @@ export const mount = async (section) => {
   // down), race, finish, paused; and in a grand prix: standings, then podium
   let mode = 'title';
   let resumeTo = 'race', clock = 0, raceTime = 0, order = [], news = null, wrongWay = 0, spills = [], flying = [], camera = { x: 0, y: 0, angle: 0 }, bits = [];
-  const MENUS = ['type', 'level', 'cow', 'kart', 'track'];
+  const MENUS = ['type', 'level', 'cow', 'kart', 'track', 'cup'];
   // Then, once a track is picked: its best times (time trials), and "ready to race?"
   const PAGES = ['records', 'delete', 'confirm', 'settings', 'reset'];
   let chosen = 0; // which of the best times is picked
@@ -746,11 +753,15 @@ export const mount = async (section) => {
     const x = Math.round((W - w * across - 4 * (across - 1)) / 2), y = tall() ? 32 : 25;
     return TRACKS.map((_, k) => ({ id: 'track', pick: k, x: x + (k % across) * (w + 4), y: y + Math.floor(k / across) * (h + 2), w, h }));
   };
+  const cupSpots = () => {
+    const w = tall() ? W - 12 : Math.min(300, W - 16), h = tall() ? 124 : 88, x = Math.round((W - w) / 2), y = tall() ? 44 : Math.max(28, Math.round((H - h - 60) / 2));
+    return CUPS.map((_, k) => ({ id: 'cup', pick: k, x, y: y + k * (h + 4), w, h }));
+  };
   // The choices when the race is stopped or over
   const options = () => ({
     paused: cup ? ['RESUME', 'SETTINGS', 'MAIN MENU'] : ['RESUME', 'RESTART', 'SETTINGS', 'MAIN MENU'],
     finish: cup ? ['NEXT'] : [type() === 'trial' ? 'TRY AGAIN' : 'RACE AGAIN', 'NEW TRACK', 'MAIN MENU'],
-    standings: [cup && cup.race < TRACKS.length - 1 ? 'NEXT RACE' : 'TROPHIES'],
+    standings: [cup && cup.race < cup.tracks.length - 1 ? 'NEXT RACE' : 'TROPHIES'],
     podium: ['MAIN MENU'],
   })[mode];
   const pauseTop = () => Math.round(H * (tall() ? 0.4 : 0.35));
@@ -819,7 +830,7 @@ export const mount = async (section) => {
     }
     if (mode === 'paused' && adjusting) return pauseSwitches();
     if (mode === 'paused') return options().map((label, k) => ({ id: label, label, x: Math.round(W / 2) - 45, y: pauseTop() + k * 30, w: 90, h: 24, on: k === choice }));
-    if (MENUS.includes(mode)) return [{ id: 'back', label: 'BACK', x: 8, y: H - 30, w: 52, h: 22 }, { id: 'next', label: mode === steps().at(-1) && mode !== 'track' ? 'RACE!' : 'NEXT', x: W - 60, y: H - 30, w: 52, h: 22, on: !(mode === 'type' && gear) }, ...(mode === 'type' ? [{ id: 'settings', x: W - 31, y: tall() ? 8 : 5, w: 25, h: 22, on: gear }] : [])];
+    if (MENUS.includes(mode)) return [{ id: 'back', label: 'BACK', x: 8, y: H - 30, w: 52, h: 22 }, { id: 'next', label: 'NEXT', x: W - 60, y: H - 30, w: 52, h: 22, on: !(mode === 'type' && gear) }, ...(mode === 'type' ? [{ id: 'settings', x: W - 31, y: tall() ? 8 : 5, w: 25, h: 22, on: gear }] : [])];
     if (mode !== 'race' && mode !== 'ready') return [];
     const list = [{ id: 'pause', x: W - 28, y: 8, w: 20, h: 20 }];
     if (touch) {
@@ -862,25 +873,25 @@ export const mount = async (section) => {
   const startRace = () => {
     suitUp(type() === 'trial'); lineUp(); enter('ready');
     if (ghost) haunt();
-    if (cup && TRACKS[cup.race + 1]) fetchSheet(TRACKS[cup.race + 1]);
+    if (cup && cup.race < cup.tracks.length - 1) fetchSheet(TRACKS[cup.tracks[cup.race + 1]]);
   };
   const go = () => {
-    heading = cup ? cup.race : picks.track;
+    heading = cup ? cup.tracks[cup.race] : picks.track;
     if (track.id === TRACKS[heading].id) return startRace();
     fetchSheet(TRACKS[heading]);
     enter('loading');
   };
-  const begin = () => { cup = type() === 'cup' ? { race: 0, points: Object.fromEntries(RACERS.map((r) => [r.file, 0])), won: {}, table: [], wins: 0 } : null; tap('start'); go(); };
+  const begin = () => { cup = type() === 'cup' ? { ...CUPS[picks.cup], race: 0, points: Object.fromEntries(RACERS.map((r) => [r.file, 0])), won: {}, table: [], wins: 0 } : null; tap('start'); go(); };
   const pause = () => { if (mode === 'race' || mode === 'ready') { tap('pause'); sound.adjust(true); resumeTo = mode; mode = 'paused'; adjusting = false; choice = 0; keys.clear(); fingers.clear(); show(); } };
   // After a grand prix race: hand out points, and sort everyone by their total
-  const perfect = () => cup.wins === TRACKS.length; // won every single race
+  const perfect = () => cup.wins === cup.tracks.length; // won every single race
   const score = () => {
     order.forEach((k, place) => { cup.won[k.cow] = POINTS[place]; cup.points[k.cow] += POINTS[place]; });
     cup.table = [...order].sort((a, b) => cup.points[b.cow] - cup.points[a.cow]); // (a tie goes to whoever just did better)
     if (order[0] === you) cup.wins++;
-    const place = cup.table.indexOf(you), before = saved.cups[picks.level];
-    if (cup.race === TRACKS.length - 1 && place < 3 && !(before <= place)) { saved.cups[picks.level] = place; keep(); }
-    if (perfect()) { saved.perfect[picks.level] = true; keep(); }
+    const place = cup.table.indexOf(you), at = trophyFor(picks.level), before = saved.cups[at];
+    if (cup.race === cup.tracks.length - 1 && place < 3 && !(before <= place)) { saved.cups[at] = place; keep(); }
+    if (perfect()) { saved.perfect[at] = true; keep(); }
     choice = 0; enter('standings');
   };
   const pickOption = (id) => {
@@ -897,17 +908,16 @@ export const mount = async (section) => {
   const next = () => {
     ghost = null;
     if (mode === 'cow') sound.moo(RACERS[picks.cow].file, 'go');
-    if (mode !== 'track' || type() === 'trial') tap('pick');
+    if ((mode !== 'track' && mode !== 'cup') || type() === 'trial') tap('pick');
     if (mode === 'track' && type() === 'trial') { chosen = record && track.id === TRACKS[picks.track].id ? Math.max(0, record.place) : 0; choice = 0; enter('records'); }
-    else if (mode === 'track') ask(null);
-    else if (mode === steps().at(-1)) begin();
+    else if (mode === 'track' || mode === 'cup') ask(null);
     else enter(steps()[steps().indexOf(mode) + 1]);
   };
   const leave = () => { // from one of the pages after the track is picked
     tap('back'); choice = 0;
     if (mode === 'settings') enter('type');
     else if (mode === 'reset') enter('settings');
-    else enter(mode === 'delete' || (mode === 'confirm' && type() === 'trial') ? 'records' : 'track');
+    else enter(mode === 'delete' || (mode === 'confirm' && type() === 'trial') ? 'records' : type() === 'cup' ? 'cup' : 'track');
   };
   const back = () => { tap('back'); if (mode === 'type') reset(); else enter(steps()[steps().indexOf(mode) - 1]); };
   const choose = (n) => { // on whichever select screen is showing
@@ -917,7 +927,7 @@ export const mount = async (section) => {
     if (mode === 'cow') KARTS.forEach((k) => pairing(RACERS[n].file, k.file));
     if (mode === 'track') fetchSheet(TRACKS[n]);
   };
-  const spots = () => ({ type: () => rowSpots('type', TYPES.length), level: () => rowSpots('level', CLASSES.length), cow: cowSpots, kart: kartSpots, track: trackSpots })[mode]();
+  const spots = () => ({ type: () => rowSpots('type', TYPES.length), level: () => rowSpots('level', CLASSES.length), cow: cowSpots, kart: kartSpots, track: trackSpots, cup: cupSpots })[mode]();
   canvas.addEventListener('pointerdown', (event) => {
     touch = event.pointerType === 'touch';
     pressed = mode;
@@ -962,7 +972,7 @@ export const mount = async (section) => {
       if (b?.id === 'back') back();
       else if (b?.id === 'next') next();
       else if (b?.id === 'settings') { tap('pick'); choice = 0; enter('settings'); }
-      else if (s) { if (mode === 'type' || mode === 'track') { choose(s.pick); next(); } else if (s.pick === picks[mode] && mode === 'level') next(); else choose(s.pick); }
+      else if (s) { if (mode === 'type' || mode === 'track' || mode === 'cup') { choose(s.pick); next(); } else if (s.pick === picks[mode] && mode === 'level') next(); else choose(s.pick); }
     }
   };
   canvas.addEventListener('pointermove', (event) => { // a hand over anything clickable
@@ -1007,7 +1017,7 @@ export const mount = async (section) => {
     else if (no || event.code === 'Backspace') back();
     else if (move) {
       gear = false;
-      if (mode === 'type' || mode === 'level' || (mode === 'track' && tall())) choose(clamp(picks[mode] + Math.sign(move), 0, spots().length - 1));
+      if (mode === 'type' || mode === 'level' || mode === 'cup' || (mode === 'track' && tall())) choose(clamp(picks[mode] + Math.sign(move), 0, spots().length - 1));
       else { // the grid: left and right along the rows, up and down between them
         const across = { cow: 4, kart: 3, track: 2 }[mode], count = across * 2, now = picks[mode];
         choose(Math.abs(move) === 1 ? (now + move + count) % count : (now + across) % count);
@@ -1603,9 +1613,9 @@ export const mount = async (section) => {
   const METALS = ['gold', 'silver', 'bronze'];
   const drawStandings = () => { // the grand prix so far
     spreadCloth();
-    const row = tall() ? 27 : Math.min(20, Math.floor((H - 62) / 8)), wide = Math.min(W - 16, 220), left = Math.round((W - wide) / 2), top = tall() ? 62 : 29, last = cup.race === TRACKS.length - 1;
-    write(last ? 'FINAL STANDINGS' : tall() ? CUP : `${CUP} - ${cup.race + 1}/${TRACKS.length}`, W / 2, tall() ? 16 : 7, { size: 2, color: '#f8d838' });
-    if (tall()) write(last ? CUP : `RACE ${cup.race + 1} OF ${TRACKS.length}`, W / 2, 40);
+    const row = tall() ? 27 : Math.min(20, Math.floor((H - 62) / 8)), wide = Math.min(W - 16, 220), left = Math.round((W - wide) / 2), top = tall() ? 62 : 29, last = cup.race === cup.tracks.length - 1;
+    write(last ? 'FINAL STANDINGS' : tall() ? cup.name : `${cup.name} - ${cup.race + 1}/${cup.tracks.length}`, W / 2, tall() ? 16 : 7, { size: 2, color: '#f8d838' });
+    if (tall()) write(last ? cup.name : `RACE ${cup.race + 1} OF ${cup.tracks.length}`, W / 2, 40);
     cup.table.forEach((k, n) => {
       const y = top + n * row, mine = k === you, color = mine ? PLAIN : '#f8f8f8', line = y + Math.round(row / 2) - 5, won = cup.won[k.cow], counted = clamp(Math.floor((clock - 0.7) * 12), 0, won); // the points tick up
       pen.fillStyle = mine ? '#f8d838' : 'rgb(24 12 28 / 0.62)'; pen.fillRect(left, y, wide, row - 1);
@@ -1628,8 +1638,8 @@ export const mount = async (section) => {
   };
   // Where a trophy will go once it's won
   const [shapeArt, shapePen] = newCanvas(24, 25);
-  const drawCupSpot = (s, on) => { // on the right of a speed's button: your best trophy so far, or its outline
-    const won = saved.cups[s.pick], special = saved.perfect[s.pick], name = special ? 'trophy-star' : `trophy-${METALS[won ?? 0]}`, x = s.x + s.w - 24, foot = spriteFoot(name, 0, s, 0.5);
+  const drawCupSpot = (s, on, speed = s.pick) => { // on the right of a speed's (or a cup's) button: your best trophy so far, or its outline
+    const won = saved.cups[trophyFor(speed)], special = saved.perfect[trophyFor(speed)], name = special ? 'trophy-star' : `trophy-${METALS[won ?? 0]}`, x = s.x + s.w - 24, foot = spriteFoot(name, 0, s, 0.5);
     if (special) { drawSprite(name, 0, x, foot - 4, 0.5); drawStars(x, foot - 2, 1); return; }
     if (won !== undefined) { drawSprite(name, 0, x, foot, 0.5); return; }
     const { w, h, base, at: [[sx, sy]] } = SPRITES[name].sizes[1];
@@ -1659,7 +1669,7 @@ export const mount = async (section) => {
       // Confetti
       if (!calm) { const random = randomFrom(6); for (let k = 0; k < 90; k++) { const x = random() * W + Math.sin(clock * 2 + k) * 6, y = ((random() + clock * (0.12 + random() * 0.14)) % 1) * (H + 10) - 5; pen.fillStyle = ['#f8d838', '#f86048', '#70d048', '#58b8f8', '#f8f8f8'][k % 5]; pen.fillRect(Math.round(x), Math.round(y), 2, 2 + (k & 1)); } }
     }
-    write(perfect() ? 'YOU WON ALL 4 RACES' : won ? `YOU WON ${place ? '' : 'THE '}${place ? PLACES[place] : CUP}${place ? ` IN THE ${CUP}` : ''}` : `${cup.table[0].name} WINS THE ${CUP}`, middle, foot + 6, { color: '#f8f8f8' });
+    write(perfect() ? 'YOU WON ALL 4 RACES' : won ? `YOU WON ${place ? '' : 'THE '}${place ? PLACES[place] : cup.name}${place ? ` IN THE ${cup.name}` : ''}` : `${cup.table[0].name} WINS THE ${cup.name}`, middle, foot + 6, { color: '#f8f8f8' });
   };
   const drawTracks = () => {
     for (const s of trackSpots()) {
@@ -1682,11 +1692,30 @@ export const mount = async (section) => {
       }
     }
   };
+  // The middle of a track's picture, cut to fit
+  const drawPeek = (n, x, y, w, h) => {
+    const PW = previews.width, PH = previews.height / TRACKS.length;
+    pen.fillStyle = '#180c1c'; pen.fillRect(x - 1, y - 1, w + 2, h + 2);
+    pen.drawImage(previews, (PW - w) >> 1, n * PH + Math.round((PH - h) * 0.7), w, h, x, y, w, h);
+  };
+  const drawCups = () => {
+    const list = cupSpots(), across = tall() ? 2 : 4;
+    for (const s of list) {
+      const { name, tracks } = CUPS[s.pick], on = s.pick === picks.cup, w = Math.floor((s.w - 10 - (across - 1) * 4) / across), h = 40, top = s.y + s.h - (h + 4) * Math.ceil(tracks.length / across) - 2;
+      box(s, on);
+      pen.drawImage(lettering(name, PLAIN, 2), s.x + 9, Math.round((s.y + top) / 2) - 8);
+      drawCupSpot({ ...s, h: top - s.y + 4 }, on, picks.level);
+      tracks.forEach((n, k) => drawPeek(n, s.x + 5 + (k % across) * (w + 4), top + Math.floor(k / across) * (h + 4), w, h));
+    }
+    const last = list.at(-1);
+    write('MORE CUPS COMING SOON', W / 2, last.y + last.h + 14);
+  };
   const drawMenu = () => {
     spreadCloth();
     const middle = W / 2, spin = calm ? 0 : clock, cow = RACERS[picks.cow], kart = KARTS[picks.kart];
-    const title = { type: 'PICK A MODE', level: 'PICK A SPEED', cow: 'PICK A COW', kart: 'PICK A KART', track: 'PICK A TRACK' }[mode];
+    const title = { type: 'PICK A MODE', level: 'PICK A SPEED', cow: 'PICK A COW', kart: 'PICK A KART', track: 'PICK A TRACK', cup: 'PICK A CUP' }[mode];
     if (mode === 'track') drawTracks();
+    else if (mode === 'cup') drawCups();
     else if (mode === 'type') {
       for (const s of spots()) {
         box(s, s.pick === picks.type);
@@ -1801,8 +1830,9 @@ export const mount = async (section) => {
     write('READY TO RACE?', middle, high ? 12 : 8, { size: 2, color: '#f8d838' });
     const room = H - (high ? 80 : 40), x = Math.round(high ? middle - PW / 2 : middle - PW - 6), y = high ? 40 : Math.round(30 + (room - 30 - PH - 40) / 2);
     box({ x: x - 3, y: y - 3, w: PW + 6, h: PH + 7 }, false);
-    pen.drawImage(previews, 0, picks.track * PH, PW, PH, x, y, PW, PH);
-    write(name, x + PW / 2, y + PH + 9, { color: '#f8d838' });
+    if (type() === 'cup') CUPS[picks.cup].tracks.forEach((n, k) => drawPeek(n, x + (k % 2) * (PW / 2 + 1), y + (k >> 1) * (PH / 2 + 1), PW / 2 - 1, PH / 2 - 1));
+    else pen.drawImage(previews, 0, picks.track * PH, PW, PH, x, y, PW, PH);
+    write(type() === 'cup' ? CUPS[picks.cup].name : name, x + PW / 2, y + PH + 9, { color: '#f8d838' });
     const trial = type() === 'trial', c = CLASSES[trial ? 2 : picks.level], best = bestTimes(id)[0];
     write(trial ? `${c.name} - ${LAPS} LAPS` : `${c.name} - ${c.cut}`, x + PW / 2, y + PH + 21);
     // You, and the ghost if there is one
@@ -1844,7 +1874,7 @@ export const mount = async (section) => {
     if (!W) return;
     if (MENUS.includes(mode)) return drawMenu();
     if (PAGES.includes(mode)) return drawPage();
-    if (mode === 'loading') { spreadCloth(); if (cup) write(`RACE ${cup.race + 1} OF ${TRACKS.length}`, W / 2, H / 2 - 30); write(TRACKS[heading].name, W / 2, H / 2 - 14, { size: 2, color: '#f8d838' }); return write('LOADING', W / 2, H / 2 + 12); }
+    if (mode === 'loading') { spreadCloth(); if (cup) write(`RACE ${cup.race + 1} OF ${cup.tracks.length}`, W / 2, H / 2 - 30); write(TRACKS[heading].name, W / 2, H / 2 - 14, { size: 2, color: '#f8d838' }); return write('LOADING', W / 2, H / 2 + 12); }
     if (mode === 'standings' || mode === 'podium') { (mode === 'podium' ? drawPodium : drawStandings)(); for (const b of buttons()) drawButton(b); return; }
     const cos = Math.cos(camera.angle), sin = Math.sin(camera.angle);
     // Sky, clouds and hills turn with the camera

@@ -1,7 +1,7 @@
 // ==== BEEFKART's sound: every instrument, effect and moo is made here, with no recordings ====
 // Works like a 16-bit console: short waves made up front, played back at different speeds,
 // through one shared echo. The songs themselves are in songs.js.
-import { SONGS, compile } from './songs.js?v=38'; // (raise this along with the others: see the top of game.js)
+import { SONGS, compile } from './songs.js?v=39'; // (raise this along with the others: see the top of game.js)
 
 const RATE = 32000, TAU = Math.PI * 2, LOW = 0.0001;
 const hz = (note) => 440 * 2 ** ((note - 69) / 12);
@@ -304,26 +304,27 @@ export const createSound = (settings, given) => {
   // ---- Music ----
   // Notes are handed over a moment before they're due, so layers, speed and key can change on the way
   const scoreOf = (name) => { const s = compile(SONGS[name]), steps = Array.from({ length: s.steps }, () => []); for (const n of s.notes) steps[n.at].push(n); return { ...s, steps }; };
-  const startSong = (name, { delay = 0.05, from = 0 } = {}) => {
+  const startSong = (name, { delay = 0.05, from = 0, through } = {}) => { // (through: played from a place on the track instead)
     const score = once(`song ${name}`, () => scoreOf(name));
-    const bus = gain(SONGS[name].gain, music), parts = {};
-    for (const [id, part] of Object.entries(SONGS[name].parts)) { const g = ctx.createGain(); g.gain.value = 0; g.connect(panned(part.pan, bus)); if (part.echo) g.connect(gain(part.echo, echo.music)); parts[id] = g; }
+    const bus = gain(SONGS[name].gain, through || music), parts = {};
+    for (const [id, part] of Object.entries(SONGS[name].parts)) { const g = ctx.createGain(); g.gain.value = 0; g.connect(through ? bus : panned(part.pan, bus)); if (part.echo && !through) g.connect(gain(part.echo, echo.music)); parts[id] = g; }
     return { name, score, bus, parts, step: from ? score.loop : 0, next: ctx.currentTime + delay, layer: 99, speed: 1, shift: 0 };
   };
   const setLayers = (s, quick) => { for (const [id, g] of Object.entries(s.parts)) { const { vol, layer = 0 } = SONGS[s.name].parts[id], level = layer <= s.layer ? vol : 0; if (quick) g.gain.value = level; else g.gain.setTargetAtTime(level, ctx.currentTime, 0.18); } };
+  let passer = null; // someone else's golden cowbell, going past
   let special = null; // plays instead of the song for a while. The song goes on silently underneath
-  const feed = (until) => { for (const s of [song, special]) if (s) feedOne(s, until); };
+  const feed = (until) => { for (const s of [song, special, passer]) if (s) feedOne(s, until); };
   const feedOne = (s, until) => {
     const about = SONGS[s.name];
     if (s.next < ctx.currentTime - 0.3) s.next = ctx.currentTime + 0.05; // the page was asleep
     while (s.next < until) {
       const sixteenth = 15 / (about.bpm * s.speed), late = (about.swing && s.step % 2 ? (about.swing - 0.5) * 2 : about.shuffle ? (about.shuffle - 0.5) * [0, 2, 4, 2][s.step % 4] : 0) * sixteenth;
-      if (settings.music && !(special && s === song)) for (const n of s.score.steps[s.step]) {
+      if (settings.music && !(special && s === song) && !(s === passer && s.vol < 0.01)) for (const n of s.score.steps[s.step]) {
         if ((about.parts[n.part].layer || 0) > s.layer) continue;
         if (n.drum) drum(s.parts[n.part], s.next + late, n.drum, n.loud);
-        else note(s.parts[n.part], s.next + late, about.parts[n.part].on, n.note + s.shift, n.long * sixteenth * 0.92, n.loud, about.parts[n.part].wail);
+        else note(s.parts[n.part], s.next + late, about.parts[n.part].on, n.note + s.shift + (s.bend || 0), n.long * sixteenth * 0.92, n.loud, about.parts[n.part].wail);
       }
-      if (s === song && ringing > 0.03 && settings.effects && s.step % 2 === 0) drum(gain(ringing * (s.step % 8 ? 0.8 : 1.3), effects), s.next, 'b', 1); // the golden cowbell, in time with the song
+      if (s === song && ringing > 0.03 && !settings.music && settings.effects && s.step % 2 === 0) drum(gain(ringing * (s.step % 8 ? 0.8 : 1.3), effects), s.next, 'b', 1); // (with the music off, a golden cowbell is only a cowbell)
       s.next += sixteenth;
       if (++s.step >= s.score.steps.length) s.step = s.score.loop;
     }
@@ -349,7 +350,31 @@ export const createSound = (settings, given) => {
     if (special) drop(special, 0.2);
     special = name ? startSong(name, { delay: 0.12 }) : null;
     if (special) setLayers(special, true);
-    if (song) song.bus.gain.setTargetAtTime(special ? 0 : SONGS[song.name].gain, now, 0.06);
+    makeRoom();
+  };
+  const makeRoom = () => { // the song steps back for a golden cowbell
+    if (!song) return;
+    const level = special ? 0 : 1 - 0.8 * Math.min(1, (passer?.vol || 0) * 1.4);
+    if (Math.abs(level - (song.level ?? 1)) < 0.03 && !(level === 1 && song.level < 1)) return;
+    song.level = level; song.bus.gain.setTargetAtTime(SONGS[song.name].gain * level, ctx.currentTime, 0.08);
+  };
+  // Set again for every picture: how loud it is from here, which side it's on, whether it's
+  // behind you, and how fast it's coming closer (its pitch drops as it goes by, like a siren's)
+  const passBy = (heard) => {
+    if (!ctx) return;
+    if (!heard) { if (passer) { drop(passer, 0.3); passer = null; makeRoom(); } return; }
+    const now = ctx.currentTime, { vol, pan, behind, closing } = heard;
+    if (!passer) {
+      const level = gain(0, music), side = ctx.createStereoPanner ? ctx.createStereoPanner() : gain(1, level), dull = ctx.createBiquadFilter();
+      dull.type = 'lowpass'; dull.frequency.value = 400; dull.connect(side); if (ctx.createStereoPanner) side.connect(level);
+      passer = Object.assign(startSong('golden', { delay: 0.05, through: dull }), { out: level.gain, side: side.pan, dull: dull.frequency, vol: 0 });
+      setLayers(passer, true);
+    }
+    passer.vol = vol; passer.bend = closing;
+    passer.shift = ((key + (song?.shift || 0) + 17) % 12) - 5; // (in the key of the course's song, so they don't argue)
+    passer.out.setTargetAtTime(vol, now, 0.05); passer.side?.setTargetAtTime(pan, now, 0.05);
+    passer.dull.setTargetAtTime((350 + 11000 * vol ** 1.6) * (behind ? 0.6 : 1), now, 0.06); // far away, only the low notes carry
+    makeRoom();
   };
 
   // ---- Effects ----
@@ -441,10 +466,10 @@ export const createSound = (settings, given) => {
     },
     music: playSong, effect, moo, hold, readyUp,
     tune(name) { key = SONGS[name].key || 0; }, // the key for effects before a song has begun
-    instead,
+    instead, passBy,
     ring(vol) { ringing = vol; },
     hush() { ringing = 0; for (const name in loops) hold(name, 0); },
-    get state() { return { context: ctx?.state, song: song && { name: song.name, step: song.step, layer: song.layer, speed: song.speed, shift: song.shift }, special: special?.name, ringing, key, loops: Object.fromEntries(Object.entries(loops).map(([k, l]) => [k, +l.vol.toFixed(2)])), wanted }; },
+    get state() { return { context: ctx?.state, song: song && { name: song.name, step: song.step, layer: song.layer, speed: song.speed, shift: song.shift }, special: special?.name, passer: passer && { vol: passer.vol, bend: passer.bend, shift: passer.shift, level: song?.level }, ringing, key, loops: Object.fromEntries(Object.entries(loops).map(([k, l]) => [k, +l.vol.toFixed(2)])), wanted }; },
     test: { feed, solo: (id) => { for (const k in song.parts) if (k !== id) song.parts[k].disconnect(); }, names: { songs: Object.keys(SONGS), effects: Object.keys(EFFECTS), cows: Object.keys(VOICES), moods: Object.keys(MOODS), loops: Object.keys(LOOPS), instruments: Object.keys(INSTRUMENTS) }, note: (...a) => note(effects, ...a) },
   };
 };
