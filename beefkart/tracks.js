@@ -823,15 +823,134 @@ const paintFronts = (power = true) => {
   const shut = front(8, 260, 300, '#263044', '#3a465c', { step: 200, shop: locker, neon: lockerSign });
   // Whole buildings, in several widths, so none is ever cut to fit. Shops have signs, and only
   // stand where the street is straight
-  const RED2 = RED, sizes = (seed, high, wall, trim, more, widths) => widths.map((wide, k) => ({ wide, high, art: front(seed + k * 20, wide, high, wall, trim, more) }));
-  const shop = (seed, high, wall, trim, more, neon, colors, at) => ({ wide: 260, high, art: front(seed, 260, high, wall, trim, { ...more, neon }), lit: () => front(seed, 260, high, '', '', { neon, only: true }), glow: colors[0], at });
+  const sizes = (seed, high, wall, trim, more, widths) => widths.map((wide, k) => ({ wide, high, art: front(seed + k * 20, wide, high, wall, trim, more) }));
+  const shop = (seed, high, wall, trim, more, neon, colors, icon, at = 104) => ({
+    wide: 260, high, at, glow: colors[0], art: front(seed, 260, high, wall, trim, { ...more, neon }), lit: () => front(seed, 260, high, '', '', { neon, only: true }),
+    icon: hanging(icon, colors), roofs: more.roofs, ...(more.blinks ? { blink: front(seed, 260, high, wall, trim, { ...more, shop: more.blinks, neon }) } : {}),
+  });
+  // A little sign that hangs out over the pavement, so you can tell what's coming down the street
+  const ICONS = {
+    steak: ['....rrrrr....', '..rrRRRRRrr..', '.rRRRwRRRRRr.', '.rRRRwRRRRRr.', 'rRRRRwRRRRRr.', 'rRwwwwwwwRRr.', 'rRRRRwRRRRr..', '.rRRRwRRRr...', '.rRRRRRRr....', '..rrrrrr.....'],
+    ham: ['.........ww..', '........www..', '.......wwo...', '...pppPp.....', '..pPPPPPp....', '.pPPPPPPp....', '.pPPPPPPp....', '.pPPPPPp.....', '..ppPpp......'],
+    milk: ['....bbbb.....', '....wwww.....', '....wwww.....', '...wwwwww....', '..wwwwwwww...', '..wbbbbbbw...', '..wbwwwwbw...', '..wbbbbbbw...', '..wwwwwwww...', '..wwwwwwww...'],
+    burger: ['...ooooooo...', '..oowooowoo..', '.ooooooooooo.', '.ggggggggggg.', '.RRRRRRRRRRR.', '.yyyyyyyyyyy.', '.RRRRRRRRRRR.', '.ooooooooooo.', '..ooooooooo..'],
+    cup: ['...w..w......', '....w..w.....', '...w..w......', '.............', '.wwwwwwwww...', '.wooooooowww.', '.wwwwwwwww.w.', '.wwwwwwwwwww.', '..wwwwwww....', '...wwwww.....'],
+    film: ['...yyyyyyy...', '..yy.yyy.yy..', '.yy...y...yy.', '.yyy.yyy.yyy.', '.yyyyy.yyyyy.', '.yyy.yyy.yyy.', '.yy...y...yy.', '..yy.yyy.yy..', '...yyyyyyyyyy'],
+    record: ['....kkkkk....', '..kkkKkkkkk..', '.kkKkkkkkkkk.', '.kkkkrrrkkkk.', 'kkkkrrwrrkkkk', '.kkkkrrrkkkk.', '.kkkkkkkKkkk.', '..kkkkkKkkk..', '....kkkkk....'],
+    horns: ['w...........w', 'ww.........ww', '.ww.......ww.', '..wwppppppw..', '...pppppppp..', '...pkppppkp..', '...pppppppp..', '....pppppp...', '....pPPPPp...', '.....PkkP....'],
+    game: ['....c........', '...ccc.......', '....c........', '....w........', '....w........', '....w....r...', '.yyyyyyyyyyy.', '.yyyyyyyyyyy.', '.yyyyyyyyyyy.'],
+  };
+  const PAINT = { r: '#b03038', R: '#e85860', w: '#f8f0e0', p: '#f098a8', P: '#d86880', b: '#70c0f0', o: '#e0a050', g: '#58c060', y: '#f0c848', k: '#302c48', K: '#7870a0', c: '#f05880' };
+  const hanging = (icon, [bright, glow]) => { // (17 wide and 24 high, on an arm)
+    const [art, pen] = newCanvas(19, 26), box = (color, x, y, a, b) => { pen.fillStyle = color; pen.fillRect(x, y, a, b); };
+    box('#080a14', 0, 1, 19, 2); box('#080a14', 3, 3, 1, 3); box('#080a14', 15, 3, 1, 3);
+    box(power ? glow : DEAD[0], 0, 5, 19, 19); box(power ? bright : DEAD[0], 1, 6, 17, 17); box('#141226', 2, 7, 15, 15);
+    const rows = ICONS[icon]; rows.forEach((row, j) => [...row].forEach((c, i) => { if (PAINT[c]) box(power ? PAINT[c] : '#3c4258', 3 + i, 9 + j + ((10 - rows.length) >> 1), 1, 1); }));
+    return art;
+  };
+  const on = (color, off = '#1a2036') => (power ? color : off);
+  const board = ({ box, w, g }, high = 25) => box('#080a14', 6, g - high - 1, w - 12, high);
+  const door = ({ box, g }, x, wide, color) => { box('#080a14', x - 1, g + 9, wide + 2, 35); box(on(color), x, g + 10, wide, 22); box('#241c2c', x, g + 32, wide, 12); box('#080a14', x + (wide >> 1), g + 10, 1, 34); };
+  const customer = ({ box }, x, y, color) => { box(color, x, y, 7, 7); box(color, x - 2, y - 2, 2, 3); box(color, x + 7, y - 2, 2, 3); box(color, x - 2, y + 7, 11, 9); }; // someone's horns and shoulders, against the light
+  const awning = ({ box, w, g }, a, b) => { for (let x = 4; x < w - 4; x += 8) box((x >> 3) & 1 ? a : b, x, g + 1, 8, 7); };
+  const milkBar = (s) => { // bottles along the shelves, and stools
+    const { box, w, g } = s;
+    board(s); awning(s, '#d8e0f0', '#4878b0'); box('#080a14', 8, g + 11, w - 44, 30); box(on('#88b8d8'), 9, g + 12, w - 46, 28); box(on('#b8e0f0', '#20283e'), 9, g + 12, w - 46, 8);
+    for (const y of [g + 21, g + 32]) { for (let x = 13; x < w - 42; x += 7) { box(on('#f8f8f8', '#343a52'), x, y - 6, 4, 6); box(on('#f8f8f8', '#343a52'), x + 1, y - 8, 2, 2); box(on('#4878b0', '#28304a'), x, y - 4, 4, 2); } box('#28405c', 9, y, w - 46, 1); }
+    door(s, w - 28, 18, '#88b8d8');
+  };
+  const diner = (s) => { // chrome, and somebody in every booth
+    const { box, w, g } = s;
+    board(s); for (let y = g + 1; y < g + 9; y += 2) { box('#8890a8', 4, y, w - 8, 1); box('#4c5268', 4, y + 1, w - 8, 1); }
+    box('#080a14', 8, g + 11, w - 44, 25); box(on('#e0a858'), 9, g + 12, w - 46, 23); box(on('#f8d890', '#20283e'), 9, g + 12, w - 46, 7);
+    for (let x = 14; x < w - 48; x += 26) { box(on('#a02c38', '#28304a'), x - 4, g + 26, 4, 9); box(on('#a02c38', '#28304a'), x + 14, g + 26, 4, 9); if (power) customer(s, x + 3, g + 20, '#382028'); }
+    for (let y = g + 37; y < g + 44; y += 2) box('#6c7488', 4, y, w - 38, 1);
+    door(s, w - 28, 18, '#e0a858');
+  };
+  const coffee = (s) => { // hanging lamps over a counter
+    const { box, w, g } = s;
+    board(s); awning(s, '#6c4838', '#c8a070'); box('#080a14', 34, g + 11, w - 44, 27); box(on('#b87840'), 35, g + 12, w - 46, 25);
+    for (let x = 44; x < w - 16; x += 18) { box('#302018', x + 2, g + 12, 1, 4); box(on('#f8e8a8', '#343a52'), x, g + 16, 5, 3); }
+    box(on('#58341c', '#141a30'), 35, g + 31, w - 46, 6); if (power) for (const x of [50, 88]) customer(s, x, g + 20, '#40241c'); box(on('#f8f0e0', '#28304a'), 70, g + 28, 4, 3); box(on('#f8f0e0', '#28304a'), 78, g + 28, 4, 3);
+    door(s, 10, 18, '#b87840');
+  };
+  const arcade = (s) => { // a row of machines, every screen a different color
+    const { box, w, g } = s;
+    board(s); box('#080a14', 8, g + 5, w - 44, 38); box(on('#301c50'), 9, g + 6, w - 46, 36);
+    ['#58d8f8', '#f8d838', '#f05890', '#70e080', '#f89040'].forEach((color, k) => { const x = 13 + k * 15; box('#141226', x, g + 12, 12, 30); box(on(color, '#28304a'), x + 1, g + 13, 10, 3); box(on(color, '#28304a'), x + 2, g + 19, 8, 7); box(on('#f8f8f8', '#343a52'), x + 4 + k % 3, g + 21, 2, 2); box('#584878', x + 1, g + 29, 10, 2); });
+    door(s, w - 28, 18, '#8048a0');
+  };
+  const club = (s) => { // dancing, behind the blinds
+    const { box, w, g } = s;
+    board(s);
+    for (const [x, color] of [[8, '#c03888'], [w - 44, '#7838c0']]) { box('#080a14', x, g + 9, 36, 26); box(on(color), x + 1, g + 10, 34, 24); if (power) { customer(s, x + 7, g + 17, '#200c28'); customer(s, x + 21, g + 19, '#200c28'); } for (let y = g + 12; y < g + 34; y += 4) box(on('#401848', '#141a30'), x + 1, y, 34, 1); }
+    box('#080a14', w / 2 - 12, g + 5, 24, 39); box('#5c1c3c', w / 2 - 10, g + 7, 20, 37); for (let x = -8; x < 10; x += 4) box('#7c2848', w / 2 + x, g + 7, 2, 37); box(on('#f0c848', '#343a52'), w / 2 - 14, g + 3, 28, 2);
+  };
+  const cinema = (beat) => (s) => { // a marquee with bulbs that take turns
+    const { box, w, g } = s;
+    box('#080a14', 2, g - 28, w - 4, 38); box(on('#e8dcc0', '#28304a'), 4, g, w - 8, 9);
+    for (let x = 12, k = 0; x < w - 14; x += 4, k++) if (k % 7 !== 5) box(on('#b03038', '#343a52'), x, g + 2, 3, 5); // tonight's films
+    for (let x = 4, k = 0; x < w - 4; x += 5, k++) for (const y of [g - 27, g - 2]) box(on((k + beat) % 2 ? '#f8e8a0' : '#a06828', '#343a52'), x, y, 2, 2);
+    door(s, w / 2 - 20, 18, '#d8a850'); door(s, w / 2 + 2, 18, '#d8a850');
+    [['#b84c3c', '#f0c848'], ['#386898', '#f8f0e0'], ['#588048', '#f098a8'], ['#7848a0', '#f0c848']].forEach(([back, cow], k) => { const x = [6, 25, w - 43, w - 24][k]; box('#8c6c38', x, g + 13, 17, 26); box(on(back, '#20283e'), x + 1, g + 14, 15, 24); if (power) customer(s, x + 5, g + 20 + k % 2 * 3, cow); });
+  };
+  const records = (s) => { // sleeves in the window, and a big record
+    const { box, w, g } = s;
+    board(s, 38); box('#080a14', 8, g + 8, w - 44, 34); box(on('#c8b088'), 9, g + 9, w - 46, 32);
+    ['#b84c3c', '#386898', '#f0c848', '#588048', '#e89850', '#7848a0', '#f098a8', '#302c48'].forEach((color, k) => { const x = 46 + (k & 3) * 11, y = g + 12 + (k >> 2) * 14; box(on(color, '#28304a'), x, y, 9, 9); box(on('#f8f0e0', '#343a52'), x + 3, y + 3, 3, 3); });
+    for (let y = -13; y <= 13; y++) { const r = Math.round(Math.sqrt(169 - y * y)); box('#141226', 27 - r, g + 25 + y, r * 2, 1); } for (let y = -4; y <= 4; y++) { const r = Math.round(Math.sqrt(17 - y * y)); box(on('#d83028', '#343a52'), 27 - r, g + 25 + y, r * 2, 1); }
+    door(s, w - 28, 18, '#c8b088');
+  };
+  const MINT = ['#a0f8c8', '#106048'], GOLD = ['#f8d878', '#785010'], VIOLET = ['#c8a0f8', '#482080'], BLUE = ['#a8d0f8', '#184890'], ORANGE = ['#f8b078', '#783010'];
+  const label = ({ pen, w, g }, on) => { word(pen, 'DIET BEEF', w / 2, g - 36, 2, ...(on ? RED : DEAD)); word(pen, 'RECORDS', w / 2, g - 14, 1, ...(on ? GOLD : DEAD)); };
+  // Things on the roofs. The pictures are see-through around them
+  const tank = () => { // water? milk
+    const [art, pen] = newCanvas(44, 62), box = (color, x, y, a, b) => { pen.fillStyle = color; pen.fillRect(x, y, a, b); };
+    for (const x of [8, 20, 33]) box('#141826', x, 38, 3, 24); for (let k = 0; k < 24; k++) { box('#141826', 9 + k, 38 + k, 2, 1); box('#141826', 33 - k, 38 + k, 2, 1); }
+    for (let k = 0; k < 10; k++) box('#2c3246', 22 - k * 2, k, k * 4, 1); box('#4c4048', 3, 10, 38, 29); for (let x = 3; x < 41; x += 5) box('#3a3038', x, 10, 1, 29); box('#64545c', 5, 10, 4, 29); for (const y of [15, 25, 35]) box('#201c28', 3, y, 38, 1);
+    pen.globalAlpha = power ? 1 : 0.4; for (const [x, y, a, b] of [[13, 17, 9, 6], [24, 20, 11, 7], [16, 28, 7, 5], [29, 30, 6, 4]]) box('#c8bcb8', x, y, a, b);
+    return art;
+  };
+  const garland = () => { // lamps on a wire from one side of the street to the other
+    const [art, pen] = newCanvas(130, 30), box = (color, x, y, a, b) => { pen.fillStyle = color; pen.fillRect(x, y, a, b); }, sag = (x) => Math.round(2 + 17 * (1 - ((x - 64.5) / 64.5) ** 2));
+    for (let x = 0; x < 130; x++) box('#2c3246', x, sag(x), 1, 1);
+    for (let k = 0; k < 10; k++) { const x = 6 + k * 13, y = sag(x); box('#2c3246', x, y, 1, 3); box(on('#c07030', '#28304a'), x - 2, y + 3, 5, 4); box(on(k % 3 ? '#f8d890' : '#f8a068', '#343a52'), x - 1, y + 3, 3, 5); }
+    return art;
+  };
+  const billboard = (lines, colors, icon) => () => {
+    const [art, pen] = newCanvas(108, 62), box = (color, x, y, a, b) => { pen.fillStyle = color; pen.fillRect(x, y, a, b); };
+    for (const x of [14, 52, 91]) box('#141826', x, 44, 3, 18); box('#141826', 0, 52, 108, 2);
+    box('#080a14', 0, 2, 108, 46); box(power ? '#282040' : '#141828', 2, 4, 104, 42);
+    lines.forEach((line, k) => word(pen, line, icon ? 68 : 54, 9 + k * 18, 2, ...(power ? colors[k] : DEAD)));
+    if (icon) ICONS[icon].forEach((row, j) => [...row].forEach((c, i) => { if (PAINT[c]) box(power ? PAINT[c] : '#3c4258', 4 + i * 2, 15 + j * 2, 2, 2); }));
+    for (const x of [18, 54, 90]) { box('#4c5268', x, 0, 1, 5); box(power ? '#f8e8a0' : '#343a52', x - 2, 3, 5, 1); }
+    return art;
+  };
+  const bull = (up) => () => { // a neon bull, tossing its head
+    const [art, pen] = newCanvas(92, 66), draw = (points, color, wide) => { for (let k = 1; k < points.length; k++) { const [a, b] = points[k - 1], [c, d] = points[k], n = Math.max(Math.abs(c - a), Math.abs(d - b), 1); pen.fillStyle = color; for (let j = 0; j <= n; j++) pen.fillRect(Math.round(a + (c - a) * j / n) - (wide >> 1), Math.round(b + (d - b) * j / n) - (wide >> 1), wide, wide); } };
+    pen.fillStyle = '#141826'; for (const x of [20, 46, 70]) pen.fillRect(x, 52, 2, 14); pen.fillRect(8, 58, 78, 2);
+    const y = up ? -5 : 0, body = [[24, 20], [40, 17], [56, 20], [70, 18], [76, 26], [75, 40], [77, 54], [70, 54], [68, 42], [44, 43], [42, 54], [35, 54], [34, 40], [26, 36]], head = [[24, 20], [15, 22 + y], [7, 32 + y], [10, 38 + y], [18, 37 + y], [26, 36]], horns = [[17, 21 + y], [10, 17 + y], [9, 9 + y]], tail = up ? [[76, 24], [84, 18], [82, 9]] : [[76, 24], [84, 30], [86, 40]];
+    for (const [line, bright, glow] of [[body, ...RED], [head, ...RED], [horns, ...GOLD], [tail, ...RED]]) draw(line, power ? glow : DEAD[1], 4);
+    for (const [line, bright] of [[body, ...RED], [head, ...RED], [horns, ...GOLD], [tail, ...RED]]) draw(line, power ? bright : DEAD[0], 2);
+    draw([[14, 28 + y], [14, 28 + y]], power ? '#f8f8f8' : DEAD[0], 2);
+    return art;
+  };
   return {
     locker: { shut, open: wayIn(shut), lit: front(8, 260, 300, '', '', { neon: lockerSign, only: true }), out: wayIn(front(9, 260, 300, '#263044', '#3a465c', { step: 200, shop: locker })), outLit: front(9, 260, 300, '', '', { neon: doorLight, only: true }), frost: [1, 2, 3, 4].map((k) => frost(k, 316)), frostEnd: frost(5, DOOR.wide, true) },
     shops: [
-      shop(1, 330, '#30202c', '#443040', { brick: true, shop: butcher }, name('MEATS', ...PINK), PINK, 104),
-      shop(7, 460, '#222030', '#343048', { shop: dim, sign: ({ box, w }) => box('#080a14', w / 2 - 30, 62, 60, 84) }, beef, RED2, 250),
-      shop(4, 300, '#24283a', '#3a4056', { step: 21, rise: 27, shop: butcher }, name('STEAKS', ...CYAN), CYAN, 104),
+      shop(1, 204, '#30202c', '#443040', { brick: true, shop: butcher, roofs: ['rare'] }, name('MEATS', ...PINK), PINK, 'ham'),
+      shop(31, 200, '#1c2c40', '#2c4058', { shop: milkBar, roofs: ['tank', 'drink'] }, name('MILK BAR', ...BLUE), BLUE, 'milk'),
+      shop(32, 320, '#2c2434', '#3e3448', { shop: cinema(0), blinks: cinema(1) }, name('MOOVIES', ...GOLD), GOLD, 'film'),
+      shop(4, 208, '#24283a', '#3a4056', { step: 21, rise: 27, shop: butcher, roofs: ['bull'] }, name('STEAKS', ...CYAN), CYAN, 'steak'),
+      shop(33, 400, '#281c38', '#3a2c50', { brick: true, shop: club }, name('THE HERD', ...VIOLET), VIOLET, 'horns'),
+      shop(34, 196, '#30303c', '#484858', { shop: diner, roofs: ['open'] }, name('PATTYS', ...ORANGE), ORANGE, 'burger'),
+      shop(7, 460, '#222030', '#343048', { shop: dim, sign: ({ box, w }) => box('#080a14', w / 2 - 30, 62, 60, 84) }, beef, RED, 'steak', 250),
+      shop(35, 340, '#342428', '#4c3638', { brick: true, shop: coffee }, name('COWFFEE', ...GOLD), GOLD, 'cup'),
+      shop(36, 330, '#242030', '#383048', { brick: true, shop: records }, label, RED, 'record'),
+      shop(37, 370, '#1c2038', '#2c3454', { shop: arcade }, name('COWCADE', ...MINT), MINT, 'game'),
     ],
+    garland: garland(),
+    roof: { tank: [tank()], drink: [billboard(['DRINK', 'MILK'], [BLUE, ['#f8f8f8', '#5868a0']], 'milk')()], open: [billboard(['BURGERS', '24 HRS'], [ORANGE, GOLD], null)()], rare: [billboard(['EAT', 'RARE'], [RED, PINK], 'steak')()], bull: [bull(false)(), bull(true)()] },
     plain: [
       sizes(2, 440, '#1e2438', '#2e3650', { step: 15, rise: 21, lit: 0.1 }, WIDTHS), sizes(3, 380, '#2c2434', '#3e3448', { brick: true }, WIDTHS),
       sizes(5, 520, '#181e32', '#28304a', { step: 13, rise: 18, lit: 0.12 }, WIDTHS), sizes(6, 350, '#342428', '#48343a', { brick: true }, WIDTHS),
@@ -850,7 +969,7 @@ const hazy = (canvas, fog = 1) => [canvas, ...[[2, 0.3], [4, 0.62]].map(([part, 
   return art;
 })];
 // The course, from Mitch's map. Turns are where the map has them, and how wide they go around
-const ON_MAP = 6, onStreet = (x, y) => [Math.round((x - 400) * ON_MAP + 2560), Math.round((y - 389) * ON_MAP + 2560)];
+const ON_MAP = 4.95, onStreet = (x, y) => [Math.round((x - 400) * ON_MAP + 2176), Math.round((y - 385) * ON_MAP + 2176)];
 const CITY = [
   [403, 262, -77],                                   // the broad first turn, after the bridge over the tunnel
   [297, 192, -57], [246, 300, 46],                   // around the hook
@@ -864,13 +983,13 @@ const PAVEMENT = 44; // from the road to the buildings
 // The way through the meat locker: straight on (east) where the road turns off around the bump.
 // x1 and x2 are its doors, and from "west" to "east" is all of it, with the pavement outside
 const LOCKER = (() => {
-  const [x1, y] = onStreet(184, 632), x2 = onStreet(255, 0)[0];
+  const [x1, y] = onStreet(186.5, 632), x2 = onStreet(253, 0)[0];
   return { y, x1, x2, y1: y - 62, y2: y + 62, high: 120, west: onStreet(112, 0)[0], east: onStreet(322, 0)[0] };
 })();
 const BUTCHER = {
-  id: 'butcher', times: 'butcher-5', short: LOCKER, blackout: true, name: 'NEO BEEF CITY', road: 100, unit: 2.5, rough: 0.75, sheet: true, rain: true, verge: PAVEMENT - 9, skip: 0.04,
+  id: 'butcher', times: 'butcher-6', short: LOCKER, blackout: true, name: 'NEO BEEF CITY', road: 87, unit: 2.125, rough: 0.75, sheet: true, rain: true, verge: PAVEMENT - 9, skip: 0.04,
   route: rounds(CITY.map(([x, y, r]) => [...onStreet(x, y), r * ON_MAP]), onStreet(480, 545)),
-  tunnel: { down: onStreet(594.7, 225), mouth: onStreet(510.2, 268.6), exit: onStreet(180.1, 438.6), up: onStreet(95.7, 482.1), deep: 112, high: 90 },
+  tunnel: { down: onStreet(616, 214), mouth: onStreet(515.5, 265.8), exit: onStreet(196, 430.4), up: onStreet(95.7, 482.1), deep: 112, high: 90 },
   boxRows: [0.13, 0.32, 0.47, 0.67, 0.87],
   dust: ['#506890', '#90a8d0', '#304060'], clods: ['#506890', '#7080a0', '#384060'],
   rails: ['#281c48', '#8880b0', '#585080'],
@@ -931,17 +1050,31 @@ const BUTCHER = {
       }
       return out;
     };
-    let shops = 0, homes = 0, since = 0;
+    let homes = 0, since = 0, roofs = 0;
+    const opened = fronts.shops.map(() => []); // where each shop has its branches: the next one to open is whichever is farthest from its own others
+    const branch = (x, y) => {
+      const apart = opened.map((list) => Math.min(...list.map(([u, v]) => Math.hypot(u - x, v - y)))), n = apart.indexOf(Math.max(...apart));
+      opened[n].push([x, y]); return n;
+    };
     const build = (chain, tall) => {
       for (const [a, b] of pieces(chain, tall ? 340 : 250, tall ? 14 : 6)) {
         if (tall && [a, b].some(([x, y]) => x > front - 150 && x < back + 150 && Math.abs(y - doorAt) < 260)) continue; // (that's where the locker is)
         const w = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / w, uy = (b[1] - a[1]) / w, nx = -uy, ny = ux; // n: facing the street
-        const selling = !tall && w > 215 && since++ % 2 === 1, set = tall ? [fronts.towers, unlit.towers] : selling ? [fronts.shops, unlit.shops] : [fronts.plain, unlit.plain], n = (selling ? shops++ : homes++) % set[0].length;
+        const selling = !tall && w > 215 && since++ % 2 === 1, set = tall ? [fronts.towers, unlit.towers] : selling ? [fronts.shops, unlit.shops] : [fronts.plain, unlit.plain], n = selling ? branch((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) : homes++ % set[0].length;
         const fits = (list) => (selling ? list[n] : list[n].reduce((best, kind) => (Math.abs(Math.log(kind.wide / w)) < Math.abs(Math.log(best.wide / w)) ? kind : best)));
         const kind = fits(set[0]), dim = fits(set[1]), high = kind.high * (0.94 + random() * 0.12);
         // (pictures read left to right for whoever faces them)
-        t.town.push({ a, b, n: [nx, ny], high, arts: looks(kind.art), dark: looks(dim.art), ...(kind.lit ? { lit: hazy(kind.lit(), 0), flicker: 1 + random() * 9 } : {}) });
+        t.town.push({ a, b, n: [nx, ny], high, arts: looks(kind.art), dark: looks(dim.art), ...(kind.blink ? { blink: looks(kind.blink) } : {}), ...(kind.lit ? { lit: hazy(kind.lit(), 0), flicker: 1 + random() * 9 } : {}) });
         if (kind.glow) t.glints.push({ x: (a[0] + b[0]) / 2 + nx * 8, y: (a[1] + b[1]) / 2 + ny * 8, high: kind.at, color: kind.glow, wide: 34 });
+        const flat = (from, wide, tall, foot, [art, second], [off]) => t.town.push({ a: from[0], b: from[1], n: [nx, ny], high: foot + tall, foot, clear: true, arts: looks(art), dark: looks(off), ...(second ? { blink: looks(second) } : {}) });
+        if (kind.icon) for (const u of [0.04, 0.96]) { // a sign at each end of the shop, square to the street
+          const x = a[0] + (b[0] - a[0]) * u, y = a[1] + (b[1] - a[1]) * u; flat([[x + nx * 2, y + ny * 2], [x + nx * 40, y + ny * 40]], 38, 52, 92, [kind.icon], [dim.icon]);
+        }
+        // The one-storey shops have something on the roof, low enough to see from the street
+        if (kind.roofs) {
+          const pick = kind.roofs[roofs++ % kind.roofs.length], art = fronts.roof[pick], wide = art[0].width * TEXEL, tallness = art[0].height * TEXEL, mid = [(a[0] + b[0]) / 2 - nx * 8, (a[1] + b[1]) / 2 - ny * 8];
+          flat([[mid[0] - ux * wide / 2, mid[1] - uy * wide / 2], [mid[0] + ux * wide / 2, mid[1] + uy * wide / 2]], wide, tallness, high - 4, art, unlit.roof[pick]);
+        }
         // Its sides show above a lower neighbour. Not so deep that they come out in another street
         const deep = [90, 60, 40, 24, 12].find((d) => [a, b].every(([x, y]) => distance(x - nx * d, y - ny * d) > lane + d * 0.6)) || 0;
         if (deep) for (const [p, s] of [[a, -1], [b, 1]]) t.town.push({ a: p, b: [p[0] - nx * deep, p[1] - ny * deep], n: [ux * s, uy * s], high: high - 1, part: deep / 90, arts: looks(fronts.side.art), dark: looks(unlit.side.art), tall: fronts.side.high });
@@ -965,6 +1098,11 @@ const BUTCHER = {
       }
     }
     for (const loop of outline(lane + 170)) build([...loop, loop[0]], true);
+    // Lamps strung over the home straight, and over the long one at the top
+    for (const part of [0.022, 0.044, 0.066, 0.425, 0.447]) {
+      const k = part * N, { angle } = t.pathAt(k), l = beside(k, 2 - lane), r = beside(k, lane - 2);
+      t.town.push({ a: [l.x, l.y], b: [r.x, r.y], n: [-Math.cos(angle), -Math.sin(angle)], high: 222, foot: 162, clear: true, arts: looks(fronts.garland), dark: looks(unlit.garland) });
+    }
     // A railing around the ramps and over the way in, and along the bridge
     const rail = (points) => fence(points.map(({ x, y }) => [x, y]));
     for (const [from, to, end] of [[tunnel.down, tunnel.mouth, 1], [tunnel.exit, tunnel.up, 0]]) {
@@ -1001,7 +1139,7 @@ const BUTCHER = {
     t.doors = [{ x: front, n: -1 }, { x: back, n: 1 }].map((d) => ({ ...d, y1: doorAt - 62, y2: doorAt + 62, high: DOOR.high }));
     t.glints.push({ x: front - 6, y: doorAt, high: 150, color: '#90f0f8', wide: 52, open: true }, { x: back + 6, y: doorAt, high: 60, color: '#90f0f8', wide: 52, open: true });
     // Sides of beef on hooks, first on one side and then the other
-    t.beefs = Array.from({ length: 5 }, (_, k) => place('beef', front + 70 + k * (long - 140) / 4, doorAt + (k % 2 ? 36 : -36), { scale: 0.86, angle: k * 0.8, lift: 10, open: true, sway: 0, swing: 0 }));
+    t.beefs = Array.from({ length: 4 }, (_, k) => place('beef', front + 60 + k * (long - 120) / 3, doorAt + (k % 2 ? 36 : -36), { scale: 0.86, angle: k * 0.8, lift: 10, open: true, sway: 0, swing: 0 }));
     // Street lamps down both sides
     t.lamps = [];
     for (let k = 12; k < N - 8; k += 26) {

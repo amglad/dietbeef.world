@@ -6,10 +6,10 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=51';
-import { createSound } from './sound.js?v=51';
-import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, buildTrack, clamp, newCanvas, randomFrom, turnTo } from './tracks.js?v=51';
-const VERSION = '?v=51'; // raise all six (here, the three lines above, sound.js and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=52';
+import { createSound } from './sound.js?v=52';
+import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, buildTrack, clamp, newCanvas, randomFrom, turnTo } from './tracks.js?v=52';
+const VERSION = '?v=52'; // raise all six (here, the three lines above, sound.js and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -1317,11 +1317,12 @@ export const mount = async (section) => {
   // The city's buildings. For every column of the screen: which fronts are in the way, how far
   // away each one is, and which part of its picture is there. The nearest is painted first and
   // each one behind it only where it's taller, so nothing can ever show through or cut in
-  const DEEP = 28; // how many can be behind one another
+  const DEEP = 40; // how many can be behind one another
   let town = null, neons = [];
+  const later = [];
   const drawTown = (see) => {
     if (!town || town.count.length !== W) town = { count: new Uint8Array(W), near: new Float32Array(W * DEEP), u: new Float32Array(W * DEEP), wall: new Uint16Array(W * DEEP) };
-    const { count, near, u, wall } = town, half = W / 2, CLOSE = 6;
+    const { count, near, u, wall } = town, half = W / 2, CLOSE = 6, blinking = !calm && Math.floor(beat * 2.5) % 2 === 1;
     count.fill(0); depths.fill(0); neons = [];
     track.town.forEach((w, n) => {
       if (w.shut && storm.open) return;
@@ -1335,7 +1336,7 @@ export const mount = async (section) => {
       w.facing = (camera.x - w.a[0]) * w.n[0] + (camera.y - w.a[1]) * w.n[1] > 0;
       const far = (az + bz) / 2;
       w.size = far < 620 ? 0 : far < 1300 ? 1 : 2;
-      const least = w.facing && !w.tall ? 1 : 1 / 420; // (up against a building, the camera can end up inside it: then it looks out through the walls)
+      const least = w.clear || (w.facing && !w.tall) ? 1 : 1 / 420; // (up against a building, the camera can end up inside it: then it looks out through the walls)
       for (let c = Math.max(0, Math.ceil(x1 - 0.5)), to = Math.min(W, Math.ceil(x2 - 0.5)); c < to; c++) {
         const t = (c + 0.5 - x1) / (x2 - x1), i = i1 + (i2 - i1) * t, s = c * DEEP;
         if (i > least) continue;
@@ -1347,17 +1348,20 @@ export const mount = async (section) => {
     });
     for (let c = 0; c < W; c++) {
       const s = c * DEEP;
-      let roof = H + TILT;
-      if (count[c]) depths[c] = near[s];
+      let roof = H + TILT, behind = 0;
       for (let j = 0; j < count[c] && roof > -TILT; j++) {
-        const i = near[s + j] * LENS, w = track.town[wall[s + j]], top = Math.round(horizon + (eye - w.high) * i), foot = Math.round(horizon + eye * i);
+        const i = near[s + j] * LENS, w = track.town[wall[s + j]], top = Math.round(horizon + (eye - w.high) * i), foot = Math.round(horizon + (eye - (w.foot || 0)) * i);
+        if (!w.clear && !depths[c]) depths[c] = near[s + j];
         if (top >= roof) continue;
-        const art = (storm.open ? w.dark : w.arts)[w.size], show = w.tall ? art.height * w.high / w.tall : art.height, x = clamp(Math.floor(u[s + j] * art.width * (w.part || 1)), 0, art.width - 1);
+        const art = (storm.open ? w.dark : w.blink && blinking ? w.blink : w.arts)[w.size], show = w.tall ? art.height * w.high / w.tall : art.height, x = clamp(Math.floor(u[s + j] * art.width * (w.part || 1)), 0, art.width - 1);
         const from = Math.max(top, -TILT), to = Math.min(foot, roof), each = show / (foot - top), sy = art.height - show + (from - top) * each, sh = (to - from) * each;
+        if (to <= from) continue;
+        if (w.clear) { later[behind++] = [art, x, sy, sh, from, to - from]; continue; } // (see-through around the edges, so it waits for what's behind it)
         pen.drawImage(art, x, sy, 1, sh, c, from, 1, to - from);
         if (storm.dark && w.lit && w.facing) neons.push(w, x, sy, sh, c, from, to - from);
         roof = top;
       }
+      while (behind) { const [art, x, sy, sh, y, h] = later[--behind]; pen.drawImage(art, x, sy, 1, sh, c, y, 1, h); }
     }
     roofs.fill(H);
   };
