@@ -6,10 +6,10 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=40';
-import { createSound } from './sound.js?v=40';
-import { AROUND, EDGE, LENS, LETTERS, SPACE, STEP, TRACKS, buildTrack, clamp, newCanvas, randomFrom, turnTo } from './tracks.js?v=40';
-const VERSION = '?v=40'; // raise all six (here, the three lines above, sound.js and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=41';
+import { createSound } from './sound.js?v=41';
+import { AROUND, EDGE, LENS, LETTERS, SPACE, STEP, TRACKS, buildTrack, clamp, newCanvas, randomFrom, turnTo } from './tracks.js?v=41';
+const VERSION = '?v=41'; // raise all six (here, the three lines above, sound.js and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -925,9 +925,9 @@ export const mount = async (section) => {
     else enter(mode === 'delete' || (mode === 'confirm' && type() === 'trial') ? 'records' : type() === 'cup' ? 'cup' : 'track');
   };
   const back = () => { tap('back'); if (mode === 'type') reset(); else enter(steps()[steps().indexOf(mode) - 1]); };
-  const choose = (n) => { // on whichever select screen is showing
+  const choose = (n, quiet) => { // on whichever select screen is showing (quiet: a tap that also goes on, which has its own sound)
     if (picks[mode] === n) return;
-    picks[mode] = n; clock = 0; tap('move');
+    picks[mode] = n; clock = 0; if (!quiet) tap('move');
     if (mode === 'cow') sound.moo(RACERS[n].file, 'pick', { vol: 0.8, delay: 0.05 });
     if (mode === 'cow') KARTS.forEach((k) => pairing(RACERS[n].file, k.file));
     if (mode === 'track') fetchSheet(TRACKS[n]);
@@ -977,7 +977,7 @@ export const mount = async (section) => {
       if (b?.id === 'back') back();
       else if (b?.id === 'next') next();
       else if (b?.id === 'settings') { tap('pick'); choice = 0; enter('settings'); }
-      else if (s) { if (mode === 'type' || mode === 'track' || mode === 'cup') { choose(s.pick); next(); } else if (s.pick === picks[mode] && mode === 'level') next(); else choose(s.pick); }
+      else if (s) { if (mode === 'type' || mode === 'track' || mode === 'cup') { choose(s.pick, true); next(); } else if (s.pick === picks[mode] && mode === 'level') next(); else choose(s.pick); }
     }
   };
   canvas.addEventListener('pointermove', (event) => { // a hand over anything clickable
