@@ -12,7 +12,7 @@ const { chromium } = createRequire(execSync('npm root -g').toString().trim() + '
 // at 140 away they're drawn at exactly half size, at 280 a quarter, so they stay sharp
 const SCENES = {
   farm: { at: 233, turn: 0.12, cast: [{ cow: 'dietbeef', kart: 'classic', far: 140, across: -14, face: -0.5 }, { cow: 'patty', kart: 'burger', far: 280, across: 30, face: -0.3 }] },
-  cookout: { at: 98, turn: 0.08, cast: [{ cow: 'patty', kart: 'burger', far: 140, across: -4, face: -0.5 }, { cow: 'slider', kart: 'grill', far: 280, across: -48, face: -0.4 }] },
+  cookout: { at: 430, turn: 0, cast: [{ cow: 'patty', kart: 'burger', far: 140, across: -4, face: -0.5 }, { cow: 'slider', kart: 'grill', far: 280, across: -48, face: -0.4 }] },
   butcher: { at: 186, cast: [{ cow: 'sirloin', kart: 'classic', far: 140, across: 10, face: 0.5 }, { cow: 'brisket', kart: 'grill', far: 280, across: -34, face: 0.4 }] },
   milkyway: { at: 312, comet: [420, 48, 1.3], cast: [{ cow: 'slider', kart: 'milk', far: 140, across: -12, face: -0.5 }, { cow: 'tbone', kart: 'classic', far: 280, across: 26, face: -0.4 }] },
 };
