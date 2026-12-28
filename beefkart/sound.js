@@ -1,7 +1,7 @@
 // ==== BEEFKART's sound: every instrument, effect and moo is made here, with no recordings ====
 // Works like a 16-bit console: short waves made up front, played back at different speeds,
 // through one shared echo. The songs themselves are in songs.js.
-import { SONGS, compile } from './songs.js?v=57'; // (raise this along with the others: see the top of game.js)
+import { SONGS, compile } from './songs.js?v=58'; // (raise this along with the others: see the top of game.js)
 
 const RATE = 32000, TAU = Math.PI * 2, LOW = 0.0001;
 const hz = (note) => 440 * 2 ** ((note - 69) / 12);
@@ -78,6 +78,8 @@ const INSTRUMENTS = {
   ooh: { bases: [60, 70], loop: true, make: (f) => cycles(f, vowel([[380, 200, 1], [820, 220, 0.4], [2500, 400, 0.06]])(f), [0, [1, 0.35]]), env: [0.025, 0.1, 0.85, 0.09], glide: 0.96, vibrato: 0.12, vol: 0.62 },
   neon: { bases: [72], loop: true, make: (f) => cycles(f, falling(12, 1.35), [0, [1, 0.35]]), env: [0.05, 0.2, 0.85, 0.25], sweep: [500, 2300, 1400, 0.35], glide: 0.93, vibrato: 0.25, vol: 0.62 },
   night: { bases: [72, 84], loop: true, make: (f) => cycles(f, falling(16, 1.05, (h) => (h % 2 ? 1 : 0.6)), [0, [2, 0.5]]), env: [0.014, 0.2, 0.75, 0.14], sweep: [900, 4200, 2000, 0.3], glide: 0.94, vibrato: 0.24, vol: 0.6 }, // a smooth old synth, sliding into its notes
+  reed: { bases: [70, 82], loop: true, make: (f) => cycles(f, falling(18, 0.7, (h) => near(h, f, [[650, 350, 1], [1500, 500, 0.8], [2900, 700, 0.35]])), [0, [1, 0.3]]), env: [0.03, 0.15, 0.85, 0.1], sweep: [1200, 4600, 3000, 0.25], glide: 0.965, vibrato: 0.28, vol: 0.6 }, // a breathy electronic sax
+  laser: { bases: [64, 76], loop: true, make: (f) => cycles(f, falling(20, 0.8, (h) => (h % 2 ? 1 : 0.15)), [0, [3, 0.3]]), env: [0.004, 0.12, 0.7, 0.07], sweep: [500, 6500, 1300, 0.16], glide: 0.9, vibrato: 0.3, vol: 0.55 }, // a squelchy one, for showing off
   poly: { bases: [60, 72], loop: true, make: (f) => cycles(f, falling(14, 1), [-2, [0, 0.8], 2]), env: [0.02, 0.35, 0.7, 0.22], sweep: [700, 3200, 1300, 0.35], vol: 0.55 }, // and a big warm one, for chords
   dark: { bases: [60], loop: true, make: (f) => cycles(f, falling(7, 1.3), [-1, 0, 1]), env: [0.25, 0.3, 0.9, 0.4], vol: 0.55 },
   star: { bases: [72, 84], loop: true, make: (f) => cycles(f, falling(14, 1.05, (h) => (h % 2 ? 1 : 0.55)), [0, [-1, 0.35], [2, 0.3]]), env: [0.012, 0.15, 0.8, 0.12], sweep: [1600, 5200, 3200, 0.2], glide: 0.96, vibrato: 0.2, vol: 0.55 },

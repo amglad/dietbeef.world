@@ -104,31 +104,47 @@ export const SONGS = {
       solo: 'A4/2 C5/2 D5/2 E5/2 -/2 G5/2 E5/4 | F#5/4 D5/4 -/8 | A4/2 C5/2 D5/2 E5/2 -/2 A5/2 G5/4 | F#5/2 -/2 E5/2 -/2 D5/4 -/4' },
   },
 
-  // Neo Beef City: midnight city pop. A slapped bass, glassy electric piano and warm old
-  // synths. The tune is one short phrase that slides down the street with the chords, and rests
+  // Neo Beef City: midnight city pop. The band's riff opens it and keeps coming back between
+  // the lines. A verse on a smooth synth, a slower part on a reed, a chorus in another key with
+  // backing singers, then everyone trades the riff, climbing as they go
   butcher: {
-    bpm: 116, gain: 1.17, order: ['I', 'A', 'A2', 'B', 'A2', 'C', 'B'], loop: 1,
+    bpm: 120, gain: 1.17, order: ['I', 'A', 'B', 'C', 'D', 'A2', 'C'], loop: 1,
     parts: {
-      lead: { on: 'night', vol: 0.66, echo: 0.5 }, low: { on: 'night', vol: 0.28, pan: -0.3, play: 'harmony', echo: 0.3 }, bells: { on: 'glass', vol: 0.4, pan: 0.4, echo: 0.7 },
-      keys: { on: 'epiano', vol: 0.66, pan: -0.25, play: 'chord', voices: 4, echo: 0.2 }, poly: { on: 'poly', vol: 0.68, pan: 0.2, play: 'chord', voices: 3, echo: 0.25 }, clav: { on: 'clav', vol: 0.4, pan: 0.5, play: 'chord', voices: 2 },
-      bass: { on: 'slap', vol: 0.68, play: 'bass' }, drums: { vol: 0.6, play: 'drums' },
+      lead: { on: 'night', vol: 0.62, echo: 0.4 }, low: { on: 'night', vol: 0.36, pan: -0.35, play: 'harmony', echo: 0.3 }, reed: { on: 'reed', vol: 0.6, pan: 0.1, echo: 0.45 },
+      laser: { on: 'laser', vol: 0.62, pan: -0.15, echo: 0.4 }, riff: { on: 'brass', vol: 0.56, pan: 0.3, echo: 0.2 }, voices: { on: 'ooh', vol: 0.62, pan: -0.4, echo: 0.5 }, counter: { on: 'strings', vol: 0.38, pan: 0.35 },
+      bells: { on: 'glass', vol: 0.36, pan: 0.45, echo: 0.6 }, arp: { on: 'pluck', vol: 0.32, pan: -0.5, play: 'arp', echo: 0.5 },
+      keys: { on: 'epiano', vol: 0.6, pan: -0.25, play: 'chord', voices: 4, echo: 0.2 }, poly: { on: 'poly', vol: 0.68, pan: 0.2, play: 'chord', voices: 3, echo: 0.25 }, clav: { on: 'clav', vol: 0.4, pan: 0.5, play: 'chord', voices: 2 },
+      bass: { on: 'slap', vol: 0.6, play: 'bass' }, drums: { vol: 0.6, play: 'drums' }, bongos: { vol: 0.6, pan: 0.35, play: 'drums' },
     },
     patterns: {
-      keys: 'x-----..x-......|x-----........x.', poly: '................|..........x..x..', clav: '......x..x......|......x..x....x.', bass: 'R..R..8.....7.8.|R..R..8...5.7.l.',
+      keys: 'x-----..x-......|x-----........x.', clav: '......x..x......|......x..x....x.', bass: 'R..R..8.....7.8.|R..R..8...5.7.l.',
       drums: { k: 'x......x..x.....|x......x..x...x.', s: '....x.......x...', t: 'x.oox.oox.oox.oo' },
     },
-    I: { louder: 1.5, chords: 'Fmaj9 | E7#9', poly: 'x--.......x..x--', clav: null },
-    A: { chords: 'Fmaj9 | E7#9 | Ebmaj9 | D9 | Dm9 | E7#9 | Am9 | Am9',
-      lead: '-/2 E5/3 G5/3 A5/8 | G5/6 E5/8 -/2 | -/2 D5/3 F5/3 G5/8 | F#5/6 E5/8 -/2 | -/2 E5/3 A5/3 C6/8 | B5/6 G#5/8 -/2 | A5/14 -/2 | -/16',
-      bells: '-/16 | -/16 | -/16 | -/16 | -/16 | -/16 | -/16 | -/6 E6/2 B5/2 G5/2 -/4' },
-    A2: { chords: 'Fmaj9 | E7#9 | Ebmaj9 | D9 | Dm9 | E7#9 | Am9 | Gm9 C9', low: 'lead',
-      lead: '-/2 E5/3 G5/3 A5/8 | G5/6 E5/8 -/2 | -/2 D5/3 F5/3 G5/8 | F#5/6 E5/8 -/2 | -/2 E5/3 A5/3 C6/8 | B5/6 G#5/8 -/2 | A5/14 -/2 | -/16',
-      bells: '-/16 | -/16 | -/16 | -/16 | -/16 | -/16 | -/16 | -/6 D6/2 Bb5/2 A5/2 -/4', drums: { k: 'x......x..x.....|x......x..x...x.', s: '....x.......x...', t: 'x.oox.oox.oox.oo', u: '................|................|................|................|................|................|................|............x.x.' } },
-    B: { louder: 0.85, chords: 'Abmaj9 | Bb/Ab | Gm9 | Cm9 | Fm9 | Bb9sus4 | E7sus4 | E7b9', // the lights come up: into another key and back
-      poly: 'x---------------', keys: '..x..x....x..x..', bass: 'R.8.R.8.R.8.R.8.', drums: { k: 'x...x...x...x...', c: '....x.......x...', s: '....x.......x...', o: '..x...x...x...x.' }, low: 'lead',
-      lead: 'C6/6 Bb5/2 G5/8 | -/8 F5/4 G5/4 | Bb5/6 A5/2 F5/8 | -/8 D5/4 Eb5/4 | Ab5/6 G5/2 Eb5/8 | -/8 F5/4 Ab5/4 | A5/14 -/2 | G#5/14 -/2' },
-    C: { louder: 1.6, chords: 'Am9 | D9 | Am9 | Bbmaj9', poly: null, bass: 'R..R8.7.5.7.8...|R..R..5.8.....l.', // the bass's turn
-      bells: '-/16 | -/8 F#5/2 A5/2 E6/4 | -/16 | -/8 D6/2 C6/2 A5/4', drums: { k: 'x......x..x.....', f: '....x.......x...', t: 'x.oox.oox.oox.oo' } },
+    I: { louder: 1.5, chords: 'Am9 | Am9 | Fmaj9 | E7#9', keys: null, clav: null, bass: 'R..R..R.5.7.8...|....5.7.8.......', drums: { k: 'x..x..x.........|x......x..x.....', f: '....x.......x...', t: 'x.o.x.o.x.o.x.o.' },
+      riff: 'A4/2 -/1 C5/1 -/2 D5/2 Eb5/1 D5/1 C5/2 -/4 | -/4 G4/2 A4/2 -/8 | A4/2 -/1 C5/1 -/2 D5/2 Eb5/1 D5/1 C5/2 A4/4 | -/4 G5/2 E5/2 D5/2 B4/2 G#4/4',
+      laser: '-/16 | -/8 E5/2 D5/2 C5/2 G4/2 | -/16 | -/16' },
+    A: { chords: 'Am9 | D9 | Fmaj9 | E7#9 | Am9 | D9 | Bbmaj9 | E7sus4 E7',
+      lead: 'E5/3 G5/3 A5/2 -/2 B5/2 C6/4 | B5/3 A5/3 F#5/6 -/4 | E5/3 G5/3 A5/2 -/2 G5/2 E5/4 | D5/3 E5/3 G5/4 -/6 | E5/3 G5/3 A5/2 -/2 B5/2 D6/4 | C6/3 B5/3 A5/4 F#5/4 -/2 | A5/2 C6/2 D6/6 C6/2 A5/4 | B5/6 A5/2 G#5/6 -/2',
+      riff: '-/16 | -/12 D5/2 Eb5/1 D5/1 | C5/2 -/14 | -/10 G4/2 B4/2 D5/2 | E5/2 -/14 | -/16 | -/16 | -/16', poly: '................|................|................|................|................|................|x---------------|x-------x-------' },
+    B: { chords: 'Dm9 | G9sus4 | Em7 | A7b9 | Dm9 | Ebmaj9 | Fm9 | Bb9sus4', // the lights blur, and it builds
+      keys: 'x---------------', clav: null, arp: '0.1.2.3.4.3.2.1.', poly: '................|................|................|................|x---------------|x---------------|x---------------|x---------------',
+      bass: 'R.....R.R.....5.|R.....R.R...5.l.', drums: { k: 'x.......x.x.....', f: '....x.......x...', t: 'x.o.x.o.x.o.x.o.', u: '................|................|................|................|................|................|................|........x.x.xxxx' }, bongos: { y: '..x..x....x..x..', z: '.......x.......x' },
+      reed: '-/4 A5/2 F5/2 E5/2 F5/6 | G5/6 A5/2 D5/8 | -/4 B5/2 G5/2 F#5/2 G5/6 | A5/6 Bb5/2 C#6/8 | D6/6 C6/2 A5/4 F5/4 | D6/6 Bb5/2 G5/8 | C5/3 Eb5/3 G5/2 Ab5/2 C6/2 Eb6/4 | C6/6 Bb5/2 -/8',
+      bells: '-/16 | -/10 D6/2 A5/2 F5/2 | -/16 | -/16 | -/16 | -/16 | -/16 | -/16', lead: '-/16 | -/16 | -/16 | -/16 | -/16 | -/16 | -/16 | -/12 G5/2 Bb5/2' },
+    C: { louder: 0.85, chords: 'Abmaj9 | G7#9 | Cm9 | Bbm9 Eb9 | Abmaj9 | Bb/Ab | Gm9 C7b9 | Fm9 E7#9', low: 'lead', // the chorus, and at the end it slips back into the first key
+      lead: 'C6/3 C6/3 D6/2 Eb6/4 C6/2 Bb5/2 | B5/3 B5/3 D6/2 G5/6 -/2 | Eb6/3 D6/3 C6/2 G5/4 Bb5/2 C6/2 | Db6/3 C6/3 Bb5/2 G5/6 -/2 | C6/3 C6/3 D6/2 Eb6/4 F6/4 | D6/6 Bb5/2 F5/8 | Bb5/3 A5/3 G5/2 Bb5/2 Db6/2 C6/4 | Ab5/3 G5/3 Eb5/2 D5/2 G#5/2 B5/4',
+      voices: '-/16 | -/10 D5/2 F5/4 | -/16 | -/10 Bb4/2 Db5/4 | -/16 | -/8 D5/2 F5/2 Bb5/4 | -/16 | -/16', poly: 'x-----..x-------', keys: '..x..x....x..x..', bass: 'R.8.R.8.R.8.R.8.|R.8.R.8.R.8.5.l.',
+      drums: { k: 'x...x...x...x...', c: '....x.......x...', s: '....x.......x...', o: '..x...x...x...x.', x: 'o...............|................|................|................|................|................|................|................', u: '................|................|................|............x.x.|................|................|................|............x.xx' } },
+    D: { louder: 1.15, chords: 'Am9 | Am9 | Cm9 | Cm9 | Ebm9 | Ebm9 | E7sus4 | E7#9', // the riff goes around the band, up a step each time
+      keys: null, clav: '..x..x....x..x..', bass: 'R..R8.7.5.7.8...|R..R..5.8.....l.', drums: { k: 'x......x..x.....', f: '....x.......x...', t: 'x.oox.oox.oox.oo', u: '................|................|................|................|................|................|................|........x.x.xxxx' }, bongos: { y: 'x..x..x...x.....|x..x..x.....x.x.', z: '............x.x.|..........x.....' },
+      poly: '................|................|................|................|................|................|x---------------|x-------........',
+      laser: '-/2 A4/1 C5/1 D5/2 Eb5/1 D5/1 C5/2 A4/2 G4/4 | -/16 | -/2 C5/1 Eb5/1 F5/2 Gb5/1 F5/1 Eb5/2 C5/2 Bb4/4 | -/16 | -/2 Eb5/1 Gb5/1 Ab5/2 A5/1 Ab5/1 Gb5/2 Eb5/2 Db5/4 | -/16 | -/16 | -/16',
+      bells: '-/16 | E6/2 -/1 D6/1 -/2 B5/2 G5/2 -/6 | -/16 | G6/2 -/1 F6/1 -/2 D6/2 Bb5/2 -/6 | -/16 | -/16 | -/16 | -/16',
+      reed: '-/16 | -/16 | -/16 | -/16 | -/16 | Bb5/3 Db6/3 F6/4 -/6 | A5/2 B5/2 D6/2 E6/10 | D6/3 B5/3 G#5/2 -/8', riff: '-/16 | -/16 | -/16 | -/16 | -/16 | -/16 | A4/2 B4/2 D5/2 E5/10 | D5/3 B4/3 G#4/2 -/8' },
+    A2: { louder: 0.95, chords: 'Am9 | D9 | Fmaj9 | E7#9 | Am9 | D9 | Bbmaj9 | E7sus4 E7', arp: '0...2...3...2...',
+      reed: 'E5/3 G5/3 A5/2 -/2 B5/2 C6/4 | D6/3 C6/3 A5/4 -/2 F#5/2 A5/2 | C6/3 B5/3 G5/2 E5/4 -/4 | D5/2 E5/2 G5/2 B5/2 D6/4 -/4 | E6/6 D6/2 C6/2 B5/2 G5/4 | A5/3 B5/3 C6/2 F#5/6 -/2 | D6/3 C6/3 A5/2 F5/4 A5/4 | E5/2 A5/2 B5/2 D6/2 G#5/6 -/2',
+      counter: 'E5/16 | F#5/16 | E5/8 C5/8 | D5/8 G#4/8 | C5/8 E5/8 | F#5/16 | F5/8 D5/8 | E5/8 G#4/8', riff: '-/16 | -/16 | -/12 D5/2 Eb5/1 D5/1 | B4/2 -/14 | -/16 | -/12 A4/2 C5/2 | D5/2 -/14 | -/16',
+      drums: { k: 'x......x..x.....|x......x..x...x.', s: '....x.......x...', t: 'x.oox.oox.oox.oo', u: '................|................|................|................|................|................|................|........x.x.xxxx' } },
   },
 
   // Milky Way Raceway: a tune that keeps slipping into another key, like falling between stars
