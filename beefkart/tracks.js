@@ -920,11 +920,11 @@ const spaceBackdrop = () => { // stars and glowing clouds, all the way around an
 // part of a lap, side, and the crater's size
 const COMETS = [[0.1, -0.42, 21], [0.142, 0.4, 18], [0.193, -0.45, 20], [0.325, 0.42, 18], [0.429, -0.45, 21], [0.476, 0.4, 19], [0.552, -0.42, 20], [0.66, 0.42, 18], [0.712, -0.45, 20], [0.863, 0.42, 21], [0.91, -0.4, 19], [0.957, 0.45, 20]];
 const MILKYWAY = {
-  id: 'milkyway', times: 'milkyway-2', name: 'MILKY WAY RACEWAY', road: 62, rough: 0.8, sheet: true, fall: true,
+  id: 'milkyway', times: 'milkyway-3', name: 'MILKY WAY RACEWAY', road: 62, rough: 0.8, sheet: true, fall: true,
   overhang: 9, // how far past the edge the middle of a kart can be before it drops: two wheels over is fine
   route: curve([
     [1300, 1780], [1000, 1800], [650, 1780], [320, 1640], [240, 1330], [420, 1100], [700, 1080], [860, 900], [760, 660], [480, 600], [270, 420], [420, 230], [760, 230], [1080, 330],
-    [1230, 560], [1250, 860], [1180, 1150], [1330, 1380], [1560, 1300], [1600, 1020], [1560, 720], [1530, 440], [1680, 250], [1840, 400], [1850, 800], [1840, 1200], [1780, 1560], [1580, 1760],
+    [1230, 560], [1250, 860], [1180, 1150], [1330, 1380], [1560, 1300], [1600, 1020], [1540, 700], [1522, 430], [1573, 297], [1690, 247], [1807, 297], [1858, 430], [1852, 800], [1840, 1200], [1780, 1560], [1580, 1760],
   ]),
   boxRows: [0.3, 0.76],
   dust: ['#f8f8f8', '#f8c0d0', '#c0e0f8'], clods: ['#f8f8f8', '#c0e0f8', '#d8c8f8'],

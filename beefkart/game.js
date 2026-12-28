@@ -6,10 +6,10 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=36';
-import { createSound } from './sound.js?v=36';
-import { AROUND, EDGE, LENS, LETTERS, SPACE, STEP, TRACKS, buildTrack, clamp, newCanvas, randomFrom, turnTo } from './tracks.js?v=36';
-const VERSION = '?v=36'; // raise all six (here, the three lines above, sound.js and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=37';
+import { createSound } from './sound.js?v=37';
+import { AROUND, EDGE, LENS, LETTERS, SPACE, STEP, TRACKS, buildTrack, clamp, newCanvas, randomFrom, turnTo } from './tracks.js?v=37';
+const VERSION = '?v=37'; // raise all six (here, the three lines above, sound.js and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -293,6 +293,7 @@ export const mount = async (section) => {
   const tap = (name) => sound.effect(name); // menus
   const MENU_LAYER = { type: 0, settings: 0, reset: 0, level: 1, cow: 2, kart: 3, track: 4, records: 4, delete: 4, confirm: 5 }; // the menu music fills up along the way
   // Sounds that keep going, set again for every picture
+  const PURR = { classic: 1, tractor: 0.76, burger: 0.92, milk: 1.24, hay: 0.86, grill: 1.08 }; // how high each kart's engine sounds
   let ticked = 0;
   const hum = () => {
     if (mode === 'standings') { // points ticking up
@@ -300,17 +301,22 @@ export const mount = async (section) => {
       if (now > ticked) tap(now === most ? 'tally' : 'tick');
       ticked = now;
     }
-    if (!racing()) return sound.hush();
+    if (!racing()) { if (mode !== 'paused') sound.instead(null); return sound.hush(); }
     const fast = Math.abs(speedOf(you)) / topSpeed, down = you.up === 0 && !you.fall && !you.rescue, rolling = down && !you.spin, loudest = (test) => Math.max(0, ...field.filter(test).map((k) => from(k, 420).vol));
     const revs = mode === 'ready' ? 0.62 + (keys.has('gas') || fingers.size ? 0.35 : 0) + Math.sin(clock * 21) * 0.02 : 0.62 + fast * 1.35 + (you.boost > 0 ? 0.3 : 0) + (you.up > 0 ? 0.15 : 0);
-    sound.hold('engine', you.fall || you.herd > 0 ? 0 : mode === 'finish' ? 0.035 : 0.085, revs);
+    sound.hold('engine', you.fall || you.herd > 0 ? 0 : mode === 'finish' ? 0.1 : 0.26, revs * PURR[you.kart]);
+    for (const k of field) if (k !== you) { // everyone else's, as they come past
+      const { vol, pan } = from(k, 460);
+      sound.hold(`engine ${k.cow}`, k.fall || k.herd > 0 || vol < 0.05 ? 0 : 0.34 * vol, (mode === 'ready' ? 0.62 : 0.62 + Math.abs(speedOf(k)) / topSpeed * 1.35 + (k.boost > 0 ? 0.3 : 0)) * PURR[k.kart], pan);
+    }
     sound.hold('skid', rolling && you.drift ? 0.05 + (you.charge > 0.9 ? 0.02 : 0) : 0, 0.9 + Math.min(1, you.charge || 0) * 0.25);
     sound.hold('dirt', rolling && !you.onRoad && fast > 0.12 ? 0.5 * Math.min(1, fast * 1.6) : 0, 0.7 + fast * 0.7);
     sound.hold('rain', track.blackout ? 0.2 * storm.rain * (1 - storm.inside * 0.8) : 0);
     sound.hold('freezer', track.blackout ? storm.inside * 0.16 : 0);
     sound.hold('beam', you.rescue > 0 ? 0.09 : 0);
     sound.hold('hooves', 0.6 * loudest((k) => k.herd > 0));
-    sound.ring(0.8 * loudest((k) => k.bell > 0));
+    sound.ring(0.8 * loudest((k) => k.bell > 0 && k !== you));
+    sound.instead(you.bell > 0 && mode === 'race' ? 'golden' : null);
   };
   const keep = () => { try { localStorage.setItem('beefkart', JSON.stringify(saved)); } catch { /* private window: they last until it closes */ } };
   const timesFor = (id) => `${TRACKS.find((t) => t.id === id).times || id}-150cc`; // (a track that's been redrawn starts a new list)
@@ -994,6 +1000,8 @@ export const mount = async (section) => {
       else if (Math.abs(move) === 2 && rows) { chosen = (chosen + Math.sign(move) + rows) % rows; tap('move'); }
       else if (move && list.length > 1) { choice = (choice + Math.sign(move) + list.length) % list.length; tap('move'); }
     } else if (mode === 'type' && yes && gear) { tap('pick'); choice = 0; enter('settings'); }
+    else if (mode === 'type' && (gear ? move === 2 : move === -2 && picks.type === 0)) { gear = !gear; tap('move'); } // up past the first one, and back down
+    else if (mode === 'type' && move === -2 && gear) return;
     else if (mode === 'type' && Math.abs(move) === 1) { gear = !gear; tap('move'); } // left or right: over to the gear and back
     else if (yes) next();
     else if (no || event.code === 'Backspace') back();
