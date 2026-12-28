@@ -6,9 +6,9 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=32';
-import { AROUND, EDGE, LENS, LETTERS, SPACE, STEP, TRACKS, buildTrack, clamp, newCanvas, randomFrom, turnTo } from './tracks.js?v=32';
-const VERSION = '?v=32'; // raise all four (here, the two lines above, and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=33';
+import { AROUND, EDGE, LENS, LETTERS, SPACE, STEP, TRACKS, buildTrack, clamp, newCanvas, randomFrom, turnTo } from './tracks.js?v=33';
+const VERSION = '?v=33'; // raise all four (here, the two lines above, and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -759,7 +759,7 @@ export const mount = async (section) => {
     }
     if (mode === 'paused' && adjusting) return pauseSwitches();
     if (mode === 'paused') return options().map((label, k) => ({ id: label, label, x: Math.round(W / 2) - 45, y: pauseTop() + k * 30, w: 90, h: 24, on: k === choice }));
-    if (MENUS.includes(mode)) return [{ id: 'back', label: 'BACK', x: 8, y: H - 30, w: 52, h: 22 }, { id: 'next', label: mode === steps().at(-1) && mode !== 'track' ? 'RACE!' : 'NEXT', x: W - 60, y: H - 30, w: 52, h: 22, on: !(mode === 'type' && gear) }, ...(mode === 'type' ? [{ id: 'settings', x: W - 30, y: tall() ? 8 : 5, w: 24, h: 22, on: gear }] : [])];
+    if (MENUS.includes(mode)) return [{ id: 'back', label: 'BACK', x: 8, y: H - 30, w: 52, h: 22 }, { id: 'next', label: mode === steps().at(-1) && mode !== 'track' ? 'RACE!' : 'NEXT', x: W - 60, y: H - 30, w: 52, h: 22, on: !(mode === 'type' && gear) }, ...(mode === 'type' ? [{ id: 'settings', x: W - 31, y: tall() ? 8 : 5, w: 25, h: 22, on: gear }] : [])];
     if (mode !== 'race' && mode !== 'ready') return [];
     const list = [{ id: 'pause', x: W - 28, y: 8, w: 20, h: 20 }];
     if (touch) {
@@ -1452,7 +1452,7 @@ export const mount = async (section) => {
     const art = lettering(text, color, size);
     pen.drawImage(art, Math.round(x - art.width / 2), Math.round(y));
   };
-  const COG = ['....##....', '.#.####.#.', '##########', '.###..###.', '###....###', '###....###', '.###..###.', '##########', '.#.####.#.', '....##....'];
+  const COG = ['.....###.....', '.##..###..##.', '.###########.', '..#########..', '..###...###..', '####.....####', '####.....####', '####.....####', '..###...###..', '..#########..', '.###########.', '.##..###..##.', '.....###.....'];
   const drawSwitch = (b) => { // a setting: its name, and a switch
     box(b, b.on);
     const x = b.x + b.w - 34, y = Math.round(b.y + b.h / 2) - 8, name = b.label;
@@ -1474,7 +1474,7 @@ export const mount = async (section) => {
     pen.fillStyle = down ? '#c89018' : '#b0a4b0'; pen.fillRect(b.x + 1, b.y + b.h - 4, b.w - 2, 3);
     pen.fillStyle = '#d83028';
     const cx = b.x + b.w / 2, cy = b.y + b.h / 2 - 1;
-    if (b.id === 'settings') { pen.fillStyle = PLAIN; COG.forEach((row, j) => [...row].forEach((c, i) => { if (c === '#') pen.fillRect(cx - 5 + i, cy - 5 + j, 1, 1); })); }
+    if (b.id === 'settings') { pen.fillStyle = PLAIN; COG.forEach((row, j) => [...row].forEach((c, i) => { if (c === '#') pen.fillRect(Math.floor(cx) - 6 + i, cy - 7 + j, 1, 1); })); }
     else if (b.id === 'pause') { pen.fillRect(cx - 4, cy - 4, 3, 8); pen.fillRect(cx + 1, cy - 4, 3, 8); }
     else if (b.id === 'item') { if (you.item && you.roll <= 0) drawIcon(you.item, cx, cy); else write('ITEM', cx, cy - 4, { color: PLAIN }); }
     else if (b.id === 'left' || b.id === 'right') { const m = b.id === 'left' ? -1 : 1; for (let j = 0; j < 12; j++) pen.fillRect(cx + (m > 0 ? j - 6 : 5 - j), cy - 11 + j, 1, 22 - j * 2); }
