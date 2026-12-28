@@ -6,9 +6,9 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=34';
-import { AROUND, EDGE, LENS, LETTERS, SPACE, STEP, TRACKS, buildTrack, clamp, newCanvas, randomFrom, turnTo } from './tracks.js?v=34';
-const VERSION = '?v=34'; // raise all four (here, the two lines above, and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=35';
+import { AROUND, EDGE, LENS, LETTERS, SPACE, STEP, TRACKS, buildTrack, clamp, newCanvas, randomFrom, turnTo } from './tracks.js?v=35';
+const VERSION = '?v=35'; // raise all four (here, the two lines above, and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -58,15 +58,15 @@ const KART = 0.35;         // farm units per kart pixel (LENS / BEHIND * KART = 
 const TAU = Math.PI * 2;
 
 // ---- Pixel lettering ----
-const PLAIN = '#301828', RED = '#b01c20'; // letters for light buttons, with no outline
+const PLAIN = '#301828', RED = '#b01c20', SOFT = '#745010'; // letters for light buttons, with no outline
 const words = new Map();
-const lettering = (text, color, size) => {
-  const key = `${text}|${color}|${size}`;
+const lettering = (text, color, size, bold = 0) => { // bold = 1 for thicker letters
+  const key = `${text}|${color}|${size}|${bold}`, step = 6 + bold;
   if (words.has(key)) return words.get(key);
-  const [canvas, pen] = newCanvas((text.length * 6 + 1) * size + 2, 9 * size + 2);
-  const dots = [...text].flatMap((ch, k) => (LETTERS[ch] || []).flatMap((bits, x) => [0, 1, 2, 3, 4, 5, 6].filter((y) => bits >> y & 1).map((y) => [1 + (k * 6 + x + 1) * size - size + 1, 1 + y * size + 1])));
+  const [canvas, pen] = newCanvas((text.length * step + 1) * size + 2, 9 * size + 2);
+  const dots = [...text].flatMap((ch, k) => (LETTERS[ch] || []).flatMap((bits, x) => [0, 1, 2, 3, 4, 5, 6].filter((y) => bits >> y & 1).flatMap((y) => [0, bold].slice(0, 1 + bold).map((more) => [1 + (k * step + x + more + 1) * size - size + 1, 1 + y * size + 1]))));
   pen.fillStyle = '#180c1c';
-  if (color !== PLAIN && color !== RED) for (const [x, y] of dots) pen.fillRect(x - 1, y - 1, size + 2, size + 2 + (size > 1 ? size >> 1 : 0));
+  if (![PLAIN, RED, SOFT].includes(color)) for (const [x, y] of dots) pen.fillRect(x - 1, y - 1, size + 2, size + 2 + (size > 1 ? size >> 1 : 0));
   pen.fillStyle = color;
   for (const [x, y] of dots) pen.fillRect(x, y, size, size);
   words.set(key, canvas);
@@ -1660,8 +1660,6 @@ export const mount = async (section) => {
     for (const b of buttons()) drawButton(b);
   };
   // ---- Best times, and "ready to race?" ----
-  const GHOST = ['..###..', '.#####.', '#.##.##', '#.##.##', '#######', '#######', '#######', '#.#.#.#'];
-  const drawGhostMark = (x, y, color) => { pen.fillStyle = color; GHOST.forEach((row, j) => [...row].forEach((c, i) => { if (c === '#') pen.fillRect(Math.round(x) + i, Math.round(y) + j, 1, 1); })); };
   const nameOf = (list, file) => list.find((k) => k.file === file)?.name || '';
   const lapText = (t) => (t < 100 ? t.toFixed(2) : timeText(t, 1));
   const panel = (x, y, w, h) => { pen.fillStyle = 'rgb(24 12 28 / 0.62)'; pen.fillRect(x, y, w, h); };
@@ -1672,24 +1670,28 @@ export const mount = async (section) => {
     write(name, W / 2, high ? 12 : 6, { size: 2, color: '#f8d838' });
     if (!list.length) { panel(x, top, w, h * 10); write('NO TIMES YET', x + w / 2, top + h * 5 - 5); }
     for (let n = 0; n < 10 && list.length; n++) {
-      const r = list[n], y = top + n * h, on = n === chosen && r, color = on ? PLAIN : '#f8f8f8', dim = on ? PLAIN : '#c8c0d8', line = y + (high ? Math.round(h / 2) - 9 : Math.floor(h / 2) - 5);
+      const r = list[n], y = top + n * h, on = n === chosen && r, color = on ? PLAIN : '#f8f8f8', dim = on ? SOFT : '#c0b4cc', line = y + (high ? Math.round(h / 2) - 9 : Math.floor(h / 2) - 5);
       if (on) { pen.fillStyle = '#f8d838'; pen.fillRect(x, y, w, h - 1); } else panel(x, y, w, h - 1);
       const text = (words, x, y, color) => pen.drawImage(lettering(words, color, 1), Math.round(x), y), right = (words, x, y, color) => text(words, x - words.length * 6 - 1, y, color);
       right(String(n + 1), x + 15, y + Math.floor(h / 2) - 5, on ? PLAIN : MEDALS[n] || '#f8f8f8');
       if (!r) continue;
-      if (high) {
-        drawKartIn(r.cow, r.kart, x + 27, y + h / 2 - 1, 0.25);
-        const laps = r.laps.map(lapText), kart = nameOf(KARTS, r.kart), fits = (x + w - 3) - (x + 40 + laps.length * 33) >= kart.length * 6;
-        text(timeText(r.time, 2), x + 39, line, color);
-        laps.forEach((lap, k) => text(lap, x + 39 + k * 33, line + 9, dim));
-        right(nameOf(RACERS, r.cow), x + w - 13, line, color);
-        right(fits ? kart : kart.split(' ').at(-1), x + w - 3, line + 9, dim); // (on the narrowest phones MILK ROCKET is just ROCKET)
-        if (hasGhost(r)) drawGhostMark(x + w - 10, line + 1, on ? PLAIN : '#f8f8f8');
+      const laps = r.laps.map(lapText), total = lettering(timeText(r.time, 2), color, 1, 1);
+      const splits = (from, gap, y) => laps.forEach((lap, k) => { // lap | lap | lap
+        const at = from + k * (29 + gap);
+        text(lap, at, y, dim);
+        if (k) { pen.globalAlpha = 0.85; pen.fillStyle = dim; pen.fillRect(Math.round(at - gap / 2) + 1, y + 1, 1, 9); pen.globalAlpha = 1; }
+      });
+      drawKartIn(r.cow, r.kart, x + 27, y + h / 2 - 1, 0.25);
+      if (high) { // two lines: the time over its laps, and the cow over its kart
+        const roomy = w >= 214, names = x + w - (roomy ? 70 : 58), apart = h > 24 ? 11 : 9, top = y + Math.round((h - 1 - apart - 9) / 2), kart = nameOf(KARTS, r.kart);
+        pen.drawImage(total, x + 39, top);
+        splits(x + 39, clamp(Math.floor((names - x - 131) / 2), 5, 11), top + apart);
+        text(nameOf(RACERS, r.cow), names, top, color);
+        text(roomy ? kart : kart.length > 9 ? kart.split(' ').at(-1) : kart, names, top + apart, dim); // (on the narrowest phones MILK ROCKET is just ROCKET)
       } else {
-        drawKartIn(r.cow, r.kart, x + 27, y + h / 2 - 1, 0.25);
-        text(timeText(r.time, 2), x + 38, line, color);
-        r.laps.forEach((t, k) => right(lapText(t), x + w - 13 - (2 - k) * Math.floor((w - 98) / 3), line, dim));
-        if (hasGhost(r)) drawGhostMark(x + w - 10, line + 1, on ? PLAIN : '#f8f8f8');
+        pen.drawImage(total, x + 38, line);
+        const gap = clamp(Math.floor((w - 185) / 2), 6, 11);
+        splits(x + w - 4 - 87 - gap * 2, gap, line);
       }
     }
     const r = list[chosen];
