@@ -14,6 +14,8 @@
 // key: how far the song is from C, so the effects can match it.
 // swing: how late every other sixteenth is (0.5 = not at all). shuffle: the same for eighths.
 // wail: long notes start with a big swoop.
+// louder: a section with few instruments can be turned up, so it doesn't drop away next to the
+//   others. Its bass stays as it is, since that's not what a small speaker is missing.
 // layer: the part only plays when the game asks for at least that much. The menus add one
 //   on every screen, and the winning and losing songs grow with how well or badly it went.
 
@@ -65,7 +67,7 @@ export const SONGS = {
 
   // Diet Meadows: a barn dance with fiddle, banjo and harmonica
   farm: {
-    bpm: 152, key: -5, gain: 1.18, order: ['A', 'A2', 'B', 'A2', 'C'], loop: 0,
+    bpm: 152, key: -5, gain: 1.28, order: ['A', 'A2', 'B', 'A2', 'C'], loop: 0,
     parts: {
       lead: { on: 'fiddle', vol: 0.50, echo: 0.2 }, second: { on: 'fiddle', vol: 0.40, pan: -0.4, play: 'harmony' }, harp: { on: 'harmonica', vol: 0.40, pan: 0.15, echo: 0.25 },
       banjo: { on: 'banjo', vol: 0.50, pan: 0.45, play: 'arp' }, guitar: { on: 'uke', vol: 0.48, pan: -0.4, play: 'chord' }, bass: { on: 'upright', vol: 0.62, play: 'bass' }, drums: { vol: 0.55, play: 'drums' },
@@ -75,7 +77,7 @@ export const SONGS = {
       lead: 'D5/2 G5/2 B5/2 A5/1 G5/1 D5/2 G5/2 B5/4 | A5/2 G5/2 E5/2 D5/2 G5/4 -/2 D5/2 | E5/2 G5/2 C6/2 B5/1 A5/1 G5/2 E5/2 G5/4 | D5/2 E5/2 D5/2 B4/2 G4/4 -/4 | E5/2 G5/2 B5/2 A5/1 G5/1 E5/2 G5/2 B5/4 | C6/2 B5/2 G5/2 E5/2 C5/4 E5/4 | C#5/2 E5/2 A5/2 E5/2 G5/2 E5/2 C#5/2 E5/2 | D5/4 F#5/4 A5/4 -/4' },
     A2: { chords: 'G | G | C | G | C | G | D7 | G', second: 'lead',
       lead: 'D5/2 G5/2 B5/2 A5/1 G5/1 D5/2 G5/2 B5/4 | A5/2 G5/2 E5/2 D5/2 G5/4 -/2 D5/2 | E5/2 G5/2 C6/2 B5/1 A5/1 G5/2 E5/2 G5/4 | B5/2 A5/2 G5/2 E5/2 D5/4 G5/4 | E5/2 E5/2 G5/2 E5/2 C6/4 G5/4 | B5/2 B5/2 A5/2 G5/2 D5/4 B4/4 | A4/2 D5/2 F#5/2 A5/2 C6/2 A5/2 F#5/2 D5/2 | G5/4 D5/2 D5/2 G5/4 -/4' },
-    B: { chords: 'C | G | C | G | Am | Em | D | D7', bass: 'R...5...8...5...',
+    B: { louder: 1.15, chords: 'C | G | C | G | Am | Em | D | D7', bass: 'R...5...8...5...',
       harp: 'E5/6 G5/2 E5/8 | D5/6 G5/2 B4/8 | E5/4 G5/4 C6/6 G5/2 | B5/12 -/4 | A5/6 E5/2 C5/4 E5/4 | G5/6 E5/2 B4/8 | A4/2 D5/2 F#5/2 A5/2 F#5/4 A5/4 | D5/2 -/2 D5/2 -/2 F#5/2 E5/2 D5/4' },
     C: { chords: 'Em | C | G | D | Em | C | D7 | D7', guitar: '..x...x...x...x.', drums: { k: 'x...x...x...x...', c: '....x.......x...', r: 'o.oox.ooo.oox.oo' }, // clap along
       lead: 'B5/4 G5/2 B5/2 E5/4 -/4 | C6/4 G5/2 C6/2 E5/4 -/4 | B5/4 G5/2 B5/2 D5/4 -/4 | A5/4 F#5/2 A5/2 D5/4 -/4 | B5/2 B5/2 A5/2 G5/2 E5/4 G5/4 | C6/2 C6/2 B5/2 A5/2 G5/4 E5/4 | F#5/2 A5/2 C6/2 A5/2 F#5/2 A5/2 D5/2 F#5/2 | A5/2 -/2 A5/2 -/2 A5/2 B5/2 C6/2 C#6/2',
@@ -85,7 +87,7 @@ export const SONGS = {
   // Picnic Park: a warm, lazy afternoon by the grill. A twangy guitar, a harmonica,
   // an organ on the offbeats and somebody's bongos
   cookout: {
-    bpm: 126, key: 2, up: 2, gain: 0.95, order: ['A', 'A', 'B', 'A', 'C'], loop: 0,
+    bpm: 126, key: 2, up: 2, gain: 1.1, order: ['A', 'A', 'B', 'A', 'C'], loop: 0,
     parts: {
       lead: { on: 'twang', vol: 0.53, echo: 0.35 }, harp: { on: 'harmonica', vol: 0.42, pan: 0.15, echo: 0.3 }, solo: { on: 'organ', vol: 0.34, pan: -0.15, echo: 0.2 },
       organ: { on: 'organ', vol: 0.58, pan: -0.4, play: 'chord' }, guitar: { on: 'uke', vol: 0.48, pan: 0.45, play: 'chord' },
@@ -94,47 +96,47 @@ export const SONGS = {
     patterns: { organ: '..x...x...x...x.', guitar: '....x.......x...', bass: 'R.....5.7.8...5.|R.....R.5...7.l.', drums: { k: 'x.......x.x.....', r: '....x.......x...', t: 'x.o.x.o.x.o.x.o.' }, bongos: { y: 'x..x..x...x.....|x..x..x.....x.x.', z: '............x.x.|..........x.....' } },
     A: { chords: 'Am7 | D9 | Fmaj7 | Em7 | Am7 | D9 | Fmaj7 G | Am7',
       lead: 'E5/2 G5/2 A5/4 -/2 G5/2 E5/4 | F#5/6 E5/2 D5/8 | C5/2 E5/2 A5/4 -/2 G5/2 E5/4 | G5/6 D5/2 B4/8 | E5/2 G5/2 A5/4 -/2 C6/2 A5/4 | F#5/2 A5/2 F#5/2 E5/2 D5/8 | A5/4 G5/2 F5/2 G5/2 B5/2 D6/4 | C6/6 B5/2 A5/8' },
-    B: { chords: 'C | G/B | Bb6 | F/A | Abmaj7 | C/G | D9 | G7sus4 E7', // the bass walks down underneath
+    B: { louder: 1.35, chords: 'C | G/B | Bb6 | F/A | Abmaj7 | C/G | D9 | G7sus4 E7', // the bass walks down underneath
       harp: 'G5/4 E5/2 G5/2 C6/6 B5/2 | B5/2 A5/2 G5/2 D5/8 -/2 | F5/4 D5/2 F5/2 Bb5/6 A5/2 | A5/2 G5/2 F5/2 C5/8 -/2 | Eb5/4 C5/2 Eb5/2 Ab5/6 G5/2 | G5/2 E5/2 G5/2 C6/8 -/2 | A5/4 F#5/4 E5/4 D5/4 | G5/4 F5/4 E5/4 G#5/4', bass: 'R.....R.R...5...' },
-    C: { chords: 'Am7 | D9 | Am7 | D9', organ: null, // everyone sits back for a moment
+    C: { louder: 1.6, chords: 'Am7 | D9 | Am7 | D9', organ: null, // everyone sits back for a moment
       solo: 'A4/2 C5/2 D5/2 E5/2 -/2 G5/2 E5/4 | F#5/4 D5/4 -/8 | A4/2 C5/2 D5/2 E5/2 -/2 A5/2 G5/4 | F#5/2 -/2 E5/2 -/2 D5/4 -/4' },
   },
 
   // Neo Beef City: something's going on down there. A slow tune with a lot of empty
   // street around it, so the bass can prowl
   butcher: {
-    bpm: 128, gain: 1.05, order: ['I', 'A', 'A', 'B', 'C', 'A', 'B'], loop: 1,
+    bpm: 128, gain: 1.1, order: ['I', 'A', 'A', 'B', 'C', 'A', 'B'], loop: 1,
     parts: {
-      lead: { on: 'neon', vol: 0.5, echo: 0.6 }, ghost: { on: 'glass', vol: 0.23, pan: 0.45, play: 'copy', echo: 0.7 },
-      arp: { on: 'pluck', vol: 0.23, pan: -0.5, play: 'arp', echo: 0.4 }, pad: { on: 'dark', vol: 0.42, pan: 0.15, play: 'chord' }, stabs: { on: 'clav', vol: 0.50, pan: 0.4, play: 'chord', echo: 0.5 },
+      lead: { on: 'neon', vol: 0.6, echo: 0.6 }, ghost: { on: 'glass', vol: 0.28, pan: 0.45, play: 'copy', echo: 0.7 },
+      arp: { on: 'pluck', vol: 0.28, pan: -0.5, play: 'arp', echo: 0.4 }, pad: { on: 'dark', vol: 0.5, pan: 0.15, play: 'chord' }, stabs: { on: 'clav', vol: 0.58, pan: 0.4, play: 'chord', echo: 0.5 },
       bass: { on: 'slap', vol: 0.72, play: 'bass' }, drums: { vol: 0.6, play: 'drums' }, drips: { vol: 0.80, pan: -0.4, play: 'drums', echo: 0.7 },
     },
     patterns: { ghost: 'lead', arp: '0...2...1...2...', pad: 'x---------------', stabs: '................|......x.........', bass: 'R..R..8.....7.8.|R..R......5.7.l.', drums: { k: 'x.....x...x.....', s: '....x.......x...', h: 'x.o.x.o.x.o.x.oo' }, drips: { q: '................|..........x.....|................|.............x..' } },
-    I: { chords: 'Am9 | Am9', arp: null, drums: { h: 'x.o.x.o.x.o.x.oo', k: 'x.......x.......' } },
+    I: { louder: 1.7, chords: 'Am9 | Am9', arp: null, drums: { h: 'x.o.x.o.x.o.x.oo', k: 'x.......x.......' } },
     A: { chords: 'Am9 | Am9 | Fmaj7 | Fmaj7 | Dm9 | Dm9 | Bbmaj7 | E7',
       lead: 'A4/6 E5/10 | -/8 D5/2 C5/2 B4/4 | A4/6 C5/10 | -/16 | D5/6 A5/10 | -/8 G5/2 F5/2 E5/4 | D5/6 F5/10 | -/8 E5/2 F5/2 G#5/4' },
     B: { chords: 'Fmaj7 | G6 | Am7 | Am7 | Fmaj7 | G6 | E7sus4 | E7', bass: 'R..R..8...R...8.', drums: { k: 'x...x...x...x...', c: '....x.......x...', h: 'x.o.x.o.x.o.x.oo' },
       lead: 'C5/4 E5/8 A5/4 | G5/6 D5/10 | E5/12 -/4 | -/16 | C5/4 E5/8 A5/4 | B5/6 G5/10 | A5/12 -/4 | G#5/12 -/4' },
-    C: { chords: 'Am9 | Bbmaj7 | Am9 | Bbmaj7', arp: null, stabs: null, bass: 'R..R8.7.5.7.8...|R..R..5.8.....l.', drums: { k: 'x.....x...x.....', f: '....x.......x...', h: 'x.o.x.o.x.o.x.oo' } }, // the bass's turn
+    C: { louder: 1.6, chords: 'Am9 | Bbmaj7 | Am9 | Bbmaj7', arp: null, stabs: null, bass: 'R..R8.7.5.7.8...|R..R..5.8.....l.', drums: { k: 'x.....x...x.....', f: '....x.......x...', h: 'x.o.x.o.x.o.x.oo' } }, // the bass's turn
   },
 
   // Milky Way Raceway: a tune that keeps slipping into another key, like falling between stars
   milkyway: {
-    bpm: 134, key: -3, up: 2, gain: 1, order: ['I', 'A', 'A2', 'B', 'A2', 'C', 'B'], loop: 1,
+    bpm: 134, key: -3, up: 2, gain: 0.95, order: ['I', 'A', 'A2', 'B', 'A2', 'C', 'B'], loop: 1,
     parts: {
       lead: { on: 'star', vol: 0.71, echo: 0.4 }, bells: { on: 'bell', vol: 0.28, pan: 0.2, echo: 0.5, play: 'copy' }, low: { on: 'strings', vol: 0.30, pan: -0.4, play: 'harmony' },
       drift: { on: 'glass', vol: 0.36, pan: 0.3, echo: 0.7 }, choir: { on: 'choir', vol: 0.40, pan: -0.15, play: 'chord', echo: 0.3 }, arp: { on: 'pluck', vol: 0.25, pan: 0.5, play: 'arp', echo: 0.4 },
       bass: { on: 'synthbass', vol: 0.62, play: 'bass' }, drums: { vol: 0.58, play: 'drums' },
     },
     patterns: { bells: 'lead', choir: 'x---------------', arp: '0.1.2.3.4.3.2.1.', bass: 'R..R..8.R..R..5.', drums: { k: 'x...x...x...x...', c: '....x.......x...', o: '..o...o...o...o.', t: 'o.ooo.ooo.ooo.oo' } },
-    I: { chords: 'Cmaj7 | D/C', bass: 'R---------------', drums: { h: '..x...x...x...x.' } },
+    I: { louder: 2, chords: 'Cmaj7 | D/C', bass: 'R---------------', drums: { h: '..x...x...x...x.' } },
     A: { chords: 'Cmaj7 | D/C | Bm7 | Em7 | Am7 | Cm6 | G/D | E7',
       lead: 'G5/3 E5/3 B5/6 A5/4 | F#5/3 D5/3 A5/10 | D5/3 B4/3 F#5/6 E5/4 | G5/12 -/4 | C5/4 E5/4 G5/2 A5/6 | A5/3 G5/3 Eb5/10 | D5/4 G5/4 B5/8 | D6/6 B5/2 G#5/8' },
     A2: { chords: 'Cmaj7 | D/C | Bm7 | Em7 | Am7 | Cm6 | G | F/G', low: 'lead',
       lead: 'G5/3 E5/3 B5/6 A5/4 | F#5/3 D5/3 A5/10 | D5/3 B4/3 F#5/6 E5/4 | G5/12 -/4 | C5/4 E5/4 G5/2 A5/6 | A5/3 G5/3 Eb5/10 | D5/3 B4/3 G5/10 | -/8 A5/4 C6/4' },
     B: { chords: 'Ebmaj7 | F/Eb | Dm7 | Gm7 | Ebmaj7 | F6 | G | D7', low: 'lead', drums: { k: 'x...x...x...x...', c: '....x.......x...', o: '..x...x...x...x.', t: 'o.ooo.ooo.ooo.oo' }, // the big one, in a new key
       lead: 'Bb5/8 G5/4 Bb5/4 | C6/6 A5/2 F5/8 | A5/8 F5/4 A5/4 | Bb5/6 A5/2 G5/8 | G5/4 Bb5/4 Eb6/8 | D6/6 C6/2 A5/4 C6/4 | D6/14 -/2 | -/8 D5/2 E5/2 F#5/4' },
-    C: { chords: 'Cmaj7 | Bm7 | Am7 | D9', bass: 'R---------------', drums: { h: 'x...x...x...x...', k: 'x.......x.......' }, // drifting for a moment
+    C: { louder: 1.6, chords: 'Cmaj7 | Bm7 | Am7 | D9', bass: 'R---------------', drums: { h: 'x...x...x...x...', k: 'x.......x.......' }, // drifting for a moment
       drift: '-/4 B5/4 G5/4 E5/4 | -/4 A5/4 F#5/4 D5/4 | -/4 G5/4 E5/4 C5/4 | F#5/8 A5/4 C6/4' },
   },
 
@@ -218,7 +220,8 @@ export const compile = (song) => {
     for (const [part, { play = 'tune', octave = 0 }] of Object.entries(song.parts)) {
       const pattern = part in section ? section[part] : song.patterns[part];
       if (!pattern) continue;
-      const put = (step, note, long, loud = 1) => notes.push({ at: at + step, part, note: note + (song.up || 0) + octave * 12, long, loud });
+      const lift = play === 'bass' ? 1 : section.louder || 1;
+      const put = (step, note, long, loud = 1) => notes.push({ at: at + step, part, note: note + (song.up || 0) + octave * 12, long, loud: loud * lift });
       if (play === 'tune') for (const n of tune(pattern)) put(n.step, n.note, n.long);
       else if (play === 'copy') { if (section[pattern]) for (const n of tune(section[pattern])) put(n.step, n.note, n.long); }
       else if (play === 'harmony') {
@@ -229,7 +232,7 @@ export const compile = (song) => {
           put(n.step, low, n.long);
         }
       } else if (play === 'drums') {
-        for (const [drum, text] of Object.entries(pattern)) { const lines = bars(text); for (let s = 0; s < count * 16; s++) { const c = lines[Math.floor(s / 16) % lines.length][s % 16]; if (c !== '.') notes.push({ at: at + s, part, drum, loud: c === 'o' ? 0.45 : 1 }); } }
+        for (const [drum, text] of Object.entries(pattern)) { const lines = bars(text); for (let s = 0; s < count * 16; s++) { const c = lines[Math.floor(s / 16) % lines.length][s % 16]; if (c !== '.') notes.push({ at: at + s, part, drum, loud: (c === 'o' ? 0.45 : 1) * lift }); } }
       } else {
         const lines = bars(pattern), letter = (s) => (s < count * 16 ? lines[Math.floor(s / 16) % lines.length][s % 16] : '.');
         for (let s = 0; s < count * 16; s++) {
