@@ -6,10 +6,10 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=49';
-import { createSound } from './sound.js?v=49';
-import { AROUND, EDGE, LENS, LETTERS, SPACE, STEP, TRACKS, buildTrack, clamp, newCanvas, randomFrom, turnTo } from './tracks.js?v=49';
-const VERSION = '?v=49'; // raise all six (here, the three lines above, sound.js and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=50';
+import { createSound } from './sound.js?v=50';
+import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, buildTrack, clamp, newCanvas, randomFrom, turnTo } from './tracks.js?v=50';
+const VERSION = '?v=50'; // raise all six (here, the three lines above, sound.js and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -54,6 +54,7 @@ const BELL_TIME = 7, HERD_TIME = 3.2, SAUCE_TIME = 1.7;
 
 // ---- The camera ----
 let EYE = 34;              // height above the ground
+const TILT = 22;           // the most the view tips up or down on a slope, in pixels
 const BEHIND = 70;         // distance behind your kart
 const KART = 0.35;         // farm units per kart pixel (LENS / BEHIND * KART = 1: your kart is drawn pixel for pixel)
 const TAU = Math.PI * 2;
@@ -117,7 +118,8 @@ export const mount = async (section) => {
     const { path } = track, xs = path.map((p) => p.x), ys = path.map((p) => p.y), left = Math.min(...xs), top = Math.min(...ys), wide = Math.max(...xs) - left, high = Math.max(...ys) - top, most = Math.max(wide, high);
     onMap = ({ x, y }) => [(x - left + (most - wide) / 2) / most * MAP, (y - top + (most - high) / 2) / most * MAP];
     const [art, brush] = newCanvas(MAP + 8, MAP + 8), dot = (p, color, w, h) => { const [x, y] = onMap(p); brush.fillStyle = color; brush.fillRect(Math.round(x + 4 - w / 2), Math.round(y + 4 - h / 2), w, h); };
-    for (const [color, size] of [['#180c1c', 5], ['#f0e8e0', 3]]) for (const p of path) dot(p, color, size, size);
+    for (const [color, size] of [['#180c1c', 5], ['#8890b0', 3]]) path.forEach((p, k) => { if (track.roofed(k) && (size > 3 || k % 14 < 8)) dot(p, color, size, size); }); // (a tunnel is a dashed line, under the rest)
+    for (const [color, size] of [['#180c1c', 5], ['#f0e8e0', 3]]) path.forEach((p, k) => { if (!track.roofed(k)) dot(p, color, size, size); });
     const across = Math.abs(Math.cos(path[0].angle)) > 0.7;
     dot(path[0], '#d83028', across ? 2 : 6, across ? 6 : 2);
     mapArt = art;
@@ -128,7 +130,7 @@ export const mount = async (section) => {
   // flickering signs are left, and the meat locker opens up as a shortcut.
   const storm = {};
   const calmStorm = () => {
-    Object.assign(storm, { open: false, dark: 0, flash: 0, again: 0, next: 4, rain: 0.45, inside: 0, bolt: null });
+    Object.assign(storm, { open: false, dark: 0, flash: 0, again: 0, next: 4, rain: 0.45, inside: 0, under: 0, bolt: null });
     for (const b of track.beefs || []) b.sway = b.swing = 0;
     // Picnic Park's last lap. (In a race, each thing lands on either side. In a time
     // trial they're always the same, to keep it fair)
@@ -202,6 +204,7 @@ export const mount = async (section) => {
     if (racing && lap > 1 && (storm.next -= dt) < 0) { strike(storm.open ? 0.75 + Math.random() * 0.25 : 0.4); storm.next = (storm.open ? 3.5 : 6) + Math.random() * 4; }
     // Eyes get used to the bright room, and to the dark again
     storm.inside = clamp(storm.inside + (indoors(you) ? dt : -dt) * 3.5, 0, 1);
+    storm.under = clamp(storm.under + (camera.roofed ? dt : -dt) * 4, 0, 1); // (it isn't raining in the tunnel)
     // Sides of beef swing, and swing more when someone drives into them
     if (storm.open) for (const b of track.beefs) {
       b.swing += (-b.sway * 26 - b.swing * 0.9) * dt; b.sway += b.swing * dt;
@@ -223,6 +226,7 @@ export const mount = async (section) => {
   const ventOn = (v) => (beat + v.start) % VENT < VENT_ON;
 
   let W = 0, H = 0, horizon = 0, scale = 1;
+  let eye = EYE, tilt = 0; // how high the camera is above what's being drawn, and how far the view is tipped
   let floor = null, floorPixels = null, skyStrip = null, beat = 0;
   const paintSky = () => {
     skyStrip = newCanvas(1, horizon);
@@ -251,7 +255,7 @@ export const mount = async (section) => {
     canvas.style.translate = `${half(section.clientWidth + parseFloat(style.paddingLeft) - parseFloat(style.paddingRight), W)}px ${half(section.clientHeight + parseFloat(style.paddingTop) - parseFloat(style.paddingBottom) - link.offsetHeight - parseFloat(style.rowGap), H)}px`;
     pen.imageSmoothingEnabled = false;
     horizon = Math.round(H * (tall ? 0.33 : 0.4));
-    floor = new ImageData(W, H - horizon);
+    floor = new ImageData(W, H - horizon + TILT);
     floorPixels = new Uint32Array(floor.data.buffer);
     paintSky();
   };
@@ -312,7 +316,7 @@ export const mount = async (section) => {
     }
     sound.hold('skid', rolling && you.drift ? 0.05 + (you.charge > 0.9 ? 0.02 : 0) : 0, 0.9 + Math.min(1, you.charge || 0) * 0.25);
     sound.hold('dirt', rolling && !you.onRoad && fast > 0.12 ? 0.5 * Math.min(1, fast * 1.6) : 0, 0.7 + fast * 0.7);
-    sound.hold('rain', track.blackout ? 0.2 * storm.rain * (1 - storm.inside * 0.8) : 0);
+    sound.hold('rain', track.blackout ? 0.2 * storm.rain * (1 - Math.max(storm.inside, storm.under) * 0.8) : 0);
     sound.hold('freezer', track.blackout ? storm.inside * 0.16 : 0);
     sound.hold('beam', you.rescue > 0 ? 0.2 : 0, 0.7 + 0.8 * you.rescue / RESCUE_TIME); // (sinks as it lowers you)
     sound.hold('hooves', 0.6 * loudest((k) => k.herd > 0));
@@ -353,6 +357,7 @@ export const mount = async (section) => {
     const [a, b] = [n, n + 1].map((k) => { const at = tape.subarray(k * FRAME); return { x: (at[0] << 8 | at[1]) / 16, y: (at[2] << 8 | at[3]) / 16, turn: at[4], up: at[5] / 2, flags: at[6] }; });
     const jump = Math.hypot(b.x - a.x, b.y - a.y) > 90, u = jump ? Math.round(Math.min(part, 1)) : part; // (put back on the track: no gliding there)
     Object.assign(kart, { x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u, up: a.up + (b.up - a.up) * Math.min(u, 1), angle: (a.turn + (((b.turn - a.turn + 384) & 255) - 128) * Math.min(u, 1)) / 256 * TAU, boost: a.flags & 1 ? 0.25 : 0, vx: (b.x - a.x) / TICK, vy: (b.y - a.y) / TICK });
+    settle(kart);
     return a.flags & 2 ? 0 : clamp(1 - (part - 1) / 8, 0, 1); // rolls on over the line and fades away
   };
   let record = null; // the time trial just finished: its row in the list, and whether it's the best
@@ -393,11 +398,30 @@ export const mount = async (section) => {
         via: null, asked: 0, bumped: -9,
         item: null, roll: 0, wait: 0, spin: 0, safe: 0, bell: 0, herd: 0, fall: 0, rescue: 0, slick: 0, laps: [], lane: side, wander: place * 1.7,
       });
+      settle(k, false);
     });
     bits = []; spills = []; flying = []; shower = []; raceTime = 0; record = null; tape = []; calmStorm();
-    for (const b of boxes) b.gone = 0; news = null; wrongWay = 0;
+    for (const b of boxes) { b.gone = 0; settle(b); } news = null; wrongWay = 0;
     rank();
     Object.assign(camera, { angle: you.angle, x: you.x - Math.cos(you.angle) * BEHIND, y: you.y - Math.sin(you.angle) * BEHIND });
+    dip();
+  };
+  // The camera goes down into the tunnel after you, and tips a little on the way
+  const dip = () => {
+    Object.assign(camera, { low: false, roofed: false, z: 0, tilt: 0 });
+    const T = track.tunnel;
+    if (!T || you.via !== null) return;
+    const p = pathAt(you.at), along = Math.cos(camera.angle - p.angle), at = (((progress(you) - along * BEHIND / STEP) % N) + N) % N;
+    if (!you.low && !track.isLow(camera.x, camera.y)) return;
+    camera.at = at;
+    if (at > T.down && at < T.up) { // between the walls, even when it swings wide
+      const q = pathAt(at), k = ((Math.round(at) % N) + N) % N, off = track.across(k, camera.x, camera.y), most = T.wall - 5, back = clamp(off, -most, most) - off;
+      camera.x -= Math.sin(q.angle) * back; camera.y += Math.cos(q.angle) * back;
+      camera.low = true; camera.roofed = at > T.mouth && at < T.exit;
+    }
+    camera.z = (you.z || 0) * 0.6 + track.sink(at) * 0.4;
+    const now = progress(you); // (a gentle nod where the slope starts and ends)
+    if (!calm) camera.tilt = clamp(Math.round((track.sink(now + 9) - track.sink(now - 9)) / (18 * STEP) * along * LENS * 0.45), -TILT, TILT);
   };
   // Who's winning: finishers by time, then everyone else by how far they've come
   const alongShort = (k) => { const { path, from, to } = track.short; return k.at - k.at % N + from + k.via / path.length * (to - from); };
@@ -421,9 +445,13 @@ export const mount = async (section) => {
     return lane;
   };
   const aside = (k, p, ahead = 0) => (p.lane ? p.lane * (offTrack(k.x, k.y) < 0 ? -1 : 1) : skirt(k, k.at + ahead, 0)); // which way around a hole in the road, or an island
+  // Down in the tunnel or up on the street, and how far below the street that is
+  const settle = (o, was = o.low) => { o.low = track.isLow(o.x, o.y, was); o.z = o.low ? track.depthAt(o.x, o.y) : 0; };
+  const level2 = (a, b) => Boolean(a.low) === Boolean(b.low) || Math.abs((a.z || 0) - (b.z || 0)) < 30; // on the same level, so they can meet
   const setBack = (k) => { // onto the track, where it last was, dropped from a little way up
     const q = lineAt(k, 0), m = aside(k, q);
     Object.assign(k, { x: q.x - Math.sin(q.angle) * m, y: q.y + Math.cos(q.angle) * m, angle: q.angle, vx: 0, vy: 0, stuck: 0, up: 26, rise: 0, drift: 0, boost: 0 });
+    settle(k, track.roofed(((k.at % N) + N) % N));
   };
   const speedOf = (k) => k.vx * Math.cos(k.angle) + k.vy * Math.sin(k.angle);
 
@@ -462,10 +490,10 @@ export const mount = async (section) => {
     k.item = null;
     hear(item === 'bell' ? 'cowbell' : item, k);
     if (k === you && ['sauce', 'bell', 'herd'].includes(item)) speak(k, 'boost', { delay: 0.12 });
-    if (item === 'milk') spills.push({ x: k.x - cos * 20, y: k.y - sin * 20, r: 16, age: 0, by: k, seed: Math.random() * 9 });
-    else if (item === 'patty') flying.push({ kind: 'patty', x: k.x + cos * 14, y: k.y + sin * 14, vx: cos * topSpeed * 1.75, vy: sin * topSpeed * 1.75, by: k, life: 2.6 });
+    if (item === 'milk') spills.push({ x: k.x - cos * 20, y: k.y - sin * 20, r: 16, age: 0, by: k, seed: Math.random() * 9, low: k.low, z: k.z });
+    else if (item === 'patty') flying.push({ kind: 'patty', x: k.x + cos * 14, y: k.y + sin * 14, vx: cos * topSpeed * 1.75, vy: sin * topSpeed * 1.75, by: k, life: 2.6, low: k.low, z: k.z });
     else if (item === 'sauce') { k.boost = SAUCE_TIME; k.popped = 0; sparks(k, 26); }
-    else if (item === 'lasso') flying.push({ kind: 'lasso', x: k.x + cos * 10, y: k.y + sin * 10, by: k, target: order[order.indexOf(k) - 1] || null, vx: cos * 500, vy: sin * 500, life: 3 });
+    else if (item === 'lasso') flying.push({ kind: 'lasso', x: k.x + cos * 10, y: k.y + sin * 10, by: k, target: order[order.indexOf(k) - 1] || null, vx: cos * 500, vy: sin * 500, life: 3, low: k.low, z: k.z });
     else if (item === 'bell') { k.bell = BELL_TIME; sparks(k, 20); }
     else if (item === 'herd') { k.herd = HERD_TIME; k.late = 0; k.drift = 0; k.boost = 0; sparks(k, 20); }
   };
@@ -474,7 +502,7 @@ export const mount = async (section) => {
       for (const timer of ['spin', 'safe', 'bell']) k[timer] = Math.max(0, k[timer] - dt);
       if (k === you && k.roll > 0 && Math.floor(k.roll * 11) !== Math.floor((k.roll - dt) * 11)) hear(k.roll > dt ? 'spin' : 'got', you, 0, { n: Math.floor(k.roll * 11) });
       if (k.roll > 0 && (k.roll -= dt) <= 0) { k.item = deal(k); k.wait = (0.6 + Math.random() * 2.5) / level.engine; }
-      for (const b of boxes) if (b.gone <= 0 && Math.hypot(b.x - k.x, b.y - k.y) < 9 + 7 * k.size) {
+      for (const b of boxes) if (b.gone <= 0 && Math.hypot(b.x - k.x, b.y - k.y) < 9 + 7 * k.size && level2(b, k)) {
         b.gone = 1.6;
         hear('box', k, 300);
         for (let n = 0; n < 14; n++) bits.push({ x: b.x, y: b.y, up: 6, rise: 20 + Math.random() * 50, vx: k.vx * 0.6 + (Math.random() - 0.5) * 90, vy: k.vy * 0.6 + (Math.random() - 0.5) * 90, life: 0.3 + Math.random() * 0.4, size: 1.6 + Math.random() * 1.6, color: ['#e6bc50', '#805030', '#d83028'][n % 3] });
@@ -485,7 +513,7 @@ export const mount = async (section) => {
     for (const s of spills) {
       s.age += dt;
       for (const k of field) {
-        if ((s.by === k && s.age < 1) || k.up > 5 || Math.hypot(s.x - k.x, s.y - k.y) > s.r + 4) continue;
+        if ((s.by === k && s.age < 1) || k.up > 5 || Math.hypot(s.x - k.x, s.y - k.y) > s.r + 4 || !level2(s, k)) continue;
         if (tough(k)) s.age = 99; // splashed away
         else if (spinOut(k, MILK, 'milkhit', s.by)) s.age = Math.max(s.age, 99);
       }
@@ -494,9 +522,12 @@ export const mount = async (section) => {
     for (const f of flying) {
       f.life -= dt; f.age = (f.age || 0) + dt;
       if (f.kind === 'patty') {
-        if (obstacles().some((s) => Math.hypot(s.x - f.x, s.y - f.y) < s.r + 4) || f.x < EDGE || f.y < EDGE || f.x > track.size - EDGE || f.y > track.size - EDGE) f.life = 0;
-        for (const k of field) if (f.life > 0 && !(k === f.by && f.age < 0.5) && Math.hypot(k.x - f.x, k.y - f.y) < 13) { spinOut(k, MEAT, 'pattyhit', f.by); f.life = 0; }
+        settle(f);
+        if ((f.low ? Math.abs(track.across(track.lowAt(f.x, f.y), f.x, f.y)) > track.tunnel.wall - 4 : track.verge && track.pastEdge(f.x, f.y) > track.verge && !track.short?.covers(f.x, f.y)) || obstacles().some((s) => !f.low && Math.hypot(s.x - f.x, s.y - f.y) < s.r + 4) || f.x < EDGE || f.y < EDGE || f.x > track.size - EDGE || f.y > track.size - EDGE) f.life = 0;
+        for (const k of field) if (f.life > 0 && !(k === f.by && f.age < 0.5) && Math.hypot(k.x - f.x, k.y - f.y) < 13 && level2(k, f)) { spinOut(k, MEAT, 'pattyhit', f.by); f.life = 0; }
       } else {
+        const to = f.target || f.by, part = clamp(Math.hypot(f.x - f.by.x, f.y - f.by.y) / (Math.hypot(to.x - f.by.x, to.y - f.by.y) || 1), 0, 1);
+        f.z = (f.by.z || 0) * (1 - part) + (to.z || 0) * part; f.low = part < 0.5 ? f.by.low : to.low;
         const go = f.target || f.by, fast = Math.max(topSpeed, Math.hypot(f.by.vx, f.by.vy)) + 330;
         if (f.target) {
           const dx = go.x - f.x, dy = go.y - f.y, d = Math.hypot(dx, dy) || 1;
@@ -564,7 +595,7 @@ export const mount = async (section) => {
       const d = (j) => { const p = pathAt(j); return (p.x - k.x) ** 2 + (p.y - k.y) ** 2; };
       if (d(k.at + 1) < d(k.at)) k.at++; else if (d(k.at - 1) < d(k.at)) k.at--; else break;
     }
-    if (k.onRoad && !k.up) {
+    if (k.onRoad && !k.up && !k.low) {
       // Back on the track somewhere else. A little further along (or back) is fine;
       // cutting across the farm isn't
       const here = track.nearest[(k.y >> 2) * track.cells + (k.x >> 2)], p = pathAt(k.at);
@@ -594,7 +625,7 @@ export const mount = async (section) => {
     const wet = track.pond && Math.hypot(k.x - track.pond.x, k.y - track.pond.y) < track.pond.r;
     if (k === you && wet && !k.wet) hear('splash');
     k.wet = wet;
-    k.onRoad = track.onRoad(k.x, k.y, track.overhang || 3) || (storm.open && track.short?.covers(k.x, k.y));
+    k.onRoad = k.low || track.onRoad(k.x, k.y, track.overhang || 3) || (storm.open && track.short?.covers(k.x, k.y));
     const ice = indoors(k);
     if (track.fall && !k.onRoad && k.up === 0) { hear('falling', k); speak(k, 'fall'); Object.assign(k, { fall: 0.001, rise: 20, spin: 0, boost: 0, drift: 0 }); return; }
     // Sauce on the road: no grip for a moment
@@ -658,6 +689,14 @@ export const mount = async (section) => {
     const into = k.vx * nx + k.vy * ny;
     if (into < 0) { k.vx -= nx * into * 1.45; k.vy -= ny * into * 1.45; k.vx *= 0.9; k.vy *= 0.9; if (into < -60) { k.drift = 0; hear('crash', k, 260); } }
   };
+  // City streets have buildings all along both sides, and the tunnel has its walls
+  const wallIn = (k, r) => {
+    if (!track.verge || k.via !== null || (storm.open && !k.low && track.short?.covers(k.x, k.y))) return;
+    const at = ((k.at % N) + N) % N, p = pathAt(at), off = track.across(at, k.x, k.y), T = track.tunnel, open = p.room[off < 0 ? 0 : 1];
+    const near = T ? Math.max(0, T.down - at, at - T.up) : 99, inside = T && at > T.down - 12 && at < T.up + 12;
+    const over = Math.abs(off) + r - (inside ? T.wall + (open - T.wall) * Math.min(1, near / 12) : open); // (it narrows onto the ramps)
+    if (over > 0) bounce(k, Math.sign(off) * Math.sin(p.angle), -Math.sign(off) * Math.cos(p.angle), over);
+  };
   const collide = () => {
     const solid = obstacles();
     for (const k of field) {
@@ -665,21 +704,23 @@ export const mount = async (section) => {
       const r = 7 * k.size, lo = EDGE + r, hi = track.size - EDGE - r;
       if (k.x < lo) bounce(k, 1, 0, lo - k.x); else if (k.x > hi) bounce(k, -1, 0, k.x - hi);
       if (k.y < lo) bounce(k, 0, 1, lo - k.y); else if (k.y > hi) bounce(k, 0, -1, k.y - hi);
-      for (const s of solid) {
+      wallIn(k, r);
+      if (!k.low) for (const s of solid) {
         const dx = k.x - s.x, dy = k.y - s.y, room = s.r + r;
         if (Math.abs(dx) > room || Math.abs(dy) > room) continue;
         const d = Math.hypot(dx, dy) || 1;
         if (d >= room || s.gone) continue;
         if (s.time && tough(k)) knock(s, k); else bounce(k, dx / d, dy / d, room - d);
       }
-      for (const [x1, y1, x2, y2] of storm.open || !track.shutters ? track.pens : [...track.pens, ...track.shutters]) {
+      if (!k.low) for (const [x1, y1, x2, y2] of storm.open || !track.shutters ? track.pens : [...track.pens, ...track.shutters]) {
         const gaps = [k.x - (x1 - r), x2 + r - k.x, k.y - (y1 - r), y2 + r - k.y], least = Math.min(...gaps);
         if (least > 0) bounce(k, ...[[-1, 0], [1, 0], [0, -1], [0, 1]][gaps.indexOf(least)], least);
       }
     }
+    for (const k of field) settle(k);
     for (let i = 0; i < field.length; i++) for (let j = i + 1; j < field.length; j++) {
       const a = field[i], b = field[j], dx = b.x - a.x, dy = b.y - a.y, room = 7.4 * (a.size + b.size), d = Math.hypot(dx, dy) || 1;
-      if (d >= room || Math.abs(a.up - b.up) > 9 || a.fall || b.fall || a.rescue || b.rescue) continue;
+      if (d >= room || Math.abs(a.up - b.up) > 9 || a.fall || b.fall || a.rescue || b.rescue || !level2(a, b)) continue;
       if (tough(a) !== tough(b)) { const [by, k] = tough(a) ? [a, b] : [b, a]; spinOut(k, FIRE, by.herd > 0 ? 'herdhit' : 'bellhit', by); } // a golden bell or a herd bowls others over
       // Heavy cows shove light ones
       const nx = dx / d, ny = dy / d, heavy = tough(a) === tough(b) ? a.weight / (a.weight + b.weight) : tough(a) ? 0.95 : 0.05, over = room - d;
@@ -701,11 +742,12 @@ export const mount = async (section) => {
     let lane = k.lane + Math.sin(k.wander) * 14;
     const cos = Math.cos(k.angle), sin = Math.sin(k.angle);
     for (const o of field) { // go around anyone close in front
-      if (o === k) continue;
+      if (o === k || !level2(o, k)) continue;
       const dx = o.x - k.x, dy = o.y - k.y, front = dx * cos + dy * sin, side = dy * cos - dx * sin;
       if (front > 4 && front < 60 && Math.abs(side) < 18 && speedOf(o) < going + 15) lane += (side > 0 ? -1 : 1) * 26 * (1 - front / 70);
     }
     for (const s of [...spills, ...track.slicks || [], ...(track.vents || []).filter(ventOn)]) { // and around spills and steam, if they notice in time
+      if (!level2(s, k)) continue;
       const dx = s.x - k.x, dy = s.y - k.y, front = dx * cos + dy * sin, side = dy * cos - dx * sin;
       if (front > 0 && front < 40 + 60 * level.engine && Math.abs(side) < 20) lane += (side > 0 ? -1 : 1) * 24;
     }
@@ -1106,7 +1148,7 @@ export const mount = async (section) => {
       moveItems(dt);
       // A blast of steam throws karts into the air
       for (const v of track.vents || []) { const on = ventOn(v); if (on && !v.was) hear('vent', v, 360); v.was = on; }
-      for (const v of track.vents || []) if (ventOn(v)) for (const k of field) if (k.up === 0 && !tough(k) && Math.hypot(k.x - v.x, k.y - v.y) < v.r + 2) { hear('launch', k, 260); Object.assign(k, { up: 0.01, rise: 135, vx: k.vx * 0.86, vy: k.vy * 0.86, drift: 0 }); }
+      for (const v of track.vents || []) if (ventOn(v)) for (const k of field) if (k.up === 0 && !k.low && !tough(k) && Math.hypot(k.x - v.x, k.y - v.y) < v.r + 2) { hear('launch', k, 260); Object.assign(k, { up: 0.01, rise: 135, vx: k.vx * 0.86, vy: k.vy * 0.86, drift: 0 }); }
       if (mode === 'title') rank();
     }
     if (mode === 'race' || mode === 'finish') {
@@ -1126,7 +1168,7 @@ export const mount = async (section) => {
       }
     }
     if (news && (news.age += dt) > 1.8) news = null;
-    for (const b of bits) { b.x += b.vx * dt; b.y += b.vy * dt; if (!b.light) b.rise -= 90 * dt; b.up = Math.max(0, b.up + b.rise * dt); b.life -= dt; }
+    for (const b of bits) { if (b.z === undefined) settle(b, you.low); b.x += b.vx * dt; b.y += b.vy * dt; if (!b.light) b.rise -= 90 * dt; b.up = Math.max(0, b.up + b.rise * dt); b.life -= dt; }
     bits = bits.filter((b) => b.life > 0);
     // Smoke from the grill, and steam from the streets
     const close = ({ x, y }) => Math.hypot(x - camera.x, y - camera.y) < 1000;
@@ -1140,17 +1182,19 @@ export const mount = async (section) => {
     camera.angle = mode === 'title' && clock < 0.1 ? look : turnTo(camera.angle + turnTo(look - camera.angle) * (1 - Math.exp(-dt * (mode === 'finish' ? 2.2 : you.drift ? 4.5 : 7))));
     camera.x = you.x - Math.cos(camera.angle) * BEHIND;
     camera.y = you.y - Math.sin(camera.angle) * BEHIND;
+    dip();
   };
+
 
   // ---- Drawing ----
   const spaceTurn = () => (((camera.angle / TAU * AROUND - W / 2) % AROUND) + AROUND) % AROUND | 0; // the part of the horizon at the left of the screen
   const drawFloor = (cos, sin) => {
-    const rows = H - horizon, half = W / 2, { ground } = track, space = track.space?.pixels, turn = spaceTurn();
+    const rows = H - horizon - Math.min(0, tilt), half = W / 2, { ground } = track, space = track.space?.pixels, turn = spaceTurn();
     for (let row = 0; row < rows; row++) {
-      const far = EYE * LENS / (row + 0.5), wide = far / LENS; // distance, and farm units per pixel
+      const far = eye * LENS / (row + 0.5), wide = far / LENS; // distance, and farm units per pixel
       // Which copy of the painting suits this distance
       let level = 0;
-      for (let grain = Math.max(wide, far * wide / EYE * 0.3) / track.unit; grain > 1.4 && level < ground.length - 1; grain /= 2) level++;
+      for (let grain = Math.max(wide, far * wide / eye * 0.3) / track.unit; grain > 1.4 && level < ground.length - 1; grain /= 2) level++;
       const { map, size, beyond } = ground[level], shrink = 1 / (1 << level) / track.unit;
       let x = (camera.x + cos * far + sin * (half - 0.5) * wide) * shrink, y = (camera.y + sin * far - cos * (half - 0.5) * wide) * shrink;
       const dx = -sin * wide * shrink, dy = cos * wide * shrink, across = 128 >> level, tile = across - 1; // past the edge: a square that repeats
@@ -1161,7 +1205,7 @@ export const mount = async (section) => {
         if (space && !floorPixels[k]) floorPixels[k] = space[(SPACE / 2 + row) * AROUND + (turn + k - row * W) % AROUND]; // a hole: stars show through
       }
     }
-    pen.putImageData(floor, 0, horizon);
+    pen.putImageData(floor, 0, horizon + tilt);
   };
   const drawSprite = (name, frame, x, y, zoom, lift = 0) => { // zoom = screen pixels per picture pixel
     const { sizes, sheet: from = 'main' } = SPRITES[name];
@@ -1177,9 +1221,9 @@ export const mount = async (section) => {
   const flashing = () => (calm ? 1 : Math.floor(beat * 6) % 3); // which of three arrows is lit
   let strips = new Float32Array(6 * 16384), used = 0;
   const roofs = new Float32Array(1024), depths = new Float32Array(1024); // the top of the nearest wall so far in each column, and how near it is
-  const planWall = ([ax, az, bx, bz], { arts, dark, frames, hole, high, tall: whole = high }, far) => {
+  const planWall = ([ax, az, bx, bz], { arts, dark, frames, hole, high, part = 1, tall: whole = high }, far) => {
     const start = used, near = 14, half = W / 2, size = far < 620 ? 0 : far < 1300 ? 1 : 2, art = (storm.open && (frames ? frames[flashing()] : dark) || arts)[size], show = art.height * high / whole; // (only the bottom of a picture made for taller walls)
-    let u1 = 0, u2 = art.width;
+    let u1 = 0, u2 = art.width * part;
     if (az < near) { const t = (near - az) / (bz - az); ax += (bx - ax) * t; u1 = u2 * t; az = near; }
     if (bz < near) { const t = (near - bz) / (az - bz); bx += (ax - bx) * t; u2 += (u1 - u2) * t; bz = near; }
     let a = { x: half + ax * LENS / az, i: 1 / az, u: u1 }, b = { x: half + bx * LENS / bz, i: 1 / bz, u: u2 };
@@ -1187,12 +1231,12 @@ export const mount = async (section) => {
     const wide = b.x - a.x || 1, to = Math.min(W, Math.ceil(b.x));
     for (let x = Math.max(0, Math.floor(a.x)); x < to; x++) {
       const t = clamp((x + 0.5 - a.x) / wide, 0, 1), i = a.i + (b.i - a.i) * t, u = (a.u * a.i + (b.u * b.i - a.u * a.i) * t) / i;
-      let top = Math.round(horizon + (EYE - high) * i * LENS), from = art.height - show, rows = show;
-      let foot = Math.round(horizon + EYE * i * LENS);
+      let top = Math.round(horizon + (eye - high) * i * LENS), from = art.height - show, rows = show;
+      let foot = Math.round(horizon + eye * i * LENS);
       const tall = foot - top, roof = roofs[x], hidden = depths[x] > i;
       if (hidden && top >= roof) continue;
       if (hole) { /* see-through, so it hides nothing */ } else if (!hidden) { depths[x] = i; roofs[x] = Math.min(roof, top); } else roofs[x] = top;
-      if (top < -tall * 0.1) { const skip = Math.floor(-top / tall * rows); from += skip; rows -= skip; top += Math.round(skip / show * tall); } // (skip what's above the screen)
+      if (top < -tall * 0.1 - TILT) { const skip = Math.floor((-top - TILT) / tall * rows); from += skip; rows -= skip; top += Math.round(skip / show * tall); } // (skip what's above the screen)
       if (hidden && roof < foot) { const keep = Math.ceil((roof - top) / (foot - top) * rows); if (keep < 1) continue; foot = top + Math.round((foot - top) * keep / rows); rows = keep; }
       if (used + 6 > strips.length) break;
       strips[used++] = clamp(Math.floor(u), 0, art.width - 1); strips[used++] = from; strips[used++] = rows; strips[used++] = x; strips[used++] = top; strips[used++] = foot - top;
@@ -1252,7 +1296,7 @@ export const mount = async (section) => {
     const { art, brush, pixels, map } = roofArt, middle = (x1 + x2) / 2;
     map.fill(0);
     for (let row = 0; row < horizon; row++) {
-      const far = (high - EYE) * LENS / (horizon - row - 0.5), wide = far / LENS;
+      const far = (high - eye) * LENS / (horizon - row - 0.5), wide = far / LENS;
       if (far > 1700) break;
       let x = camera.x + cos * far + sin * (half - 0.5) * wide, y = camera.y + sin * far - cos * (half - 0.5) * wide;
       for (let k = row * W, end = k + W; k < end; k++, x -= sin * wide, y += cos * wide) {
@@ -1264,6 +1308,136 @@ export const mount = async (section) => {
     brush.putImageData(pixels, 0, 0);
     pen.drawImage(art, 0, 0);
   };
+  // The tunnel under the street. For every column of the screen, a line of sight goes from
+  // piece to piece of it until it meets a wall, painting the road, ceiling and walls it passes
+  // on the way. "sights" remembers how much could be seen at each step, for what's down there
+  const STEPS = 64;
+  let dug = null, sights = null;
+  const lintel = (() => { // over the way in: lit letters on a dark board
+    const [art, brush] = newCanvas(82, 11);
+    brush.fillStyle = '#343a50'; brush.fillRect(0, 0, 82, 11); brush.fillStyle = '#4c5268'; brush.fillRect(0, 0, 82, 1);
+    brush.fillStyle = '#080a14'; brush.fillRect(2, 1, 78, 9);
+    brush.fillStyle = '#f0c058'; [...'COW CROSSING'].forEach((ch, k) => (LETTERS[ch] || []).forEach((bits2, x) => { for (let y = 0; y < 7; y++) if (bits2 >> y & 1) brush.fillRect(5 + k * 6 + x, 2 + y, 1, 1); }));
+    return new Uint32Array(brush.getImageData(0, 0, 82, 11).data.buffer);
+  })();
+  const lookDown = (cos, sin) => { // true if there's nothing but tunnel to see
+    const T = track.tunnel, { ribs, art } = T, last = ribs.length - 1, half = W / 2, tallest = H + TILT * 2;
+    if (!dug || dug.pixels.width !== W || dug.pixels.height !== tallest) {
+      const [canvas2, brush] = newCanvas(W, tallest), pixels = new ImageData(W, tallest);
+      dug = { canvas: canvas2, brush, pixels, map: new Uint32Array(pixels.data.buffer), any: false };
+      sights = { far: new Float32Array(W * STEPS), top: new Int16Array(W * STEPS), foot: new Int16Array(W * STEPS), count: new Uint8Array(W) };
+    }
+    const { map } = dug;
+    if (dug.any) map.fill(0);
+    dug.any = false; sights.count.fill(0);
+    const from = ribs[0], to = ribs[last];
+    if (!camera.low && Math.min(Math.hypot(from.ax - camera.x, from.ay - camera.y), Math.hypot(to.ax - camera.x, to.ay - camera.y)) > 1900) return false;
+    // Everything as the camera sees it: how far to the side, and how far away
+    for (const r of ribs) for (const [x, y, s, f] of [['ax', 'ay', 'as', 'af'], ['bx', 'by', 'bs', 'bf']]) { const dx = r[x] - camera.x, dy = r[y] - camera.y; r[s] = dy * cos - dx * sin; r[f] = dx * cos + dy * sin; }
+    const starts = [];
+    let inside = -1;
+    if (camera.low) inside = clamp(Math.floor((camera.at - T.down) / PIECE), 0, last - 1);
+    else for (let j = 0; j < last; j++) { // ways in from the street: over the sides of a ramp, or its ends
+      const r = ribs[j], q = ribs[j + 1];
+      if (r.roofed) continue;
+      const edge = (s1, f1, s2, f2, id) => { if (Math.max(f1, f2) > 2 && s1 * f2 - s2 * f1 > 0) starts.push([s1, f1, s2, f2, j, id]); }; // (only those facing this way)
+      edge(r.as, r.af, q.as, q.af, 0); edge(q.bs, q.bf, r.bs, r.bf, 1);
+      if (!j || ribs[j - 1].roofed) edge(r.bs, r.bf, r.as, r.af, 2);
+      if (j === last - 1 || q.roofed) edge(q.as, q.af, q.bs, q.bf, 3);
+    }
+    if (inside < 0 && !starts.length) return false;
+    const high2 = horizon + TILT, roofZ = -T.deep + T.high; // (row 0 of the picture is TILT rows above the screen)
+    let open = false;
+    for (let c = 0; c < W; c++) {
+      const m = (c + 0.5 - half) / LENS;
+      // Where a line from a to b is met: how far away, and how much of the way along it
+      let hit = 0;
+      const meet = (s1, f1, s2, f2) => { const ds = s2 - s1, df = f2 - f1, below = ds - m * df; if (Math.abs(below) < 1e-6) return -1; hit = (m * f1 - s1) / below; return hit < -0.002 || hit > 1.002 ? -1 : f1 + df * hit; };
+      let j = inside, came = -1, f0 = 0.5, u0, v0, z0, top = 0, foot = tallest;
+      if (j >= 0) {
+        const at = (camera.at - T.down) / PIECE;
+        z0 = track.sink(camera.at); v0 = at; u0 = clamp(0.5 + track.across(Math.round(camera.at) % N, camera.x, camera.y) / T.wall / 2, 0, 1);
+      } else {
+        let best = 1e9, found = null, part = 0;
+        for (const e of starts) { const f = meet(e[0], e[1], e[2], e[3]); if (f > 2 && f < best) { best = f; found = e; part = hit; } }
+        if (!found) { open = true; continue; }
+        j = found[4]; came = found[5]; f0 = best;
+        [u0, v0] = came === 0 ? [0, j + part] : came === 1 ? [1, j + 1 - part] : came === 2 ? [1 - part, j] : [part, j + 1];
+        z0 = ribs[j].z + (ribs[j + 1].z - ribs[j].z) * (v0 - j);
+        foot = Math.min(foot, Math.ceil(high2 + eye * LENS / f0));
+      }
+      for (let n = 0; n < STEPS; n++) {
+        const r = ribs[j], q = ribs[j + 1], { roofed } = r;
+        let f1 = 1e9, out = -1, part = 0;
+        for (let id = 0; id < 4; id++) if (id !== came) {
+          const f = id === 0 ? meet(r.as, r.af, q.as, q.af) : id === 1 ? meet(r.bs, r.bf, q.bs, q.bf) : id === 2 ? meet(r.as, r.af, r.bs, r.bf) : meet(q.as, q.af, q.bs, q.bf);
+          if (f > f0 - 0.01 && f < f1) { f1 = f; out = id; part = hit; }
+        }
+        if (out < 0) { open = true; break; }
+        f1 = Math.max(f1, f0 + 0.01);
+        const u1 = out < 2 ? out : part, v1 = out < 2 ? j + part : out === 2 ? j : j + 1, z1 = r.z + (q.z - r.z) * (v1 - j);
+        const s = c * STEPS + n;
+        sights.far[s] = f1; sights.top[s] = top; sights.foot[s] = foot; sights.count[c] = n + 1;
+        // The road
+        const seenFoot = Math.max(top, Math.ceil(high2 + (eye - z1) * LENS / f1 - 0.5)), slope = (z1 - z0) / (f1 - f0), du = (u1 - u0) / (f1 - f0), dv = (v1 - v0) / (f1 - f0);
+        for (let y = seenFoot; y < foot; y++) {
+          const f = clamp((eye - z0 + slope * f0) / ((y + 0.5 - high2) / LENS + slope), f0, f1), grain = f * f / (LENS * EYE * 3), { map: paint, w, h } = art.floor[grain > 4 ? 3 : grain > 2 ? 2 : grain > 1 ? 1 : 0];
+          map[y * W + c] = paint[Math.min(h - 1, (u0 + (f - f0) * du) * h | 0) * w + Math.min(w - 1, (v0 + (f - f0) * dv) / last * w | 0)];
+        }
+        foot = Math.min(foot, seenFoot);
+        const size = f1 > 1100 ? 3 : f1 > 560 ? 2 : f1 > 280 ? 1 : 0;
+        if (roofed) {
+          const under = Math.min(foot, Math.ceil(high2 + (eye - roofZ) * LENS / f1 - 0.5));
+          for (let y = top; y < under; y++) {
+            const f = clamp((roofZ - eye) * LENS / (high2 - y - 0.5), f0, f1), { map: paint, w, h } = art.roof[size];
+            map[y * W + c] = paint[Math.min(h - 1, (u0 + (f - f0) * du) * h | 0) * w + Math.min(w - 1, (v0 + (f - f0) * dv) / last * w | 0)];
+          }
+          top = Math.max(top, under);
+        }
+        if (top >= foot) break;
+        if (out < 2) { // a wall. On a ramp it only goes up to the street
+          const rim = roofed ? top : Math.max(top, Math.ceil(high2 + eye * LENS / f1 - 0.5)), { map: paint, w, h } = (out ? art.right : art.left)[size], x = Math.min(w - 1, v1 / last * w | 0);
+          for (let y = rim; y < foot; y++) map[y * W + c] = paint[clamp(((y + 0.5 - high2) / LENS * f1 - eye) / T.deep * h | 0, 0, h - 1) * w + x];
+          if (rim > top) open = true;
+          break;
+        }
+        const next = out === 2 ? j - 1 : j + 1;
+        if (next < 0 || next >= last) { open = true; break; }
+        if (!roofed && ribs[next].roofed) { // the way in, with its sign over it
+          const rim = Math.max(top, Math.ceil(high2 + eye * LENS / f1 - 0.5)), under = Math.min(foot, Math.ceil(high2 + (eye - roofZ) * LENS / f1 - 0.5)), x = clamp((out === 3 ? u1 : 1 - u1) * 82 | 0, 0, 81);
+          for (let y = rim; y < under; y++) map[y * W + c] = lintel[clamp(((y + 0.5 - high2) / LENS * f1 - eye) / (T.deep - T.high) * 11 | 0, 0, 10) * 82 + x];
+          if (rim > top) open = true;
+          top = Math.max(top, under);
+          if (top >= foot) break;
+        }
+        came = out === 2 ? 3 : 2; j = next; f0 = f1; u0 = u1; v0 = v1; z0 = z1;
+      }
+    }
+    dug.any = true;
+    dug.brush.putImageData(dug.pixels, 0, 0);
+    return inside >= 0 && !open;
+  };
+  const drawDug = () => { if (dug?.any) pen.drawImage(dug.canvas, 0, -TILT); };
+  // How much of something down there can be seen from here: a step in "sights", or -1
+  const sightOf = (c, far) => {
+    const count = sights.count[c], s = c * STEPS;
+    for (let n = 0; n < count; n++) if (sights.far[s + n] >= far - 14) return s + n;
+    return -1;
+  };
+  const seen = (x, far) => { const c = Math.round(x); return Boolean(dug?.any) && c >= 0 && c < W && sightOf(c, far) >= 0; };
+  const peek = (x, far) => { // keeps to that part from now on (until pen.restore). false = it's all hidden
+    if (!dug?.any) return false;
+    const wide = 70 * LENS / far, from = Math.max(0, Math.floor(x - wide)), to = Math.min(W, Math.ceil(x + wide));
+    let run = from, top = 0, foot = 0, some = false;
+    for (let c = from; c <= to; c++) {
+      const s = c < to ? sightOf(c, far) : -1, a = s < 0 ? 0 : sights.top[s], b = s < 0 ? 0 : sights.foot[s];
+      if (a === top && b === foot && c < to) continue;
+      if (foot > top) { if (!some) { pen.save(); pen.beginPath(); some = true; } pen.rect(run, top - TILT, c - run, foot - top); }
+      run = c; top = a; foot = b;
+    }
+    if (some) pen.clip();
+    return some;
+  };
   // Darkness over everything, with the lights cut out of it
   let night = null;
   const drawNight = (see) => {
@@ -1273,6 +1447,7 @@ export const mount = async (section) => {
     const [art, brush] = night, half = W / 2;
     brush.globalCompositeOperation = 'source-over'; brush.clearRect(0, 0, W, H);
     brush.fillStyle = `rgb(5 6 16 / ${deep.toFixed(2)})`; brush.fillRect(0, 0, W, H);
+    brush.setTransform(1, 0, 0, 1, 0, tilt);
     brush.globalCompositeOperation = 'destination-out';
     const glow = (x, y, wide, high, strong) => { // in three steps, brightest in the middle
       for (const size of [1, 0.72, 0.45]) {
@@ -1286,7 +1461,7 @@ export const mount = async (section) => {
     if (mode !== 'finish') for (const [reach, spread, strong] of [[1300, 0.62, 0.42], [760, 0.48, 0.42], [420, 0.36, 0.42]]) {
       brush.fillStyle = `rgb(0 0 0 / ${strong})`;
       const top = reach > 1000 ? 44 : reach > 500 ? 26 : 12;
-      for (let y = horizon - top; y < H; y++) {
+      for (let y = horizon - top; y < H + TILT; y++) {
         const far = y > horizon ? Math.min(reach, EYE * LENS / (y - horizon + 0.5)) : reach;
         if (far < BEHIND + 4) break;
         const w = LENS * (9 + spread * (far - BEHIND)) / far * (y < horizon ? Math.sqrt(1 - ((horizon - y) / top) ** 2) : 1), x = half + turn * LENS * (far - BEHIND) / far;
@@ -1295,19 +1470,23 @@ export const mount = async (section) => {
       }
     }
     // Everything else that shines, unless there's a building in the way
-    const shine = (x, y, up, wide, high, strong) => {
+    const shine = (x, y, up, wide, high, strong, { low, z = 0 } = {}) => {
       const [side, far] = see(x, y), near = LENS / far, at = half + side * near;
-      if (far < 24 || far > 1500 || at < -60 || at > W + 60 || depths[clamp(Math.round(at), 0, W - 1)] > 1 / far + 0.0002) return;
-      glow(at, horizon + (EYE - up) * near, wide * near, high * near, strong);
+      if (low ? !seen(at, far) : camera.roofed) return;
+      up += z;
+      if (far < 24 || far > 1500 || at < -60 || at > W + 60 || (!low && depths[clamp(Math.round(at), 0, W - 1)] > 1 / far + 0.0002)) return;
+      glow(at, horizon + (eye - up) * near, wide * near, high * near, strong);
     };
     for (const k of field) {
-      shine(k.x, k.y, 10, k === you ? 30 : 20, k === you ? 24 : 16, 0.42);
-      if (k !== you) shine(k.x + Math.cos(k.angle) * 50, k.y + Math.sin(k.angle) * 50, 0, 36, 13, 0.4);
+      shine(k.x, k.y, 10, k === you ? 30 : 20, k === you ? 24 : 16, 0.42, k);
+      if (k !== you) shine(k.x + Math.cos(k.angle) * 50, k.y + Math.sin(k.angle) * 50, 0, 36, 13, 0.4, k);
     }
-    for (const b of boxes) if (b.gone <= 0) shine(b.x, b.y, 9, 15, 15, 0.45);
+    for (const b of boxes) if (b.gone <= 0) shine(b.x, b.y, 9, 15, 15, 0.45, b);
     for (const t of track.things) if (t.name.startsWith('arrow') && (t.open || Math.sin(beat * 9 + t.x) + Math.sin(beat * 23 + t.y) > -0.9)) shine(t.x, t.y, 60, 46, 34, 0.5);
+    // The tunnel's emergency lights
+    for (const l of track.tunnel?.beacons || []) shine(l.x, l.y, 70, 16, 9, 0.5, l);
     // Light pours out of the locker's doors
-    for (const d of track.doors) {
+    if (!camera.low) for (const d of track.doors) {
       const [ax, az] = see(d.x1, d.y), [bx, bz] = see(d.x2, d.y), facing = (camera.y - d.y) * d.n > 0;
       if (facing) shine((d.x1 + d.x2) / 2, d.y + d.n * 46, 0, 110, 40, 0.45);
       if (!facing || Math.min(az, bz) < 14) continue;
@@ -1316,14 +1495,15 @@ export const mount = async (section) => {
       for (let x = from; x < to; x++) {
         const near = (1 / az + (1 / bz - 1 / az) * clamp((x - x1) / (x2 - x1 || 1), 0, 1));
         if (depths[x] > near + 0.0002) continue;
-        const top = Math.round(horizon + (EYE - d.high) * near * LENS); brush.fillRect(x, top, 1, Math.round(horizon + EYE * near * LENS) - top);
+        const top = Math.round(horizon + (eye - d.high) * near * LENS); brush.fillRect(x, top, 1, Math.round(horizon + eye * near * LENS) - top);
       }
     }
-    pen.drawImage(art, 0, 0);
+    brush.setTransform(1, 0, 0, 1, 0, 0);
+    pen.drawImage(art, 0, -tilt);
     // Headlights and lightning brighten what they fall on
     pen.globalCompositeOperation = 'lighter';
     pen.fillStyle = `rgb(34 30 20 / ${(storm.dark * (1 - storm.inside)).toFixed(2)})`; for (const [x, y, w] of beam) pen.fillRect(x, y, w, 1);
-    if (storm.flash > 0.03) { pen.fillStyle = `rgb(44 54 92 / ${(storm.flash * (1 - storm.inside)).toFixed(2)})`; pen.fillRect(0, 0, W, H); }
+    if (storm.flash > 0.03 && !camera.roofed) { pen.fillStyle = `rgb(44 54 92 / ${(storm.flash * (1 - storm.inside)).toFixed(2)})`; pen.fillRect(0, -tilt, W, H); }
     pen.globalCompositeOperation = 'source-over';
   };
   // The light under a UFO, y1 down to y2
@@ -1386,7 +1566,7 @@ export const mount = async (section) => {
         let line = null;
         if (x < to) {
           const inv = (i1 + (i2 - i1) * clamp((x - x1) / (x2 - x1 || 1), 0, 1)) * LENS;
-          line = [Math.round(horizon + (EYE - high) * inv), Math.max(1, Math.round(2.6 * inv))];
+          line = [Math.round(horizon + (eye - high) * inv), Math.max(1, Math.round(2.6 * inv))];
         }
         if (last && (!line || line[0] !== last[0] || line[1] !== last[1])) {
           const [y, h] = last;
@@ -1399,7 +1579,7 @@ export const mount = async (section) => {
       }
     }
     if (pz < near) return;
-    const inv = LENS / pz, x = Math.round(half + px * inv), top = Math.round(horizon + (EYE - 15) * inv), foot = Math.round(horizon + EYE * inv), w = Math.max(1, Math.round(3 * inv));
+    const inv = LENS / pz, x = Math.round(half + px * inv), top = Math.round(horizon + (eye - 15) * inv), foot = Math.round(horizon + eye * inv), w = Math.max(1, Math.round(3 * inv));
     if (w > 1) { pen.fillStyle = track.rails[0]; pen.fillRect(x - 1, top - 1, w + 2, foot - top + 1); }
     pen.fillStyle = track.rails[1]; pen.fillRect(x, top, w, foot - top);
     if (w > 2) { pen.fillStyle = track.rails[2]; pen.fillRect(x + w - 1, top, 1, foot - top); }
@@ -1417,7 +1597,7 @@ export const mount = async (section) => {
   const drawGate = ([[ax, az], [bx, bz]]) => {
     const near = 14, half = W / 2, post = (x, z) => {
       if (z < near) return;
-      const inv = LENS / z, sx = Math.round(half + x * inv), top = Math.round(horizon + (EYE - 62) * inv), foot = Math.round(horizon + EYE * inv), w = Math.max(1, Math.round(3.4 * inv)), band = Math.max(1, Math.round(6 * inv));
+      const inv = LENS / z, sx = Math.round(half + x * inv), top = Math.round(horizon + (eye - 62) * inv), foot = Math.round(horizon + eye * inv), w = Math.max(1, Math.round(3.4 * inv)), band = Math.max(1, Math.round(6 * inv));
       pen.fillStyle = '#180c1c'; pen.fillRect(sx - (w >> 1) - 1, top - 1, w + 2, foot - top + 2);
       for (let y = top, k = 0; y < foot; y += band, k++) { pen.fillStyle = k % 2 ? '#f8f0e8' : '#d83028'; pen.fillRect(sx - (w >> 1), y, w, Math.min(band, foot - y)); }
     };
@@ -1429,7 +1609,7 @@ export const mount = async (section) => {
     if (a.x > b.x) { [a, b] = [b, a]; a.u = banner.width - a.u; b.u = banner.width - b.u; } // from behind, the words still read the right way
     for (let x = Math.max(0, Math.ceil(a.x)); x < Math.min(W, b.x); x++) {
       const t = (x - a.x) / (b.x - a.x || 1), i = a.i + (b.i - a.i) * t, u = (a.u * a.i + (b.u * b.i - a.u * a.i) * t) / i;
-      const top = Math.round(horizon + (EYE - 62) * i * LENS), foot = Math.round(horizon + (EYE - 47) * i * LENS);
+      const top = Math.round(horizon + (eye - 62) * i * LENS), foot = Math.round(horizon + (eye - 47) * i * LENS);
       pen.drawImage(banner, clamp(Math.floor(u), 0, banner.width - 1), 0, 1, banner.height, x, top, 1, Math.max(1, foot - top));
     }
   };
@@ -1486,12 +1666,12 @@ export const mount = async (section) => {
   const CRATER = [['#5878d0', 1.36], ['#f8f8f8', 1.28], ['#a8c8f0', 0.86], ['#5060b0', 0.76], ['#282860', 0.6]]; // splashed milk, the rim, and the hole
   const drawSpill = (s, far, side, layers = PUDDLE) => { // milk on the ground, row by row like the ground itself
     const grow = Math.min(1, 0.3 + s.age * 4), r = s.r * grow * Math.max(1, layers[0][1]);
-    const from = Math.max(horizon + 1, Math.floor(horizon + EYE * LENS / (far + r))), to = Math.min(H, Math.ceil(horizon + EYE * LENS / Math.max(8, far - r)));
+    const from = Math.max(horizon + 1, Math.floor(horizon + eye * LENS / (far + r))), to = Math.min(H + TILT, Math.ceil(horizon + eye * LENS / Math.max(8, far - r)));
     for (const [color, share] of layers) {
       const part = share / Math.max(1, layers[0][1]);
       pen.fillStyle = color;
       for (let y = from; y < to; y++) {
-        const z = EYE * LENS / (y + 0.5 - horizon), d = (z - far) / (r * part);
+        const z = eye * LENS / (y + 0.5 - horizon), d = (z - far) / (r * part);
         if (Math.abs(d) >= 1) continue;
         const w = Math.sqrt(1 - d * d) * r * part * (1 + 0.16 * Math.sin(d * 7 + s.seed)), scale2 = LENS / z;
         const x1 = Math.round(W / 2 + (side - w) * scale2), x2 = Math.round(W / 2 + (side + w * (1 + 0.12 * Math.cos(d * 9 + s.seed))) * scale2);
@@ -1504,7 +1684,7 @@ export const mount = async (section) => {
     const dots = (color, size) => {
       pen.fillStyle = color;
       if (far > 16) {
-        const x0 = W / 2 + side * LENS / far, y0 = horizon + (EYE - 16) * LENS / far, n = Math.min(400, Math.ceil(Math.max(Math.abs(x - x0), Math.abs(cy - y0))));
+        const x0 = W / 2 + side * LENS / far, y0 = horizon + (eye - 16) * LENS / far, n = Math.min(400, Math.ceil(Math.max(Math.abs(x - x0), Math.abs(cy - y0))));
         for (let k = 0; k <= n; k++) pen.fillRect(Math.round(x0 + (x - x0) * k / n - size / 2), Math.round(y0 + (cy - y0) * k / n + Math.sin(k / n * Math.PI) * 5 - size / 2), size, size);
       }
       for (let a = 0; a < TAU; a += 0.5 / loop) pen.fillRect(Math.round(x + Math.cos(a) * loop - size / 2), Math.round(cy + Math.sin(a) * loop * 0.4 + Math.cos(a + f.age * 18) * loop * 0.12 - size / 2), size, size);
@@ -1910,29 +2090,35 @@ export const mount = async (section) => {
     if (mode === 'loading') { spreadCloth(); if (cup) write(`RACE ${cup.race + 1} OF ${cup.tracks.length}`, W / 2, H / 2 - 30); write(TRACKS[heading].name, W / 2, H / 2 - 14, { size: 2, color: '#f8d838' }); return write('LOADING', W / 2, H / 2 + 12); }
     if (mode === 'standings' || mode === 'podium') { (mode === 'podium' ? drawPodium : drawStandings)(); for (const b of buttons()) drawButton(b); return; }
     const cos = Math.cos(camera.angle), sin = Math.sin(camera.angle);
-    // Sky, clouds and hills turn with the camera
-    if (!track.space) pen.drawImage(skyStrip[0], 0, 0, W, horizon);
-    const around = (art, y, drift) => {
-      let x = -Math.round((((camera.angle / TAU * AROUND + drift - W / 2) % AROUND) + AROUND) % AROUND);
-      for (; x < W; x += AROUND) pen.drawImage(art, x, y);
-    };
-    if (track.space) for (let x = -spaceTurn(); x < W; x += AROUND) pen.drawImage(track.space.canvas, x, horizon - SPACE / 2);
-    else {
-      around(track.clouds, horizon - 150 + Math.max(0, 110 - horizon) * 0.4 | 0, calm || track.still ? 0 : performance.now() / 700);
-      around(track.hills, horizon + 2 - track.hills.height, 0);
-      if (track.blackout) drawLightning();
+    const base = eye = EYE + (camera.z || 0), T = track.tunnel;
+    tilt = camera.tilt || 0;
+    const buried = T ? lookDown(cos, sin) : false; // (with nothing of the street in sight)
+    pen.setTransform(1, 0, 0, 1, 0, tilt);
+    if (!buried) {
+      // Sky, clouds and hills turn with the camera
+      if (!track.space) { if (tilt > 0) pen.drawImage(skyStrip[0], 0, 0, 1, 1, 0, -TILT, W, TILT); pen.drawImage(skyStrip[0], 0, 0, W, horizon); }
+      const around = (art, y, drift) => {
+        let x = -Math.round((((camera.angle / TAU * AROUND + drift - W / 2) % AROUND) + AROUND) % AROUND);
+        for (; x < W; x += AROUND) pen.drawImage(art, x, y);
+      };
+      if (track.space) for (let x = -spaceTurn(); x < W; x += AROUND) pen.drawImage(track.space.canvas, x, horizon - SPACE / 2);
+      else {
+        around(track.clouds, horizon - 150 + Math.max(0, 110 - horizon) * 0.4 | 0, calm || track.still ? 0 : performance.now() / 700);
+        around(track.hills, horizon + 2 - track.hills.height, 0);
+        if (track.blackout) drawLightning();
+      }
+      if (base > 1) drawFloor(cos, sin);
     }
-    drawFloor(cos, sin);
 
     // Everything standing up, far to near
     const list = [];
     const see = (x, y) => { const dx = x - camera.x, dy = y - camera.y; return [dy * cos - dx * sin, dx * cos + dy * sin]; }; // sideways, distance
-    for (const t of track.things) {
+    if (!buried) for (const t of track.things) {
       if (t.open && !storm.open) continue; // (only there once the shortcut is)
       const [side, far] = see(t.x, t.y);
       if (far > 30 && far < 1700 && Math.abs(side) < far * W / 2 / LENS + 110 * Math.max(1, t.scale)) list.push({ far, side, thing: t });
     }
-    for (const w of track.walls || []) {
+    if (!buried) for (const w of track.walls || []) {
       if (w.inside && !storm.open) continue;
       if ((camera.x - w.a[0]) * w.n[0] + (camera.y - w.a[1]) * w.n[1] <= 0) continue; // its back
       const [ax, az] = see(...w.a), [bx, bz] = see(...w.b);
@@ -1942,12 +2128,12 @@ export const mount = async (section) => {
       list.push({ far: w.inside ? Math.max(az, bz) : (az + bz) / 2, wall: [ax, az, bx, bz], building: w }); // (inside, karts are always in front of the walls)
     }
     // (the shortcut's ceiling goes over whatever's beyond the far door, and under everything nearer)
-    if (track.short && storm.open) { const { x1, x2, y1, y2 } = track.short, far = Math.max(...[[x1, y1], [x2, y1], [x1, y2], [x2, y2]].map((c) => see(...c)[1])); if (far > 0) list.push({ far: far + 1, ceiling: true }); }
+    if (track.short && storm.open && !buried) { const { x1, x2, y1, y2 } = track.short, far = Math.max(...[[x1, y1], [x2, y1], [x1, y2], [x2, y2]].map((c) => see(...c)[1])); if (far > 0) list.push({ far: far + 1, ceiling: true }); }
     if (track.walls) {
       used = 0; roofs.fill(H); depths.fill(0);
       for (const w of list.filter((o) => o.wall).sort((a, b) => a.far - b.far)) w.plan = planWall(w.wall, w.building, w.far);
     }
-    for (const f of track.fences) {
+    if (!buried) for (const f of track.fences) {
       const [ax, az] = see(f[0], f[1]), [bx, bz] = see(f[2], f[3]);
       if ((az < 14 && bz < 14) || az > 1500) continue;
       const edge = (z) => Math.max(z, 14) * W / 2 / LENS + 4;
@@ -1957,15 +2143,16 @@ export const mount = async (section) => {
     for (const k of field) {
       const [side, far] = see(k.x, k.y);
       if (far > 16) list.push({ far, side, kart: k });
-      if (far > 16 && k.rescue > 0) list.push({ far: far - 0.1, side, prop: { name: 'ufo', frame: Math.floor(clock * 9) % 3, scale: 0.5, lift: k.up + 30, beam: true } });
+      if (far > 16 && k.rescue > 0) list.push({ far: far - 0.1, side, prop: { name: 'ufo', frame: Math.floor(clock * 9) % 3, scale: 0.5, lift: k.up + 30, beam: true }, on: k });
     }
     const solid = ghost && mode !== 'title' ? haunt() : 0;
     if (solid) { // (it goes just behind you when you're side by side)
       const [side, far] = see(ghost.kart.x, ghost.kart.y);
       if (far > 16) list.push({ far: Math.abs(far - BEHIND) < 6 ? BEHIND + 6 : far, side, kart: ghost.kart, faint: solid * (far < BEHIND - 6 ? 0.3 : 0.5), real: far });
     }
-    for (const b of bits) { const [side, far] = see(b.x, b.y); if (far > 45) list.push({ far, side, bit: b }); }
-    for (const s of track.glints || []) if (storm.open ? s.open : !s.open) { const [side, far] = see(s.x, s.y); if (far > 40 && far < 1500) drawGlint(s, W / 2 + side * LENS / far, horizon + EYE * LENS / far, LENS / far); }
+    for (const b of bits) { const [side, far] = see(b.x, b.y); if (far > 45) list.push({ far, side, bit: b, on: b }); }
+    if (base > 1) for (const s of track.glints || []) if (storm.open ? s.open : !s.open) { const [side, far] = see(s.x, s.y); if (far > 40 && far < 1500) drawGlint(s, W / 2 + side * LENS / far, horizon + eye * LENS / far, LENS / far); }
+    if (T && !buried && base > 0) drawDug(); // (over the wet street, under everything standing on it)
     // The hands, what they're holding, and its shadow on the table
     const falling = (c, side, far, u) => { // a comet, u = how much of its fall is done
       const near = LENS / far, up = (1 - u) * 420;
@@ -1980,36 +2167,46 @@ export const mount = async (section) => {
         if (d.time >= DOWN) { if (far > 14 - d.r) drawSpill({ r: d.r, age: d.time - DOWN, seed: d.seed }, Math.max(far, 15), side, CRATER); return; }
         if (far < 24) return;
         const near = falling(d, side, far, d.time / DOWN);
-        drawShadow(W / 2 + side * near, horizon + EYE * near, d.r * near * (0.5 + 0.7 * d.time / DOWN)); // where it's going to land
+        drawShadow(W / 2 + side * near, horizon + eye * near, d.r * near * (0.5 + 0.7 * d.time / DOWN)); // where it's going to land
         return;
       }
       if (d.time < 0) return;
       const [side, far] = see(d.x, d.y), high = 300 * (1 - Math.min(1, d.time / DOWN)) ** 1.6, away = Math.max(0, d.time - DOWN - LET_GO) / AWAY;
       if (far < 24 || far > 1500) return;
       const near = LENS / far;
-      if (!d.gone) { drawShadow(W / 2 + side * near, horizon + EYE * near, d.r * near * (d.time < DOWN ? 0.6 + 0.7 * d.time / DOWN : 1.1)); list.push({ far, side, prop: { name: d.name, frame: 0, scale: d.scale, lift: high, still: true } }); }
+      if (!d.gone) { drawShadow(W / 2 + side * near, horizon + eye * near, d.r * near * (d.time < DOWN ? 0.6 + 0.7 * d.time / DOWN : 1.1)); list.push({ far, side, prop: { name: d.name, frame: 0, scale: d.scale, lift: high, still: true } }); }
       if (away < 1) list.push({ far: far - 0.5, side, prop: { name: `hand${k % 3}`, frame: d.time < DOWN ? 0 : 1, scale: 1.25, lift: high + d.grip + 380 * away ** 1.5, still: true, arm: true } });
     });
     // Items: spills lie flat, so they go under everything
-    for (const s of spills) { const [side, far] = see(s.x, s.y); if (far > 14 && far < 900) drawSpill(s, far, side); }
+    for (const s of spills) { const [side, far] = see(s.x, s.y); if (far > 14 && far < 900) { if (s.low) list.push({ far: far + s.r, side, milk: s, real: far }); else if (base > 1) drawSpill(s, far, side); } }
     const spinning = performance.now() / 1000;
-    for (const b of boxes) if (b.gone <= 0) { const [side, far] = see(b.x, b.y); if (far > 24 && far < 1300) list.push({ far, side, prop: { name: 'box', frame: calm ? 2 : Math.floor(spinning * 14) % 8, scale: 0.52, lift: 3 + Math.sin(spinning * 4 + b.x) * 1.5 } }); }
-    for (const f of flying) { const [side, far] = see(f.x, f.y); if (far > 16) list.push(f.kind === 'patty' ? { far, side, prop: { name: 'flying-patty', frame: Math.floor((f.age || 0) * 34) % 12, scale: 0.66, lift: 5 + Math.sin((f.age || 0) * 5), shadow: 8 } } : { far, side, rope: f }); }
-    for (const s of spills) { const [side, far] = see(s.x, s.y); if (far > 24 && far < 900) list.push({ far, side, prop: { name: 'item-milk', frame: 0, scale: 0.42, lift: 0 } }); }
+    for (const b of boxes) if (b.gone <= 0) { const [side, far] = see(b.x, b.y); if (far > 24 && far < 1300) list.push({ far, side, prop: { name: 'box', frame: calm ? 2 : Math.floor(spinning * 14) % 8, scale: 0.52, lift: 3 + Math.sin(spinning * 4 + b.x) * 1.5 }, on: b }); }
+    for (const f of flying) { const [side, far] = see(f.x, f.y); if (far > 16) list.push(f.kind === 'patty' ? { far, side, prop: { name: 'flying-patty', frame: Math.floor((f.age || 0) * 34) % 12, scale: 0.66, lift: 5 + Math.sin((f.age || 0) * 5), shadow: 8 }, on: f } : { far, side, rope: f, on: f }); }
+    for (const s of spills) { const [side, far] = see(s.x, s.y); if (far > 24 && far < 900) list.push({ far, side, prop: { name: 'item-milk', frame: 0, scale: 0.42, lift: 0 }, on: s }); }
     // A herd runs around whoever called it, brown and black-and-white cows in a checkerboard
     for (const k of field) if (k.herd > 0) for (const [front, wide, n] of [[20, -13, 0], [22, 12, 1], [2, -23, 2], [0, 23, 3], [-16, -15, 4], [-14, 17, 5]]) {
       const x = k.x + Math.cos(k.angle) * front - Math.sin(k.angle) * wide, y = k.y + Math.sin(k.angle) * front + Math.cos(k.angle) * wide, [side, far] = see(x, y);
-      if (far > 34) list.push({ far, side, prop: { name: [0, 3, 4].includes(n) ? 'cow2' : 'cow1', turn: k.angle - Math.atan2(y - camera.y, x - camera.x), scale: 0.42, lift: Math.abs(Math.sin(spinning * 13 + n * 1.3)) * 5, shadow: 9 } });
+      if (far > 34) list.push({ far, side, prop: { name: [0, 3, 4].includes(n) ? 'cow2' : 'cow1', turn: k.angle - Math.atan2(y - camera.y, x - camera.x), scale: 0.42, lift: Math.abs(Math.sin(spinning * 13 + n * 1.3)) * 5, shadow: 9 }, on: k });
     }
     const gate = track.gate.map((g) => see(g.x, g.y)), gateFar = (gate[0][1] + gate[1][1]) / 2;
     if (Math.max(gate[0][1], gate[1][1]) > 14 && gateFar < 1500) list.push({ far: gateFar, gate });
-    list.sort((a, b) => b.far - a.far);
-    for (const { far: depth, side, thing, fence: rail, plan, ceiling, gate: posts, kart, bit, prop, rope, faint, real: far = depth } of list) {
+    // Up on the street, whatever's down on the ramps is drawn in its place, with only the part
+    // that can be seen from here. From down there, the street comes first, then the tunnel
+    for (const o of list) { o.on ||= o.kart || o.milk; if (o.on && !o.on.low) o.on = null; }
+    list.sort((a, b) => (base > 0 ? 0 : Boolean(a.on) - Boolean(b.on)) || b.far - a.far);
+    let dug = base > 0, held = false;
+    if (buried) { drawDug(); dug = true; list.splice(0, list.length, ...list.filter((o) => o.on)); }
+    for (const { far: depth, side, thing, fence: rail, plan, ceiling, gate: posts, kart, bit, prop, rope, faint, milk, on, real: far = depth } of list) {
+      if (held) { pen.restore(); held = false; }
+      if (!dug && on) { drawDug(); dug = true; }
+      eye = base - (on ? on.z : 0);
+      if (on && kart !== you) { if (!peek(W / 2 + side * LENS / far, far)) continue; held = true; }
+      if (milk) { drawSpill(milk, far, side); continue; }
       if (posts) { drawGate(posts); continue; }
       if (rail) { drawFence(rail); continue; }
       if (plan) { drawWall(plan); continue; }
       if (ceiling) { drawCeiling(cos, sin); continue; }
-      const near = LENS / far, x = W / 2 + side * near, y = horizon + EYE * near;
+      const near = LENS / far, x = W / 2 + side * near, y = horizon + eye * near;
       if (prop) {
         if (prop.beam) drawBeam(x, y - (prop.lift + 4) * near, y - (prop.lift - 26) * near, 15 * near);
         else if (!prop.still && (prop.shadow || prop.lift)) drawShadow(x, y - 1, (prop.shadow || 6) * near);
@@ -2055,7 +2252,12 @@ export const mount = async (section) => {
       }
     }
 
-    if (track.rain && storm.inside < 0.5) drawRain();
+    if (held) pen.restore();
+    if (T && !dug) drawDug();
+    eye = base;
+    pen.setTransform(1, 0, 0, 1, 0, 0);
+    if (track.rain && storm.inside < 0.5 && !camera.roofed) drawRain();
+    pen.setTransform(1, 0, 0, 1, 0, tilt);
     if (storm.dark) {
       drawNight(see);
       // The signs that still work go on top of the dark
@@ -2063,6 +2265,7 @@ export const mount = async (section) => {
       for (const { building, plan } of list) if (building?.litFrames && camera.y > building.litPast) drawWall({ ...plan, art: building.litFrames[flashing()][plan.size] });
     }
 
+    pen.setTransform(1, 0, 0, 1, 0, 0);
     // Words and buttons
     if ((you.boost > 0 || you.herd > 0) && mode === 'race' && !calm) drawStreaks(Math.min(1, Math.max(you.boost, you.herd) * 3));
     if (mode === 'race' || mode === 'ready' || mode === 'paused') { if (field.length > 1) { drawPlace(); drawSlot(); } else drawClock(); if (settings.map) drawMap(); }
@@ -2122,10 +2325,11 @@ export const mount = async (section) => {
         const was = EYE, p = track.beside(at, side), angle = track.path[Math.round(at) % N].angle + turn;
         [W, H, horizon, EYE] = [w, h, sky, eye];
         Object.assign(canvas, { width: W, height: H }); pen.imageSmoothingEnabled = false;
-        floor = new ImageData(W, H - horizon); floorPixels = new Uint32Array(floor.data.buffer); paintSky();
-        Object.assign(camera, { angle, x: p.x, y: p.y }); bits = []; spills = []; flying = []; shower = []; mode = 'view';
+        floor = new ImageData(W, H - horizon + TILT); floorPixels = new Uint32Array(floor.data.buffer); paintSky();
+        Object.assign(camera, { angle, x: p.x, y: p.y, at, low: track.isLow(p.x, p.y, track.roofed(at)), roofed: track.roofed(at), z: track.sink(at), tilt: 0 }); bits = []; spills = []; flying = []; shower = []; mode = 'view';
         const spot = (far, across) => ({ x: p.x + Math.cos(angle) * far - Math.sin(angle) * across, y: p.y + Math.sin(angle) * far + Math.cos(angle) * across });
         field = cast.map(({ cow, kart, far, across = 0, face = 0, ...rest }, k) => ({ ...karts[k], cow, kart, size: RACERS.find((r) => r.file === cow).size, vx: 99, vy: 0, up: 0, spin: 0, safe: 0, bell: 0, herd: 0, fall: 0, rescue: 0, boost: 0, steer: 0, drift: 0, onRoad: true, ...spot(far, across), angle: angle + Math.PI + face, ...rest }));
+        for (const k of field) settle(k, camera.roofed);
         set?.({ spot, bits, shower, storm, track });
         draw();
         const image = pen.getImageData(0, 0, W, H);
