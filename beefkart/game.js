@@ -6,10 +6,10 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=59';
-import { createSound } from './sound.js?v=59';
-import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, putBack, randomFrom, turnTo } from './tracks.js?v=59';
-const VERSION = '?v=59'; // raise all six (here, the three lines above, sound.js and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=60';
+import { createSound } from './sound.js?v=60';
+import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, putBack, randomFrom, turnTo } from './tracks.js?v=60';
+const VERSION = '?v=60'; // raise all six (here, the three lines above, sound.js and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -169,12 +169,14 @@ export const mount = async (section) => {
   const serve = (dt) => {
     streaks(dt);
     if (!track.drops) return;
-    if (mode === 'race' && you.lap === LAPS) storm.open = true;
+    // (the meatballs are aimed at whoever's in front, wherever you are. The hands set the table for you)
+    const first = track.space ? field.reduce((a, b) => (b.at > a.at ? b : a)) : you;
+    if (mode === 'race' && (track.space ? lapOf(first) : you.lap) >= LAPS) storm.open = true;
     if (!storm.open) return;
-    const come = N * (LAPS - 1) - topSpeed / STEP * (track.space ? 2.9 : 2.4); // each one starts down when you're this far from it
+    const come = N * (LAPS - 1) - topSpeed / STEP * (track.space ? 2.9 : 2.4); // each one starts down when they're this far from it
     for (const d of track.drops) {
       if (d.time < 0) {
-        if (you.at < come + d.at || you.done) continue;
+        if (first.at < come + d.at || (first === you && you.done)) continue;
         d.time = 0;
         if (d.comet) d.missed = field.filter((k) => k !== you && Math.random() < 0.13); // (now and then someone isn't looking)
         if (d === track.drops[0]) tap(d.comet ? 'shower' : 'dinner');
@@ -191,6 +193,41 @@ export const mount = async (section) => {
         for (const k of field) if (Math.hypot(k.x - d.x, k.y - d.y) < d.r + 4) { if (tough(k)) knock(d, k); else spinOut(k, track.dust, 'crash'); }
       }
     }
+  };
+  // The two UFOs over Milky Way Raceway's split take turns. One flickers to say it's next, pulls
+  // up whoever's below it for a moment, then it's the other one's turn. The warning is longer
+  // than it takes to drive from the fork to the beam, so the other side is always safe to pick
+  const WARN = 2.1, PULL = 1.7, LIFT = 0.75, ABOARD = 0.3, TOSS = 0.65; // seconds
+  const beaming = (u, time = raceTime) => { // 0 = resting, up to 1 = about to, 2 = pulling
+    const turn = WARN + PULL, now = time % (turn * 2) - (u.side > 0 ? turn : 0);
+    return now < 0 || now >= turn ? 0 : now < WARN ? Math.max(0.001, now / WARN) : 2;
+  };
+  const abduct = () => {
+    for (const u of track.saucers || []) {
+      const now = beaming(u), was = u.now;
+      u.now = now;
+      if (now && !was) hear('saucer', u, 620);
+      if (now === 2) for (const k of field) if (!k.grab && !k.fall && !k.rescue && !(k.safe > 0) && !tough(k) && k.up < 30 && Math.hypot(k.x - u.x, k.y - u.y) < u.r) {
+        hear('abduct', k, 700); speak(k, 'fall', { delay: 0.1 });
+        Object.assign(k, { grab: 0.001, by: u, spin: 0, boost: 0, drift: 0, rise: 0, vx: 0, vy: 0, steer: 0, out: u.side * (0.75 + Math.random() * 0.5) });
+      }
+    }
+  };
+  const ride = (k, dt) => { // up the beam, a moment on board, and thrown out past the end of the split
+    const u = k.by, start = k.at - k.at % N, was = k.grab, end = lineAt({ via: null, at: start + u.out }, 0), m = k.out * 52;
+    k.grab += dt; k.held = k.input.hop;
+    k.angle += turnTo(end.angle - k.angle) * Math.min(1, dt * 6);
+    if (k.grab < LIFT) { const t = k.grab / LIFT, pull = Math.min(1, dt * 7); k.x += (u.x - k.x) * pull; k.y += (u.y - k.y) * pull; k.up = u.high * t ** 1.7; k.whirl = t * t * TAU * 1.5; k.shrink = 1 - 0.7 * t * t; return; }
+    if (k.grab < LIFT + ABOARD) { Object.assign(k, { x: u.x, y: u.y, up: u.high, shrink: 0 }); return; }
+    if (was < LIFT + ABOARD) hear('spat', k, 700);
+    const t = Math.min(1, (k.grab - LIFT - ABOARD) / TOSS);
+    k.x = u.x + (end.x - Math.sin(end.angle) * m - u.x) * t; k.y = u.y + (end.y + Math.cos(end.angle) * m - u.y) * t;
+    k.up = u.high * (1 - t) + 70 * t * (1 - t); k.whirl = (1 - t) ** 1.5 * TAU; k.shrink = Math.min(1, 0.3 + t * 1.6);
+    k.at = Math.max(k.at, Math.round(start + u.at + (u.out - u.at) * t));
+    if (t < 1) return;
+    hear('land', k); // and off you go again, still rolling
+    Object.assign(k, { grab: 0, by: null, up: 0, rise: 0, whirl: 0, shrink: 1, safe: 1, vx: Math.cos(end.angle) * topSpeed * 0.75, vy: Math.sin(end.angle) * topSpeed * 0.75, angle: end.angle });
+    settle(k, false);
   };
   const strike = (strong) => { // lightning. (none for people who've asked for less motion, only the thunder)
     tap(strong > 0.5 ? 'thunder' : 'rumbles');
@@ -317,18 +354,19 @@ export const mount = async (section) => {
       ticked = now;
     }
     if (!racing()) { if (mode !== 'paused') { sound.instead(null); sound.passBy(null); } return sound.hush(); }
-    const fast = Math.abs(speedOf(you)) / topSpeed, down = you.up === 0 && !you.fall && !you.rescue, rolling = down && !you.spin, loudest = (test) => Math.max(0, ...field.filter(test).map((k) => from(k, 420).vol));
+    const fast = Math.abs(speedOf(you)) / topSpeed, down = you.up === 0 && !you.fall && !you.rescue && !you.grab, rolling = down && !you.spin, loudest = (test) => Math.max(0, ...field.filter(test).map((k) => from(k, 420).vol));
     const revs = mode === 'ready' ? 0.62 + (keys.has('gas') || fingers.size ? 0.35 : 0) + Math.sin(clock * 21) * 0.02 : 0.62 + fast * 1.35 + (you.boost > 0 ? 0.3 : 0) + (you.up > 0 ? 0.15 : 0);
-    sound.hold('engine', you.fall || you.herd > 0 ? 0 : mode === 'finish' ? 0.1 : 0.26, revs * PURR[you.kart]);
+    sound.hold('engine', you.fall || you.grab || you.herd > 0 ? 0 : mode === 'finish' ? 0.1 : 0.26, revs * PURR[you.kart]);
     for (const k of field) if (k !== you) { // everyone else's, as they come past
       const { vol, pan } = from(k, 460);
-      sound.hold(`engine ${k.cow}`, k.fall || k.herd > 0 || vol < 0.05 ? 0 : 0.34 * vol, (mode === 'ready' ? 0.62 : 0.62 + Math.abs(speedOf(k)) / topSpeed * 1.35 + (k.boost > 0 ? 0.3 : 0)) * PURR[k.kart], pan);
+      sound.hold(`engine ${k.cow}`, k.fall || k.grab || k.herd > 0 || vol < 0.05 ? 0 : 0.34 * vol, (mode === 'ready' ? 0.62 : 0.62 + Math.abs(speedOf(k)) / topSpeed * 1.35 + (k.boost > 0 ? 0.3 : 0)) * PURR[k.kart], pan);
     }
     sound.hold('skid', rolling && you.drift ? 0.05 + (you.charge > 0.9 ? 0.02 : 0) : 0, 0.9 + Math.min(1, you.charge || 0) * 0.25);
     sound.hold('dirt', rolling && !you.onRoad && fast > 0.12 ? 0.5 * Math.min(1, fast * 1.6) : 0, 0.7 + fast * 0.7);
     sound.hold('rain', track.blackout ? 0.2 * storm.rain * (1 - Math.max(storm.inside, storm.under) * 0.8) : 0);
     sound.hold('freezer', track.blackout ? storm.inside * 0.16 : 0);
     sound.hold('beam', you.rescue > 0 ? 0.2 : 0, 0.7 + 0.8 * you.rescue / RESCUE_TIME); // (sinks as it lowers you)
+    for (const u of track.saucers || []) { const { vol, pan } = from(u, 520), now = beaming(u); sound.hold(`beam ${u.side}`, now === 2 ? 0.22 * vol : 0, 1.25, pan); }
     sound.hold('hooves', 0.6 * loudest((k) => k.herd > 0));
     sound.ring(0.8 * loudest((k) => k.bell > 0 && k !== you));
     sound.instead(you.bell > 0 && mode === 'race' ? 'golden' : null);
@@ -352,11 +390,11 @@ export const mount = async (section) => {
   const fine = () => (track.size > 4095 ? 8 : 16);
   let tape = []; // the run being driven now
   let ghost = null; // the one being raced: its row, its tape, and the kart it's shown as
-  const shownAngle = (k) => k.angle + k.steer * 0.2 + k.drift * 0.32 + (k.spin > 0 ? (1 - (1 - k.spin / SPIN) ** 0.6) * TAU * 2 : 0); // a kart turns its nose further than it really goes, for show
+  const shownAngle = (k) => k.angle + k.steer * 0.2 + k.drift * 0.32 + (k.spin > 0 ? (1 - (1 - k.spin / SPIN) ** 0.6) * TAU * 2 : 0) + (k.whirl || 0); // a kart turns its nose further than it really goes, for show
   const film = () => {
     for (let t; (t = tape.length / FRAME * TICK) <= raceTime && tape.length < LONGEST;) {
       const late = raceTime - t, x = clamp(Math.round((you.x - you.vx * late) * fine()), 0, 65535), y = clamp(Math.round((you.y - you.vy * late) * fine()), 0, 65535);
-      tape.push(x >> 8, x & 255, y >> 8, y & 255, Math.round(shownAngle(you) / TAU * 256) & 255, clamp(Math.round(you.up * 2), 0, 255), (you.boost > 0 ? 1 : 0) + (you.fall > 0 || you.rescue > 0 ? 2 : 0));
+      tape.push(x >> 8, x & 255, y >> 8, y & 255, Math.round(shownAngle(you) / TAU * 256) & 255, clamp(Math.round(you.up * 2), 0, 255), (you.boost > 0 ? 1 : 0) + (you.fall > 0 || you.rescue > 0 || (you.grab > 0 && !you.shrink) ? 2 : 0));
     }
   };
   const raise = (row) => { // gets a row's ghost ready to race
@@ -407,7 +445,7 @@ export const mount = async (section) => {
         steer: 0, up: 0, rise: 0, drift: 0, charge: 0, boost: 0, held: false, turned: 0, stuck: 0,
         at: -4 - place * 4, done: 0, lap: 1, popped: 9,
         via: null, asked: 0, bumped: -9,
-        item: null, roll: 0, wait: 0, spin: 0, safe: 0, bell: 0, herd: 0, fall: 0, rescue: 0, slick: 0, laps: [], lane: side, wander: place * 1.7,
+        item: null, roll: 0, wait: 0, spin: 0, safe: 0, bell: 0, herd: 0, fall: 0, rescue: 0, grab: 0, whirl: 0, shrink: 1, slick: 0, laps: [], lane: side, wander: place * 1.7,
       });
       settle(k, false);
     });
@@ -493,7 +531,7 @@ export const mount = async (section) => {
   // ---- Items ----
   const tough = (k) => k.bell > 0 || k.herd > 0; // nothing can hurt it
   const spinOut = (k, colors = FIRE, hit = 'milkhit', by = null) => {
-    if (tough(k) || k.safe > 0 || k.fall > 0) return false;
+    if (tough(k) || k.safe > 0 || k.fall > 0 || k.grab > 0) return false;
     hear(hit, k); speak(k, 'hurt', { delay: 0.08 });
     if (by && by !== k) speak(by, 'taunt', { delay: 0.55, least: k === you ? 0.6 : 0 }); // it enjoyed that
     Object.assign(k, { spin: SPIN, safe: SPIN + 1.4, drift: 0, boost: 0, up: 0.01, rise: 50, vx: k.vx * 0.45, vy: k.vy * 0.45 });
@@ -510,7 +548,7 @@ export const mount = async (section) => {
     return ITEM_NAMES[odds.findIndex((chance) => (n -= chance) < 0)] || 'sauce';
   };
   const useItem = (k) => {
-    if (!k.item || k.roll > 0 || k.spin > 0 || k.herd > 0 || k.fall > 0 || k.rescue > 0) return;
+    if (!k.item || k.roll > 0 || k.spin > 0 || k.herd > 0 || k.fall > 0 || k.rescue > 0 || k.grab > 0) return;
     const { item } = k, cos = Math.cos(k.angle), sin = Math.sin(k.angle);
     k.item = null;
     hear(item === 'bell' ? 'cowbell' : item, k);
@@ -635,6 +673,7 @@ export const mount = async (section) => {
 
   const drive = (k, dt) => {
     if (k.herd > 0) return stampede(k, dt);
+    if (k.grab > 0) return ride(k, dt);
     if (k.fall > 0) { // over the edge, tumbling into space
       k.fall += dt; k.rise -= 260 * dt; k.up += k.rise * dt;
       if (k.pit) { // down through a hole, clear of its sides
@@ -732,7 +771,7 @@ export const mount = async (section) => {
   const collide = () => {
     const solid = obstacles();
     for (const k of field) {
-      if (k.fall > 0) continue;
+      if (k.fall > 0 || k.grab > 0) continue;
       const r = 7 * k.size, lo = EDGE + r, hi = track.size - EDGE - r;
       if (k.x < lo) bounce(k, 1, 0, lo - k.x); else if (k.x > hi) bounce(k, -1, 0, k.x - hi);
       if (k.y < lo) bounce(k, 0, 1, lo - k.y); else if (k.y > hi) bounce(k, 0, -1, k.y - hi);
@@ -752,7 +791,7 @@ export const mount = async (section) => {
     for (const k of field) settle(k);
     for (let i = 0; i < field.length; i++) for (let j = i + 1; j < field.length; j++) {
       const a = field[i], b = field[j], dx = b.x - a.x, dy = b.y - a.y, room = 7.4 * (a.size + b.size), d = Math.hypot(dx, dy) || 1;
-      if (d >= room || Math.abs(a.up - b.up) > 9 || a.fall || b.fall || a.rescue || b.rescue || !level2(a, b)) continue;
+      if (d >= room || Math.abs(a.up - b.up) > 9 || a.fall || b.fall || a.rescue || b.rescue || a.grab || b.grab || !level2(a, b)) continue;
       if (tough(a) !== tough(b)) { const [by, k] = tough(a) ? [a, b] : [b, a]; spinOut(k, FIRE, by.herd > 0 ? 'herdhit' : 'bellhit', by); } // a golden bell or a herd bowls others over
       // Heavy cows shove light ones
       const nx = dx / d, ny = dy / d, heavy = tough(a) === tough(b) ? a.weight / (a.weight + b.weight) : tough(a) ? 0.95 : 0.05, over = room - d;
@@ -804,7 +843,12 @@ export const mount = async (section) => {
     const narrow = Math.min(p.half ?? track.road, pathAt(k.at).half), rim = track.fall ? Math.min(26, narrow * 0.55) : 16; // (well clear of the edge, if there's nothing beyond it)
     lane = clamp(lane + clamp(p.bend * 2600, -16, 16), -narrow + rim, narrow - rim); // cut corners a bit
     if (p.split || pathAt(k.at).split) { // around a hole, on the side it's already on
-      const now = pathAt(k.at), side = now.split > 0.5 ? Math.sign(offTrack(k.x, k.y)) || 1 : Math.sign(k.lane) || 1;
+      const now = pathAt(k.at), lap = k.at - k.at % N;
+      if (track.saucers && k.fork?.lap !== lap) { // which way will be clear when they get to the beams? (Now and then someone doesn't look up)
+        const like = Math.sign(k.lane) || 1, eta = raceTime + (track.saucers[0].at - k.at % N) * STEP / Math.max(120, going), risky = (side) => { const u = track.saucers.find((o) => o.side === side); return [-0.3, 0, 0.3].some((t) => beaming(u, eta + t) === 2); };
+        k.fork = { lap, side: risky(like) && !risky(-like) && Math.random() < 0.6 ? -like : like };
+      }
+      const side = now.split > 0.5 ? Math.sign(offTrack(k.x, k.y)) || 1 : k.fork?.lap === lap ? k.fork.side : Math.sign(k.lane) || 1;
       lane = side * p.lane + lane * (1 - Math.max(p.split, now.split)) + clamp(lane, -12, 12) * p.split;
     }
     if (k.via === null) lane = skirt(k, k.at + Math.round(reach), lane);
@@ -818,7 +862,7 @@ export const mount = async (section) => {
     // Nobody gets out of sight: those far ahead of you ease off, stragglers hurry
     k.pace = mode === 'title' || k === you ? 1 : clamp(1 - (k.at - you.at) * STEP / 7000, ...level.chase);
     // Wedged against something: get set back on the track
-    k.stuck = Math.abs(going) < 25 && !k.spin && !k.fall && !k.rescue ? k.stuck + dt : 0;
+    k.stuck = Math.abs(going) < 25 && !k.spin && !k.fall && !k.rescue && !k.grab ? k.stuck + dt : 0;
     if (k.stuck > 1.6) setBack(k);
     plot(k, dt);
   };
@@ -1179,6 +1223,7 @@ export const mount = async (section) => {
       for (const k of field) drive(k, dt);
       collide();
       moveItems(dt);
+      abduct();
       // A blast of steam throws karts into the air
       for (const v of track.vents || []) { const on = ventOn(v); if (on && !v.was) hear('vent', v, 360); v.was = on; }
       for (const v of track.vents || []) if (ventOn(v)) for (const k of field) if (k.up === 0 && !k.low && !tough(k) && Math.hypot(k.x - v.x, k.y - v.y) < v.r + 2) { hear('launch', k, 260); Object.assign(k, { up: 0.01, rise: 135, vx: k.vx * 0.86, vy: k.vy * 0.86, drift: 0 }); }
@@ -1213,8 +1258,9 @@ export const mount = async (section) => {
     // The camera swings around behind your kart a moment late
     const look = mode === 'title' ? you.angle + Math.PI + Math.sin(clock * 0.25) * 0.9 : mode === 'finish' ? you.angle + Math.PI * 0.86 : you.angle - you.drift * 0.12;
     camera.angle = mode === 'title' && clock < 0.1 ? look : turnTo(camera.angle + turnTo(look - camera.angle) * (1 - Math.exp(-dt * (mode === 'finish' ? 2.2 : you.drift ? 4.5 : 7))));
-    camera.x = you.x - Math.cos(camera.angle) * BEHIND;
-    camera.y = you.y - Math.sin(camera.angle) * BEHIND;
+    camera.back = (camera.back || 0) + ((you.grab > 0 ? 70 : 0) - (camera.back || 0)) * (1 - Math.exp(-dt * 5)); // (a step back to see the UFO that has you)
+    camera.x = you.x - Math.cos(camera.angle) * (BEHIND + camera.back);
+    camera.y = you.y - Math.sin(camera.angle) * (BEHIND + camera.back);
     dip();
   };
 
@@ -1647,10 +1693,21 @@ export const mount = async (section) => {
     pen.globalCompositeOperation = 'source-over';
   };
   // The light under a UFO, y1 down to y2
-  const drawBeam = (x, y1, y2, wide) => {
+  const drawBeam = (x, y1, y2, wide, color = 'rgb(150 255 180 / 0.4)') => {
     const from = Math.max(0, Math.round(y1)), to = Math.min(H, Math.round(y2));
-    pen.fillStyle = 'rgb(150 255 180 / 0.4)';
+    pen.fillStyle = color;
     for (let y = from; y < to; y++) { const w = Math.max(1, Math.round(wide * (0.35 + 0.65 * (y - y1) / (y2 - y1)))); pen.fillRect(Math.round(x) - w, y, w * 2, 1); }
+  };
+  // One of the two over the split: its lights and beam flicker faster and faster, then the beam stays on
+  const drawSaucer = (u, x, y, near) => {
+    const now = beaming(u), time = calm ? 0 : beat, high = (u.high + Math.sin(time * 1.6 + u.side) * 3) * near, wide = u.r * near, lit = now === 2 || (now > 0 && (calm || (now * now * 3 + now * 2.5) % 1 < 0.6));
+    const spot = (strong, color) => { pen.fillStyle = `rgb(${color} / ${strong})`; for (let j = -Math.round(wide * 0.3); j <= wide * 0.3; j++) { const w = Math.round(wide * Math.sqrt(Math.max(0, 1 - (j / (wide * 0.3 + 0.01)) ** 2))); pen.fillRect(Math.round(x) - w, Math.round(y) + j, w * 2, 1); } };
+    if (now === 2) {
+      spot(0.5, '150 255 180'); drawBeam(x, y - high, y, wide, 'rgb(150 255 180 / 0.45)'); drawBeam(x, y - high, y, wide * 0.6, 'rgb(230 255 235 / 0.35)');
+      for (let n = 0; n < 4; n++) { const t = (time * 1.4 + n / 4) % 1, w = Math.round(wide * (1 - 0.65 * t)); pen.fillStyle = 'rgb(240 255 245 / 0.7)'; pen.fillRect(Math.round(x) - w, Math.round(y - high * t), w * 2, Math.max(1, Math.round(1.5 * near))); } // rings going up
+    } else if (now) { spot(lit ? 0.45 : 0.12, '255 216 96'); drawBeam(x, y - high, y, wide * 0.85, `rgb(255 216 96 / ${lit ? 0.6 : 0.14})`); }
+    drawSprite('ufo', now ? Math.floor(time * (now === 2 ? 14 : 9)) % 3 : Math.floor(time * 3) % 3, x, y, near * 1.05, high);
+    if (lit) for (let n = -2; n <= 2; n++) { const s = Math.max(1, Math.round(3 * near)); pen.fillStyle = now === 2 ? '#d8ffe0' : n % 2 ? '#f85048' : '#f8d838'; pen.fillRect(Math.round(x + n * 9 * near - s / 2), Math.round(y - high - (9 - Math.abs(n) * 1.2) * near), s, s); }
   };
   // One cow in one kart. All those pictures share a layout (see make-sprites.mjs)
   const drawKart = (cow, kart, frame, x, y, zoom, lift = 0) => {
@@ -2291,6 +2348,7 @@ export const mount = async (section) => {
       if ((ax > edge(az) && bx > edge(bz)) || (ax < -edge(az) && bx < -edge(bz))) continue;
       list.push({ far: (az + bz) / 2, fence: [ax, az, bx, bz] });
     }
+    for (const u of track.saucers || []) { const [side, far] = see(u.x, u.y); if (far > 24 && far < 1500) list.push({ far: far + 3, side, saucer: u, real: far }); }
     for (const k of field) {
       const [side, far] = see(k.x, k.y);
       if (far > 16) list.push({ far, side, kart: k });
@@ -2353,7 +2411,7 @@ export const mount = async (section) => {
     list.sort((a, b) => (base > 0 ? 0 : Boolean(a.on) - Boolean(b.on)) || b.far - a.far);
     let dug = base > 0, held = false;
     if (buried) { drawDug(); dug = true; list.splice(0, list.length, ...list.filter((o) => o.on)); }
-    for (const { far: depth, side, thing, fence: rail, plan, ceiling, gate: posts, kart, bit, prop, rope, faint, milk, on, real: far = depth } of list) {
+    for (const { far: depth, side, thing, fence: rail, plan, ceiling, gate: posts, kart, bit, prop, rope, faint, milk, on, saucer, real: far = depth } of list) {
       if (held) { pen.restore(); held = false; }
       if (!dug && on) { drawDug(); dug = true; }
       eye = base - (on ? on.z : 0);
@@ -2369,6 +2427,7 @@ export const mount = async (section) => {
       if (plan) { drawWall(plan); continue; }
       if (ceiling) { drawCeiling(cos, sin); continue; }
       const near = LENS / far, x = W / 2 + side * near, y = horizon + eye * near;
+      if (saucer) { drawSaucer(saucer, x, y, near); continue; }
       if (prop) {
         if (prop.beam) drawBeam(x, y - (prop.lift + 4) * near, y - (prop.lift - 26) * near, 15 * near);
         else if (!prop.still && (prop.shadow || prop.lift)) drawShadow(x, y - 1, (prop.shadow || 6) * near);
@@ -2399,6 +2458,7 @@ export const mount = async (section) => {
         const shake = moving ? (Math.floor(clock * (kart.onRoad ? 14 : 24) + kart.size * 9) & 1) * Math.max(1, zoom) * (kart.onRoad ? 0.5 : 1.2) : 0;
         if (kart.fall > 0 && kart.pit && !held) held = intoPit(kart.pit, see);
         if (faint) pen.globalAlpha = faint;
+        else if (kart.grab > 0) { if (!kart.shrink) continue; zoom *= kart.shrink; }
         else if (kart.fall > 0) zoom *= 1 - kart.fall / FALL_TIME * 0.6;
         else if (kart.up === 0 || !track.fall || track.onRoad(kart.x, kart.y)) drawShadow(x, y - 2 * zoom, 24 * zoom * kart.size);
         // Flickers for a moment after a spin-out, while nothing can hit it

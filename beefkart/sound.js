@@ -1,7 +1,7 @@
 // ==== BEEFKART's sound: every instrument, effect and moo is made here, with no recordings ====
 // Works like a 16-bit console: short waves made up front, played back at different speeds,
 // through one shared echo. The songs themselves are in songs.js.
-import { SONGS, compile } from './songs.js?v=59'; // (raise this along with the others: see the top of game.js)
+import { SONGS, compile } from './songs.js?v=60'; // (raise this along with the others: see the top of game.js)
 
 const RATE = 32000, TAU = Math.PI * 2, LOW = 0.0001;
 const hz = (note) => 440 * 2 ** ((note - 69) / 12);
@@ -270,10 +270,14 @@ const EFFECTS = {
   shower: (p) => { run(p, [100, 96, 93, 91, 88, 84, 81, 79], 0.07, 'bell', 0.42, 0.5); p.noise(0, { f: 6000, to: 900, time: 1, vol: 0.3, a: 0.1 }); },
   falling: (p) => p.tone(0, { f: 1500, to: 130, time: 1.1, vol: 0.2, wave: 'triangle', wave2: 7 }),
   rescue: (p) => { p.tone(0, { f: 2100, to: 800, time: 0.4, vol: 0.12, wave: 'sine', a: 0.03, wave2: 14 }); p.tone(1.25, { f: 480, to: 2600, time: 0.5, vol: 0.14, wave: 'sine', a: 0.05, wave2: 16 }); }, // a saucer swoops in, and zips off again (its hum in between is the beam)
+  // The two UFOs over the split: one powers up, it pulls someone in, and throws them out again
+  saucer: (p) => { for (let n = 0; n < 6; n++) p.tone(n * 0.3 - n * n * 0.012, { f: 620 + n * 70, to: 760 + n * 90, time: 0.1, vol: 0.12, wave: 'sine' }); },
+  abduct: (p) => { p.tone(0, { f: 260, to: 1900, time: 0.8, vol: 0.2, wave: 'sine', a: 0.03, wave2: 15 }); p.tone(0, { f: 130, to: 950, time: 0.8, vol: 0.1, wave: 'triangle', a: 0.03, wave2: 15 }); p.note(0.8, 'marimba', 84, 0.1, 0.4); },
+  spat: (p) => { p.noise(0, { f: 500, to: 1700, time: 0.12, vol: 0.5, q: 1.2 }); p.tone(0, { f: 1100, to: 240, time: 0.5, vol: 0.16, wave: 'triangle' }); },
   warp: (p) => { p.tone(0, { f: 300, to: 1500, time: 0.3, vol: 0.14 }); p.note(0.2, 'bell', 91, 0.4, 0.3); },
 };
 const LEVELS = { // evens them out: how loud each one should be in the game
-  tick: 6.84, move: 4.57, pick: 1.78, back: 2.88, nope: 1.19, on: 0.7, off: 0.76, erase: 1.05, start: 0.68, pause: 0.62, resume: 0.58, tally: 0.81, pop: 4.62, hop: 2.07, land: 1.58, charged: 1.58, boost: 1.52, bump: 1.62, crash: 1.78, putback: 0.63, box: 0.98, spin: 0.95, got: 1.7, milk: 1.05, milkhit: 1.19, patty: 3.8, pattyhit: 1.86, sauce: 1.84, lasso: 1.4, lassohit: 2.19, cowbell: 0.98, bellhit: 1.36, herd: 0.76, herdhit: 0.58, thunder: 2.09, rumbles: 2.24, powerdown: 0.64, shutter: 0.8, vent: 1.4, launch: 1.64, beef: 1.0, dinner: 0.63, reach: 1.57, served: 1.08, comet: 0.97, impact: 0.88, shower: 0.72, falling: 1.14, rescue: 1.9, warp: 1.23, count: 1.07, green: 1.38, lap: 0.73, final: 0.91, finish: 1.33, wrong: 1.16, record: 0.66, trophy: 0.66, smash: 1.6, squish: 1.6, splash: 1.6,
+  saucer: 1.9, abduct: 2, spat: 2.2, tick: 6.84, move: 4.57, pick: 1.78, back: 2.88, nope: 1.19, on: 0.7, off: 0.76, erase: 1.05, start: 0.68, pause: 0.62, resume: 0.58, tally: 0.81, pop: 4.62, hop: 2.07, land: 1.58, charged: 1.58, boost: 1.52, bump: 1.62, crash: 1.78, putback: 0.63, box: 0.98, spin: 0.95, got: 1.7, milk: 1.05, milkhit: 1.19, patty: 3.8, pattyhit: 1.86, sauce: 1.84, lasso: 1.4, lassohit: 2.19, cowbell: 0.98, bellhit: 1.36, herd: 0.76, herdhit: 0.58, thunder: 2.09, rumbles: 2.24, powerdown: 0.64, shutter: 0.8, vent: 1.4, launch: 1.64, beef: 1.0, dinner: 0.63, reach: 1.57, served: 1.08, comet: 0.97, impact: 0.88, shower: 0.72, falling: 1.14, rescue: 1.9, warp: 1.23, count: 1.07, green: 1.38, lap: 0.73, final: 0.91, finish: 1.33, wrong: 1.16, record: 0.66, trophy: 0.66, smash: 1.6, squish: 1.6, splash: 1.6,
 };
 const HEAD_START = 0.03; // an effect begins this long after it's asked for (seconds), so a phone has time to get it ready
 const QUIET = { spin: 0.03, bump: 0.12, crash: 0.2, box: 0.05, pop: 0.05, land: 0.1 }; // the least time between two of the same, in seconds

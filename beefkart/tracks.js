@@ -1287,6 +1287,10 @@ const MILKYWAY = {
   furnish(t, { place, outsides }) {
     const random = randomFrom(62), { path, road } = t;
     t.drops = COMETS.map(([part, side, r]) => ({ at: Math.round(part * t.N), plan: side, r, comet: true, seed: part * 60 }));
+    // Two UFOs hang over the split near the end, one above each way round, and take turns picking
+    // up whoever passes underneath. (at: where along the track. out: where they drop them again)
+    const holed = path.reduce((all, p, k) => (p.hole ? [...all, k] : all), []), at = holed[0] + Math.round(holed.length * 0.62), out = holed[holed.length - 1] + 2;
+    t.saucers = [-1, 1].map((side) => ({ ...t.beside(at, side * path[at].lane), at, out, side, r: 38, high: 60 }));
     const room = (x, y) => Math.min(...path.map((p) => Math.hypot(p.x - x, p.y - y) - p.half + road)), far = (x, y, r) => t.things.every((o) => Math.hypot(o.x - x, o.y - y) > r);
     // Little stars light the outside of the corners
     outsides(0.0034, 8, 14, (x, y, p, k) => place('star', x, y, { scale: 0.42, lift: 9, spin: 2, start: k }));
