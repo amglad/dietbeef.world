@@ -6,11 +6,11 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=75';
-import { createSound } from './sound.js?v=75';
-import { KEYPAD, join, newRoom } from './online.js?v=75';
-import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, putBack, randomFrom, turnTo } from './tracks.js?v=75';
-const VERSION = '?v=75'; // raise all seven (here, the four lines above, sound.js and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=76';
+import { createSound } from './sound.js?v=76';
+import { KEYPAD, join, newRoom } from './online.js?v=76';
+import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, putBack, randomFrom, turnTo } from './tracks.js?v=76';
+const VERSION = '?v=76'; // raise all seven (here, the four lines above, sound.js and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -640,7 +640,7 @@ export const mount = async (section) => {
   // Then, once a track is picked: its best times (time trials), and "ready to race?"
   const PAGES = ['records', 'delete', 'confirm', 'settings', 'reset', 'home', 'online', 'code', 'room', 'name', 'leaving'];
   // The first few have the CPU cows racing behind them
-  const front = () => mode === 'title' || mode === 'home' || mode === 'online' || mode === 'code';
+  const front = () => mode === 'title' || mode === 'home' || mode === 'online' || mode === 'code' || (mode === 'name' && ['create', 'join'].includes(nameFrom)); // (on the way into a room, the name screen is one of these too)
   let chosen = 0; // which of the best times is picked
   const lineUp = () => {
     // Two by two behind the start line, you at the back so you can see everyone
@@ -2697,16 +2697,23 @@ export const mount = async (section) => {
     drawShadow(W / 2, foot - 2, 24 * size);
     drawKart(RACERS[mine.cow].file, KARTS[mine.kart].file, spin % 32, W / 2, foot, 1);
   };
+  const drawName = () => {
+    const high = tall(), pad = layOut().find((b) => b.id.startsWith('key')).y, w = LONGEST_NAME * 12 + 20, h = high ? 40 : 28, y = Math.round((26 + pad - h) / 2), blink = clock % 1 < 0.6 && naming.length < LONGEST_NAME ? '-' : ' ';
+    write('YOUR NAME', W / 2, high ? 12 : 6, { size: 2, color: '#f8d838' });
+    box({ x: Math.round((W - w) / 2), y, w, h }, false, true);
+    pen.drawImage(lettering(naming + blink, PLAIN, 2), Math.round((W - w) / 2) + 10, y + (h >> 1) - 9);
+  };
   const drawFront = () => { // over the CPU cows' race: the home screen, and getting into a room
     const middle = W / 2, high = tall();
-    if (mode === 'code') { pen.fillStyle = 'rgb(24 12 28 / 0.5)'; pen.fillRect(0, 0, W, H); }
-    if (mode !== 'code') {
+    if (mode === 'code' || mode === 'name') { pen.fillStyle = 'rgb(24 12 28 / 0.5)'; pen.fillRect(0, 0, W, H); }
+    else {
       const { w, h, at: [[sx, sy]] } = SPRITES.logo.sizes[0];
       pen.drawImage(sheet, sx, sy, w, h, Math.round((W - w) / 2), Math.round(H * (high ? 0.07 : 0.05)), w, h);
     }
     const notice = busy ? 'CONNECTING...' : said;
     if (mode === 'title') { drawVersion(); if (calm || clock % 1 < 0.65) write(touch ? 'TAP TO START' : 'PRESS ENTER OR CLICK TO START', middle, H * (high ? 0.72 : 0.9), { color: '#f8d838' }); }
     else if (mode === 'online') { if (notice) write(notice, middle, H * (high ? 0.56 : 0.5) - (high ? 20 : 4), { color: '#f8d838' }); }
+    else if (mode === 'name') drawName();
     else if (mode === 'code') {
       const pad = layOut().find((b) => b.id.startsWith('key')).y, size = high ? 40 : 30, x = Math.round(middle - size * 2 - 6), y = Math.round((26 + pad - 14 - size) / 2) + (high ? 0 : 1);
       write('ROOM CODE', middle, high ? 12 : 6, { size: 2, color: '#f8d838' });
@@ -2722,12 +2729,7 @@ export const mount = async (section) => {
     spreadCloth();
     if (mode === 'confirm') drawConfirm();
     else if (mode === 'room' || mode === 'leaving') drawRoom();
-    else if (mode === 'name') {
-      const high = tall(), pad = layOut().find((b) => b.id.startsWith('key')).y, w = LONGEST_NAME * 12 + 20, h = high ? 40 : 28, y = Math.round((26 + pad - h) / 2), blink = clock % 1 < 0.6 && naming.length < LONGEST_NAME ? '-' : ' ';
-      write('YOUR NAME', W / 2, high ? 12 : 6, { size: 2, color: '#f8d838' });
-      box({ x: Math.round((W - w) / 2), y, w, h }, false, true);
-      pen.drawImage(lettering(naming + blink, PLAIN, 2), Math.round((W - w) / 2) + 10, y + (h >> 1) - 9);
-    }
+    else if (mode === 'name') drawName();
     else if (mode === 'records' || mode === 'delete') drawRecords();
     else write('SETTINGS', W / 2, tall() ? 12 : 6, { size: 2, color: '#f8d838' });
     if (mode === 'delete' || mode === 'reset' || mode === 'leaving') { // a question, over the page it was asked from
