@@ -556,7 +556,7 @@ const milkRocket = () => [
 ];
 
 // ---- Items ----
-const crate = () => { // a wooden crate: planks in a nailed frame, a question mark on two sides and a cross brace on the others
+const crate = () => { // a wooden crate: planks in a nailed frame, a question mark painted on every side
   const mark = ['.###.', '##.##', '...##', '..##.', '..##.', '.....', '..##.'], frame = ramp('#c8924e'), gap = ramp('#54301c'), nail = ramp('#4c4650'), paint = ramp('#a02c20');
   const planks = ['#a8703a', '#96602e', '#b07a42', '#9c6832', '#a4703c'].map(ramp), dark = ramp('#7a4c26');
   const wood = (along, row, seed) => (blotch([along * 0.35, row * 9 + seed, seed * 3], 5, 1.1) > 0.72 ? dark : planks[mod(row + seed, 5)]); // each plank its own brown, with streaks of grain
@@ -568,12 +568,7 @@ const crate = () => { // a wooden crate: planks in a nailed frame, a question ma
       if (Math.hypot(a - half + edge / 2, b - half + edge / 2) < 0.8) return nail;
       return b < half - edge && b > half - edge - 0.6 ? gap : frame;
     }
-    if (!top && !front) for (const m of [1, -1]) { // two boards crossed, one over the other
-      const d = Math.abs(u - v * m) * 0.71;
-      if (d < 1.5) return frame;
-      if (d < 2.1) return gap;
-    }
-    if (front && mark[Math.floor((6.3 - v) / 1.8)]?.[Math.floor((u + 4.5) / 1.8)] === '#') return paint;
+    if (!top && mark[Math.floor((6.3 - v) / 1.8)]?.[Math.floor((u + 4.5) / 1.8)] === '#') return paint;
     if (out < edge + 0.6) return gap; // the frame's shadow
     const row = Math.floor((v + half) / 4.05), seam = mod(v + half, 4.05);
     return seam < 0.62 ? gap : wood(u, row, top ? 1 : front ? 2 : 3);

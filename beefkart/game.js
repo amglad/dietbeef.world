@@ -6,10 +6,10 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=61';
-import { createSound } from './sound.js?v=61';
-import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, putBack, randomFrom, turnTo } from './tracks.js?v=61';
-const VERSION = '?v=61'; // raise all six (here, the three lines above, sound.js and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=62';
+import { createSound } from './sound.js?v=62';
+import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, putBack, randomFrom, turnTo } from './tracks.js?v=62';
+const VERSION = '?v=62'; // raise all six (here, the three lines above, sound.js and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -361,7 +361,7 @@ export const mount = async (section) => {
       const { vol, pan } = from(k, 460);
       sound.hold(`engine ${k.cow}`, k.fall || k.grab || k.herd > 0 || vol < 0.05 ? 0 : 0.34 * vol, (mode === 'ready' ? 0.62 : 0.62 + Math.abs(speedOf(k)) / topSpeed * 1.35 + (k.boost > 0 ? 0.3 : 0)) * PURR[k.kart], pan);
     }
-    sound.hold('skid', rolling && you.drift ? (you.charge > 0.9 ? 0.3 : 0.25) * Math.min(1, 0.4 + fast) : 0, 0.92 + 0.16 * Math.max(0, 1 - (you.charge || 0) * 5) + Math.min(1, you.charge || 0) * 0.22); // (it bites, settles, then climbs until the boost is ready)
+    sound.hold('skid', rolling && you.drift ? (you.charge > 0.9 ? 0.46 : 0.4) * Math.min(1, 0.4 + fast) : 0, 0.92 + 0.16 * Math.max(0, 1 - (you.charge || 0) * 5) + Math.min(1, you.charge || 0) * 0.16); // (it bites, settles, then climbs until the boost is ready)
     sound.hold('dirt', rolling && !you.onRoad && fast > 0.12 ? 0.5 * Math.min(1, fast * 1.6) : 0, 0.7 + fast * 0.7);
     sound.hold('rain', track.blackout ? 0.2 * storm.rain * (1 - Math.max(storm.inside, storm.under) * 0.8) : 0);
     sound.hold('freezer', track.blackout ? storm.inside * 0.16 : 0);

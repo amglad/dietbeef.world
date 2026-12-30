@@ -1,7 +1,7 @@
 // ==== BEEFKART's sound: every instrument, effect and moo is made here, with no recordings ====
 // Works like a 16-bit console: short waves made up front, played back at different speeds,
 // through one shared echo. The songs themselves are in songs.js.
-import { SONGS, compile } from './songs.js?v=61'; // (raise this along with the others: see the top of game.js)
+import { SONGS, compile } from './songs.js?v=62'; // (raise this along with the others: see the top of game.js)
 
 const RATE = 32000, TAU = Math.PI * 2, LOW = 0.0001;
 const hz = (note) => 440 * 2 ** ((note - 69) / 12);
@@ -181,17 +181,18 @@ const beats = (seconds, hits) => { const out = new Float32Array(RATE * seconds);
 const LOOPS = {
   engine: [() => looped(0.5, (t) => { const p = (t * 60) % 1, q = (t * 30) % 1; return Math.exp(-p * 5) * (q < 0.5 ? 1 : 0.65) * (1 + 0.5 * Math.sin(TAU * 420 * t)) + 0.28 * Math.sin(TAU * 120 * t) + 0.12 * Math.sin(TAU * 240 * t) - 0.2; }), 1, 1900], // putt putt putt
   dirt: [() => smooth(rumble(1.2, 0.09)), 1, 900],
-  skid: [() => { // tires screeching: rubber catching and slipping, at two pitches that never quite settle, over a rush of grit
-    let wander = 0, aim = 0, one = 0, two = 0, soft = 0, low = 0;
-    return smooth(looped(1.5, (t, n) => {
-      if (n % 900 === 0) aim = Math.random() * 2 - 1;
-      wander += (aim - wander) * 0.0016;
-      one += (TAU * 860 * (1 + 0.045 * wander)) / RATE; two += (TAU * 1105 * (1 - 0.035 * wander)) / RATE;
-      const cry = (at) => Math.sin(at + 0.9 * Math.sin(at)) + 0.42 * Math.sin(2 * at) + 0.2 * Math.sin(3 * at), noise = Math.random() * 2 - 1;
-      soft += (noise - soft) * 0.45; low += (soft - low) * 0.12;
-      return (cry(one) + 0.6 * cry(two)) * (0.78 + 0.22 * Math.sin(TAU * 37 * t + 2 * wander)) + (soft - low) * 1.1;
+  skid: [() => { // tires scrubbing sideways: a low, gritty rasp that catches and slips many times a second, and no clear note to it
+    let slow = 0, body = 0, ring = 0, edge = 0, turn = 0, grip = 0, beat = 0;
+    return smooth(looped(1.5, () => {
+      const noise = Math.random() * 2 - 1;
+      if ((beat -= 1 / RATE) <= 0) { beat = 0.026 + Math.random() * 0.012; grip = 1; } // (each time it lets go)
+      grip *= 0.9984; slow += (Math.random() * 2 - 1) * 0.02 - slow * 0.0006;
+      ring += 0.15 * (noise - ring * 0.42 - body); body += 0.15 * ring; // a rush of air around 750 Hz
+      edge += (noise - edge) * 0.3;
+      turn += (290 * (1 + 0.12 * slow + 0.25 * grip)) / RATE;
+      return (body * 1.1 + edge * 0.55 + 0.3 * (((turn % 1) * 2 - 1))) * (0.35 + 0.65 * grip);
     }));
-  }, 1, 5200],
+  }, 1, 2600],
   rain: [() => { const r = smooth(rumble(3, 0.55)); for (let n = 0; n < 260; n++) { const at = Math.floor(Math.random() * (r.length - 300)), much = Math.random() * 0.8; for (let k = 0; k < 200; k++) r[at + k] += much * Math.sin(k * (0.35 + much * 0.4)) * Math.exp(-k / 40); } return r; }, 1, 6500],
   hooves: [() => beats(1.2, Array.from({ length: 22 }, (_, n) => [(n / 22) * 1.2 + Math.random() * 0.03, thump(130 + Math.random() * 60, 55, 0.11), 0.5 + Math.random() * 0.5])), 1, 700],
   beam: [() => looped(1, (t) => Math.sin(TAU * 520 * t + 20 * Math.sin(TAU * 7 * t)) + 0.4 * Math.sin(TAU * 783 * t + 30 * Math.sin(TAU * 7 * t))), 1, 3000],
