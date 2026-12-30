@@ -486,8 +486,10 @@
         data-spotify="https://open.spotify.com/album/0NbQYJS6NzekZ7aVEpvZIt">
         <img src="/images/cow.webp" width="700" height="548" alt="">
       </button>
-      <button aria-expanded="false" class="item object beefkart" data-swing="6.5" type="button" aria-label="BEEFKART: play the racing game"
-        data-open="/beefkart/">
+      <!-- data-go is where the callout's button leads, data-go-label is its text -->
+      <button aria-expanded="false" class="item object beefkart" data-swing="6.5" type="button" aria-label="BEEFKART: play now"
+        data-title="BEEFKART"
+        data-go="/beefkart/" data-go-label="play now">
         <img src="/images/beefkart.png" width="756" height="648" alt="">
       </button>
       <button aria-expanded="false" class="item object beer" data-swing="5" type="button" aria-label="Another Beer, How Beautifully Modern: choose where to listen"
@@ -496,7 +498,6 @@
         data-spotify="https://open.spotify.com/album/6KgS4SjPg5OR1V1PIDiBEN">
         <img src="/images/beer.webp" width="357" height="700" alt="">
       </button>
-      <!-- data-go is where the callout's button leads, data-go-label is its text -->
       <button aria-expanded="false" class="item object bigmono" data-swing="6" type="button" aria-label="BIGMONO: download free"
         data-title="BIGMONO"
         data-go="/bigmono/" data-go-label="download free">
@@ -1067,8 +1068,9 @@
         loading = false;
       });
       section.addEventListener('close', () => game?.close());
-      // Sound is only allowed from a click, so this one starts it, before the game has even loaded
-      document.querySelector('[data-open="/beefkart/"]').addEventListener('click', () => {
+      // Sound is only allowed from a click, so the "play now" button starts it, before the game has even loaded
+      callout.querySelector('.go').addEventListener('click', (event) => {
+        if (event.currentTarget.getAttribute('href') !== section.dataset.path) return; // another object's button
         const Audio = window.AudioContext || window.webkitAudioContext;
         try { section.audio ??= new Audio(); section.audio.resume().catch(() => {}); } catch { /* no sound, then */ }
       });
