@@ -6,11 +6,11 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=70';
-import { createSound } from './sound.js?v=70';
-import { KEYPAD, join, newRoom } from './online.js?v=70';
-import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, putBack, randomFrom, turnTo } from './tracks.js?v=70';
-const VERSION = '?v=70'; // raise all seven (here, the four lines above, sound.js and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=71';
+import { createSound } from './sound.js?v=71';
+import { KEYPAD, join, newRoom } from './online.js?v=71';
+import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, putBack, randomFrom, turnTo } from './tracks.js?v=71';
+const VERSION = '?v=71'; // raise all seven (here, the four lines above, sound.js and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -2509,10 +2509,16 @@ export const mount = async (section) => {
       write(p.racing ? 'RACING' : p === mine ? 'YOU' : k ? RACERS[p.cow].name : 'HOST', s.x + s.w / 2, s.y + s.h - 14, { color: p === mine ? RED : PLAIN });
     });
     const below = list[7].y + list[7].h, waiting = crew.some((p) => p.racing);
-    write(!party.up ? 'RECONNECTING...' : waiting ? 'WAITING FOR THE RACE TO END' : crew.length < 2 ? 'SHARE THE CODE TO INVITE FRIENDS' : hosting() ? 'START WHEN EVERYONE IS READY' : 'WAITING FOR THE HOST TO START', W / 2, high ? below + 8 : Math.round((below + H - 30) / 2) - 5);
+    const line = high ? below + 8 : Math.round((below + H - 30) / 2) - 5, alone = party.up && !waiting && crew.length < 2;
+    if (alone && high) { write('SHARE THIS CODE TO INVITE FRIENDS', W / 2, line); write(party.code, W / 2, line + 14, { size: 3, color: '#f8d838' }); }
+    else if (alone) { // the code again, big, in the middle of the sentence
+      const parts = [lettering('SHARE CODE', '#f8f8f8', 1), lettering(party.code, '#f8d838', 2), lettering('TO INVITE FRIENDS', '#f8f8f8', 1)];
+      let x = Math.round((W - parts.reduce((sum, art) => sum + art.width, 12)) / 2);
+      for (const art of parts) { pen.drawImage(art, x, Math.round(line + 5 - art.height / 2)); x += art.width + 6; }
+    } else write(!party.up ? 'RECONNECTING...' : waiting ? 'WAITING FOR THE RACE TO END' : hosting() ? 'START WHEN EVERYONE IS READY' : 'WAITING FOR THE HOST TO START', W / 2, line);
     if (!high || !mine) return;
-    const foot = Math.round((below + 24 + H - (hosting() ? 108 : 72)) / 2) + 40, { size } = RACERS[mine.cow]; // yours, turning, where there's room
-    if (foot - below < 90) return;
+    const floor = H - (hosting() ? 110 : 74), foot = Math.min(floor, Math.round((below + (alone ? 44 : 24) + floor) / 2) + 40), { size } = RACERS[mine.cow]; // yours, turning, where there's room
+    if (foot - below < (alone ? 110 : 90)) return;
     drawShadow(W / 2, foot - 2, 24 * size);
     drawKart(RACERS[mine.cow].file, KARTS[mine.kart].file, spin % 32, W / 2, foot, 1);
   };
