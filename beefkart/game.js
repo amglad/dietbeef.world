@@ -6,11 +6,11 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=79';
-import { createSound } from './sound.js?v=79';
-import { KEYPAD, join, newRoom } from './online.js?v=79';
-import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, putBack, randomFrom, turnTo } from './tracks.js?v=79';
-const VERSION = '?v=79'; // raise all seven (here, the four lines above, sound.js and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=80';
+import { createSound } from './sound.js?v=80';
+import { KEYPAD, join, newRoom } from './online.js?v=80';
+import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, putBack, randomFrom, turnTo } from './tracks.js?v=80';
+const VERSION = '?v=80'; // raise all seven (here, the four lines above, sound.js and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -476,15 +476,15 @@ export const mount = async (section) => {
   const catchUp = () => { // to wherever the host's plan has got to
     if (!plan) return;
     const over = plan.stage === 'scores', prix = plan.cup >= 0;
-    if (!over && !prix) return enter('track');
-    if (!over && !plan.race) { // a grand prix is about to begin
+    if (!over && !plan.race) { // the first race is next
+      if (!prix) return enter('track');
       enter('room');
       if (hosting() && ready()) nextInCup();
       return;
     }
     const byCow = (list) => Object.fromEntries(RACERS.map((r, n) => [r.file, list[n]])), points = byCow(plan.points), won = byCow(plan.won);
     cup = {
-      ...(prix ? CUPS[plan.cup] : { name: `${plan.count} RACES`, quick: true, tracks: Array(plan.count).fill(0) }), party: true, race: over ? plan.count - 1 : plan.race - 1,
+      ...(prix ? CUPS[plan.cup] : { name: 'QUICK RACE', quick: true, tracks: Array(plan.count).fill(0) }), party: true, race: over ? plan.count - 1 : plan.race - 1,
       points, won, wins: plan.wins[picks.cow], table: [...karts].sort((a, b) => points[b.cow] - points[a.cow] || won[b.cow] - won[a.cow]),
     };
     if (prix) { picks.cup = plan.cup; award(plan.level); }
@@ -1150,9 +1150,10 @@ export const mount = async (section) => {
   // The choices when the race is stopped or over
   const options = () => ({
     paused: cup ? ['RESUME', 'SETTINGS', 'MAIN MENU'] : ['RESUME', 'RESTART', 'SETTINGS', 'MAIN MENU'],
-    finish: online ? (hosting() && plan && !overOnline() ? [] : [plan?.cup >= 0 ? 'NEXT' : !(plan?.count > 1) ? 'BACK TO ROOM' : online.round < plan.count - 1 ? 'NEXT RACE' : 'FINAL SCORES']) : cup ? ['NEXT'] : series ? (series.race < COUNTS[picks.count] - 1 ? ['NEXT RACE', 'MAIN MENU'] : ['FINAL SCORES']) : [type() === 'trial' ? 'TRY AGAIN' : 'RACE AGAIN', 'NEW TRACK', 'MAIN MENU'],
-    standings: cup?.party && !cup.quick && cup.race < cup.tracks.length - 1 ? (hosting() && ready() ? ['NEXT RACE'] : crew.length < 2 ? ['BACK TO ROOM'] : []) : cup?.party && cup.quick ? ['BACK TO ROOM'] : cup?.quick ? ['RACE AGAIN', 'MAIN MENU'] : [cup && cup.race < cup.tracks.length - 1 ? 'NEXT RACE' : 'TROPHIES'],
-    podium: [cup?.party ? 'BACK TO ROOM' : 'MAIN MENU'],
+    finish: online ? (hosting() && plan && !overOnline() ? [] : [plan?.count > 1 ? 'NEXT' : 'BACK TO ROOM']) : cup || series ? ['NEXT'] : [type() === 'trial' ? 'TRY AGAIN' : 'RACE AGAIN', 'NEW TRACK', 'MAIN MENU'],
+    standings: !cup ? [] : cup.race >= cup.tracks.length - 1 ? ['TROPHIES'] : !cup.party ? ['NEXT RACE', ...(cup.quick ? ['MAIN MENU'] : [])]
+      : cup.quick ? [hosting() ? 'NEXT RACE' : 'VOTE'] : hosting() && ready() ? ['NEXT RACE'] : crew.length < 2 ? ['BACK TO ROOM'] : [],
+    podium: cup?.party ? ['BACK TO ROOM'] : cup?.quick ? ['RACE AGAIN', 'MAIN MENU'] : ['MAIN MENU'],
   })[mode];
   const pauseTop = () => Math.round(H * (tall() ? 0.4 : 0.35));
   const resultsUp = () => clock > (mode === 'finish' ? 3 : 0.5);
@@ -1327,13 +1328,13 @@ export const mount = async (section) => {
   };
   // A quick race of more than one: back to the track screen after each, and everyone's points add up
   let series = null; // which race it is (from 0), and the points so far
-  const tally = () => order.forEach((k, place) => { series.won[k.cow] = POINTS[place]; series.points[k.cow] += POINTS[place]; });
-  const finalScores = () => {
-    tally();
-    cup = { name: `${COUNTS[picks.count]} RACES`, quick: true, race: series.race, tracks: Array(COUNTS[picks.count]).fill(0), points: series.points, won: series.won, wins: 0, table: [...order].sort((a, b) => series.points[b.cow] - series.points[a.cow]) }; // (a tie goes to whoever just did better)
+  const tally = () => { // as in a grand prix, but these trophies aren't kept
+    order.forEach((k, place) => { series.won[k.cow] = POINTS[place]; series.points[k.cow] += POINTS[place]; });
+    if (order[0] === you) series.wins++;
+    cup = { ...series, name: 'QUICK RACE', quick: true, tracks: Array(COUNTS[picks.count]).fill(0), table: [...order].sort((a, b) => series.points[b.cow] - series.points[a.cow]) }; // (a tie goes to whoever just did better)
     choice = 0; enter('standings');
   };
-  const begin = () => { if (type() === 'quick' && COUNTS[picks.count] > 1) series ||= { race: 0, points: Object.fromEntries(RACERS.map((r) => [r.file, 0])), won: {} }; else series = null;
+  const begin = () => { if (type() === 'quick' && COUNTS[picks.count] > 1) series ||= { race: 0, points: Object.fromEntries(RACERS.map((r) => [r.file, 0])), won: {}, wins: 0 }; else series = null;
     cup = type() === 'cup' ? { ...CUPS[picks.cup], race: 0, points: Object.fromEntries(RACERS.map((r) => [r.file, 0])), won: {}, table: [], wins: 0 } : null; tap('start'); go(); };
   const pause = () => { if (online) return; if (mode === 'race' || mode === 'ready') { tap('pause'); sound.adjust(true); resumeTo = mode; mode = 'paused'; adjusting = false; choice = 0; keys.clear(); fingers.clear(); show(); } };
   // After a grand prix race: hand out points, and sort everyone by their total
@@ -1353,11 +1354,12 @@ export const mount = async (section) => {
   const pickOption = (id) => {
     if (!id) return;
     if (online) { tap('pick'); return afterRace(); }
+    if (cup?.party && cup.quick && (id === 'NEXT RACE' || id === 'VOTE')) { tap('pick'); cup = null; return enter('track'); }
     if (cup?.party && id === 'NEXT RACE') return nextInCup();
     if (cup?.party && id !== 'TROPHIES') { tap('pick'); cup = null; if (hosting()) party.plan(null); choice = 0; return enter('room'); }
     if (id !== 'SETTINGS') tap(id === 'RESUME' ? 'resume' : id === 'MAIN MENU' ? 'back' : 'pick');
-    if (id === 'FINAL SCORES') finalScores();
-    else if (id === 'NEXT RACE' && series) { tally(); series.race++; enter('track'); }
+    if (id === 'NEXT' && series) tally();
+    else if (id === 'NEXT RACE' && series) { cup = null; series.race++; enter('track'); }
     else if (id === 'RACE AGAIN' && cup?.quick) { cup = null; series = null; enter('track'); }
     else if (id === 'RESTART' || id === 'RACE AGAIN' || id === 'TRY AGAIN') go();
     else if (id === 'SETTINGS') adjust(true);
@@ -2467,7 +2469,7 @@ export const mount = async (section) => {
   const drawPodium = () => { // the top three, and the trophy if you're one of them
     spreadCloth();
     const place = cup.table.indexOf(you), foot = H - (tall() ? 118 : 50), middle = Math.round(W / 2), wide = Math.min(62, Math.floor((W - 12) / 3)), won = place < 3;
-    write(perfect() ? 'PERFECT CUP!' : won ? `${METALS[place].toUpperCase()} TROPHY!` : `${PLACES[place]} PLACE`, middle, tall() ? 18 : 6, { size: 2, color: MEDALS[place] || '#f8f8f8' });
+    write(perfect() ? (cup.quick ? 'PERFECT SCORE!' : 'PERFECT CUP!') : won ? `${METALS[place].toUpperCase()} TROPHY!` : `${PLACES[place]} PLACE`, middle, tall() ? 18 : 6, { size: 2, color: MEDALS[place] || '#f8f8f8' });
     for (const [n, m, high] of [[1, -1, 34], [2, 1, 22], [0, 0, 50]]) {
       const k = cup.table[n], x = middle + m * wide, top = foot - high;
       pen.fillStyle = '#180c1c'; pen.fillRect(x - (wide >> 1) - 1, top - 1, wide + 2, high + 2);
@@ -2486,7 +2488,7 @@ export const mount = async (section) => {
       // Confetti
       if (!calm) { const random = randomFrom(6); for (let k = 0; k < 90; k++) { const x = random() * W + Math.sin(clock * 2 + k) * 6, y = ((random() + clock * (0.12 + random() * 0.14)) % 1) * (H + 10) - 5; pen.fillStyle = ['#f8d838', '#f86048', '#70d048', '#58b8f8', '#f8f8f8'][k % 5]; pen.fillRect(Math.round(x), Math.round(y), 2, 2 + (k & 1)); } }
     }
-    write(perfect() ? 'YOU WON ALL 4 RACES' : won ? `YOU WON ${place ? '' : 'THE '}${place ? PLACES[place] : cup.name}${place ? ` IN THE ${cup.name}` : ''}` : `${cup.table[0].name} WINS THE ${cup.name}`, middle, foot + 6, { color: '#f8f8f8' });
+    write(perfect() ? `YOU WON ${cup.tracks.length > 2 ? `ALL ${cup.tracks.length}` : 'BOTH'} RACES` : cup.quick ? `${place ? `${cup.table[0].name} WINS` : 'YOU WIN'} AFTER ${cup.tracks.length} RACES` : won ? `YOU WON ${place ? '' : 'THE '}${place ? PLACES[place] : cup.name}${place ? ` IN THE ${cup.name}` : ''}` : `${cup.table[0].name} WINS THE ${cup.name}`, middle, foot + 6, { color: '#f8f8f8' });
   };
   const drawTracks = () => {
     const hot = litBox();
