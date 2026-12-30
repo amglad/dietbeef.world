@@ -2,6 +2,8 @@
 // The relay only passes messages on. What they mean is up to game.js.
 export const RELAY = ['localhost', '127.0.0.1'].includes(location.hostname) ? 'http://localhost:8790' : 'https://beefkart-relay.amglad.workers.dev'; // (it runs in Mitch's Cloudflare account)
 
+export const KEYPAD = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // what room codes are made of (the same as in relay.js)
+
 // For trying out a bad connection: ?lag=100 on the page's address makes every message
 // from this device take that many milliseconds longer
 const lag = Math.min(2000, Number(new URLSearchParams(location.search).get('lag')) || 0);
@@ -12,17 +14,22 @@ export const newRoom = async () => {
   return (await answer.json()).code;
 };
 
-// on: { here(places), race(race), kart(place, state), refused(why), line(up) }
-export const join = (code, on) => {
+// Your cow and kart are numbers, their places in the game's lists. What comes back:
+// on: { crew(list), race(race), kart(place, state), over(why) }
+export const join = (code, { cow, kart }, on) => {
   const key = [...crypto.getRandomValues(new Uint8Array(12))].map((n) => n.toString(16).padStart(2, '0')).join(''); // so a dropped connection gets its own place back
-  let socket = null, over = false, tries = 0, pinging = 0, trips = [], ahead = 0;
+  let socket = null, over = false, tries = 0, pinging = 0, retry = 0, trips = [], ahead = 0, raced = 0;
+  const mine = { t: 'me', cow, kart, racing: false };
   const room = {
-    code, place: null, ping: null, sent: 0,
+    code, place: null, ping: null, up: false, // up: the connection is working right now
     now: () => performance.now() + ahead, // the relay's clock
-    send: (state) => { room.sent++; say(JSON.stringify(state)); },
+    send: (state) => say(JSON.stringify(state)),
+    look: (cow, kart) => { Object.assign(mine, { cow, kart }); say(JSON.stringify(mine)); },
+    back: () => { mine.racing = false; say(JSON.stringify(mine)); }, // in the room again after a race
     start: () => say('{"t":"start"}'),
-    leave: () => { over = true; clearTimeout(pinging); socket?.close(); },
+    leave: () => { over = true; clearTimeout(pinging); clearTimeout(retry); socket?.close(); },
   };
+  const race = (it) => { if (!it || it.at === raced || room.now() > it.at) return; raced = it.at; mine.racing = true; on.race(it); };
   const say = (text) => {
     const line = socket, go = () => { if (line?.readyState === WebSocket.OPEN) line.send(text); };
     if (lag) setTimeout(go, lag); else go();
@@ -37,25 +44,26 @@ export const join = (code, on) => {
     ahead = best.ahead; room.ping = trip;
   };
   const connect = () => {
-    const line = socket = new WebSocket(`${RELAY.replace(/^http/, 'ws')}/room/${code}?key=${key}`);
+    const line = socket = new WebSocket(`${RELAY.replace(/^http/, 'ws')}/room/${code}?key=${key}&cow=${mine.cow}&kart=${mine.kart}`);
     line.onmessage = ({ data }) => {
       if (line !== socket || over) return;
       const m = JSON.parse(data);
       if (Array.isArray(m)) return on.kart(m[0], m.slice(1));
       if (m.t === 'pong') pong(m);
-      else if (m.t === 'here') on.here(m.places);
-      else if (m.t === 'race') on.race(m.race);
-      else if (m.t === 'no') { over = true; on.refused(m.why); }
+      else if (m.t === 'here') on.crew(m.crew);
+      else if (m.t === 'race') race(m.race);
+      else if (m.t === 'no') { over = true; on.over(m.why); }
       else if (m.t === 'you') {
         tries = 0; room.place = m.place;
         if (!trips.length) ahead = m.now - performance.now(); // near enough until the first ping is back
-        clearTimeout(pinging); ping(6); on.line(true);
+        room.up = true;
+        clearTimeout(pinging); ping(6); say(JSON.stringify(mine)); race(m.race);
       }
     };
     line.onclose = () => {
       if (line !== socket || over) return;
-      clearTimeout(pinging); on.line(false);
-      if (++tries > 12) { over = true; on.refused('lost'); } else setTimeout(connect, Math.min(4000, 250 * 2 ** (tries - 1)));
+      clearTimeout(pinging); room.up = false;
+      if (++tries > 12) { over = true; on.over('lost'); } else retry = setTimeout(connect, Math.min(4000, 250 * 2 ** (tries - 1)));
     };
   };
   connect();
