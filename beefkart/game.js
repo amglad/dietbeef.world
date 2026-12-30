@@ -6,10 +6,10 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=64';
-import { createSound } from './sound.js?v=64';
-import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, putBack, randomFrom, turnTo } from './tracks.js?v=64';
-const VERSION = '?v=64'; // raise all six (here, the three lines above, sound.js and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=65';
+import { createSound } from './sound.js?v=65';
+import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, putBack, randomFrom, turnTo } from './tracks.js?v=65';
+const VERSION = '?v=65'; // raise all six (here, the three lines above, sound.js and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -876,6 +876,7 @@ export const mount = async (section) => {
   // never one. The picked cow and kart have a red frame instead, whatever you play with.
   let keyed = false, mouse = null, rest = null; // on the keyboard; where the pointer is in the game; and on the page, when it last lay still
   let focus = null; // the button the arrows are on in a menu: back, next or settings (null: they're on the boxes)
+  let cursor = 0; // the cow or kart the arrows are on. Enter picks it, and Enter again goes on
   const using = (what) => { touch = what === 'touch'; keyed = what === 'keys'; };
   // On these a click or tap picks and goes on. (Cows and karts are looked at first, so those have a NEXT)
   const goesOn = () => !['cow', 'kart'].includes(mode);
@@ -944,12 +945,12 @@ export const mount = async (section) => {
     keep(); keepGhosts(); choice = 0; enter('settings');
   };
   const pageButtons = () => {
-    const back = { id: 'back', label: 'BACK', x: 8, y: H - 30, w: 52, h: 22, act: leave }, middle = Math.round(W / 2);
+    const back = { id: 'back', label: 'BACK', x: 8, y: H - 30, w: 52, h: 22, act: () => leave() }, middle = Math.round(W / 2);
     let list;
     if (mode === 'confirm') { const w = tall() ? 120 : 100; list = [{ id: 'race', label: 'RACE!', x: middle - w / 2, y: H - (tall() ? 72 : 34), w, h: tall() ? 32 : 26, act: begin }]; }
     else if (mode === 'delete' || mode === 'reset') {
       const y = Math.round(H / 2) + 18, [label, act] = mode === 'delete' ? ['DELETE', forget] : ['RESET', resetData];
-      list = [{ id: 'keep', label: 'CANCEL', x: middle - 80, y, w: 78, h: 24, act: leave }, { id: mode, label, x: middle + 2, y, w: 78, h: 24, act }];
+      list = [{ id: 'keep', label: 'CANCEL', x: middle - 80, y, w: 78, h: 24, act: () => leave(true) }, { id: mode, label, x: middle + 2, y, w: 78, h: 24, act }];
     } else if (mode === 'settings') {
       const h = tall() ? 34 : 25;
       list = switches(tall() ? 44 : 30 + Math.max(0, Math.floor((H - 66 - settingRows().length * h) / 2)), h);
@@ -998,7 +999,7 @@ export const mount = async (section) => {
     return MENUS.includes(mode) ? under(...at, 0, spots()) : mode === 'records' ? under(...at, 0, rowsOnShow()) : null;
   };
   const litBox = () => { // which box on a menu (or best time, for the mouse) is yellow, or -1
-    if (keyed) return MENUS.includes(mode) && !focus ? picks[mode] : -1;
+    if (keyed) return MENUS.includes(mode) && !focus ? (goesOn() ? picks[mode] : cursor) : -1;
     return (!touch && mouse && aim(mouse)?.pick) ?? -1;
   };
   const spot = (event) => {
@@ -1008,7 +1009,7 @@ export const mount = async (section) => {
   // Moving between screens
   const show = () => section.classList.toggle('driving', touch && (mode === 'race' || mode === 'ready')); // hides the link below while thumbs are busy
   const enter = (to) => {
-    mode = to; clock = 0; focus = null; keys.clear(); fingers.clear();
+    mode = to; clock = 0; focus = null; cursor = picks[to] ?? 0; keys.clear(); fingers.clear();
     sound.adjust(false); ticked = 0;
     if (to === 'title') { sound.music('title'); sound.readyMenus(RACERS.map((r) => r.file)); }
     else if (to in MENU_LAYER) sound.music('menu', { layer: MENU_LAYER[to] });
@@ -1072,14 +1073,18 @@ export const mount = async (section) => {
     else if (mode === 'track' || mode === 'cup') ask(null);
     else enter(steps()[steps().indexOf(mode) + 1]);
   };
-  const leave = () => { // from one of the pages after the track is picked
+  // Backing out with the keyboard keeps the highlight on BACK, to go back through several screens quickly
+  const stayOnBack = () => { if (!keyed) return; if (MENUS.includes(mode)) focus = 'back'; else choice = reach(layOut()).length - 1; };
+  const leave = (cancelled = false) => { // from one of the pages after the track is picked
     tap('back'); choice = 0;
-    if (mode === 'settings') { enter('type'); focus = 'settings'; }
+    if (mode === 'settings') enter('type');
     else if (mode === 'reset') enter('settings');
     else enter(mode === 'delete' || (mode === 'confirm' && type() === 'trial') ? 'records' : type() === 'cup' ? 'cup' : 'track');
+    if (!cancelled) stayOnBack();
   };
-  const back = () => { tap('back'); if (mode === 'type') reset(); else enter(steps()[steps().indexOf(mode) - 1]); };
+  const back = () => { tap('back'); if (mode === 'type') reset(); else { enter(steps()[steps().indexOf(mode) - 1]); stayOnBack(); } };
   const choose = (n, quiet) => { // on whichever select screen is showing (quiet: a tap that also goes on, which has its own sound)
+    cursor = n;
     if (picks[mode] === n) return;
     picks[mode] = n; clock = 0; if (!quiet) tap('move');
     if (mode === 'cow') sound.moo(RACERS[n].file, 'pick', { vol: 0.8, delay: 0.05 });
@@ -1152,14 +1157,15 @@ export const mount = async (section) => {
     if (keyed) return true;
     const over = !touch && mouse && aim(mouse);
     using('keys');
-    if (!over || (mode === 'records' && !over.id)) return false;
-    if ('pick' in over) { picks[mode] = over.pick; focus = null; }
+    if (!over || (mode === 'records' && !over.id)) { if (MENUS.includes(mode) && !goesOn()) { cursor = picks[mode]; focus = null; } return false; }
+    if ('pick' in over) { if (goesOn()) picks[mode] = over.pick; else cursor = over.pick; focus = null; }
     else if (MENUS.includes(mode)) focus = over.id;
     else choice = Math.max(0, reach(layOut()).findIndex((b) => b.id === over.id));
     return true;
   };
   const step = (move) => { // the arrows on a menu: 1 is right, 2 is down
-    const count = spots().length, across = { cow: 4, kart: 3, track: tall() ? 1 : 2 }[mode] || 1, now = picks[mode], sideways = Math.abs(move) === 1;
+    const count = spots().length, across = { cow: 4, kart: 3, track: tall() ? 1 : 2 }[mode] || 1, now = goesOn() ? picks[mode] : cursor, sideways = Math.abs(move) === 1;
+    const land = (n) => { if (goesOn()) choose(n); else if (n !== cursor) { cursor = n; tap('move'); } };
     const to = now + Math.sign(move) * (sideways ? 1 : across);
     if (focus === 'settings') { if (move === -2) return; focus = null; } // the gear is above and beside the modes
     else if (focus) { // the bottom buttons are under the boxes
@@ -1167,9 +1173,9 @@ export const mount = async (section) => {
       else if (sideways && !goesOn()) focus = focus === 'back' ? 'next' : 'back';
       else return;
     } else if (mode === 'type' && (sideways || to < 0)) focus = 'settings';
-    else if (sideways) return choose(across > 1 ? (to + count) % count : clamp(to, 0, count - 1));
+    else if (sideways) return land(across > 1 ? (to + count) % count : clamp(to, 0, count - 1));
     else if (to >= count) focus = goesOn() ? 'back' : 'next';
-    else return to < 0 ? undefined : choose(to);
+    else return to < 0 ? undefined : land(to);
     tap('move');
   };
   addEventListener('keydown', (event) => {
@@ -1204,7 +1210,7 @@ export const mount = async (section) => {
       else if (no || event.code === 'Backspace') leave();
       else if (Math.abs(move) === 2 && rows) { chosen = (chosen + Math.sign(move) + rows) % rows; tap('move'); }
       else if (move && list.length > 1) { choice = (choice + Math.sign(move) + list.length) % list.length; tap('move'); }
-    } else if (yes) { if (focus === 'settings') openSettings(); else if (focus === 'back') back(); else next(); }
+    } else if (yes) { if (focus === 'settings') openSettings(); else if (focus === 'back') back(); else if (!focus && !goesOn() && cursor !== picks[mode]) choose(cursor); else next(); }
     else if (no || event.code === 'Backspace') back();
     else if (move) step(move);
   });
