@@ -6,10 +6,10 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=63';
-import { createSound } from './sound.js?v=63';
-import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, putBack, randomFrom, turnTo } from './tracks.js?v=63';
-const VERSION = '?v=63'; // raise all six (here, the three lines above, sound.js and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=64';
+import { createSound } from './sound.js?v=64';
+import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, putBack, randomFrom, turnTo } from './tracks.js?v=64';
+const VERSION = '?v=64'; // raise all six (here, the three lines above, sound.js and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -871,10 +871,14 @@ export const mount = async (section) => {
   const keys = new Set(), fingers = new Map();
   let touch = matchMedia('(hover: none) and (pointer: coarse)').matches, choice = 0;
   const KEYS = { ArrowUp: 'gas', KeyW: 'gas', ArrowDown: 'brake', KeyS: 'brake', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Space: 'hop', ShiftLeft: 'hop', ShiftRight: 'hop' };
-  // With a finger there's nothing to move a highlight with, so lists don't have one: a tap
-  // picks and goes on. (Cows and karts are looked at first, so those keep theirs)
-  const lit = (on, only = false) => on && (!touch || only);
-  const goesOn = () => ['type', 'track', 'cup'].includes(mode) || (mode === 'level' && touch);
+  // At most one thing on a menu is yellow. With a mouse it's whatever is under the pointer
+  // (often nothing), with the keyboard it's where the arrows are, and with a finger there's
+  // never one. The picked cow and kart have a red frame instead, whatever you play with.
+  let keyed = false, mouse = null, rest = null; // on the keyboard; where the pointer is in the game; and on the page, when it last lay still
+  let focus = null; // the button the arrows are on in a menu: back, next or settings (null: they're on the boxes)
+  const using = (what) => { touch = what === 'touch'; keyed = what === 'keys'; };
+  // On these a click or tap picks and goes on. (Cows and karts are looked at first, so those have a NEXT)
+  const goesOn = () => !['cow', 'kart'].includes(mode);
   // Where things sit on the select screens, in game pixels
   const tall = () => H > W;
   const cowSpots = () => {
@@ -918,7 +922,6 @@ export const mount = async (section) => {
   const ask = (row) => { tap('pick'); if (row) raise(row); else ghost = null; choice = 0; enter('confirm'); };
   const forget = () => { tap('erase'); const row = bestTimes(TRACKS[picks.track].id)[chosen]; delete ghosts[row.ghost]; delete row.ghost; keep(); keepGhosts(); choice = 0; enter('records'); };
   // Settings, from the gear on the first menu
-  let gear = false; // whether the keyboard is on that gear
   let adjusting = false; // whether they're open in the pause menu
   const settingRows = () => [['effects', 'SOUND EFFECTS'], ['music', 'MUSIC'], ['map', 'MINIMAP'], ['calm', 'LESS MOTION'], ...(touch ? [['swap', 'SWAP BUTTON SIDES']] : [])];
   const flip = (id) => { settings[id] = !settings[id]; calm = settings.calm; keep(); sound.adjust(); tap(settings[id] ? 'on' : 'off'); };
@@ -930,7 +933,6 @@ export const mount = async (section) => {
   const pauseSwitches = () => {
     const h = tall() ? 32 : 25, list = switches(tall() ? Math.round(H * 0.4) - 60 : 36, h), last = list.at(-1);
     list.push({ id: 'done', label: 'BACK', x: Math.round(W / 2) - 45, y: last.y + h + (tall() ? 6 : 2), w: 90, h: 24, act: () => adjust(false) });
-    if (!touch) list[Math.min(choice, list.length - 1)].on = true;
     return list;
   };
   const hasData = () => [saved.times, saved.cups, saved.perfect, ghosts].some((o) => Object.keys(o).length);
@@ -958,21 +960,21 @@ export const mount = async (section) => {
       list = [['RACE SOLO', () => ask(null)], [tall() ? 'RACE AGAINST GHOST' : 'RACE AGAINST/GHOST', () => ask(row), off], ['DELETE GHOST', () => { tap('pick'); choice = 0; enter('delete'); }, off]]
         .map(([label, act, off = false], k) => ({ id: ['solo', 'ghost', 'forget'][k], label, act, off, x: at[k][0], y: at[k][1], w: at[k][2], h: at[k][3] }));
     }
-    const live = list.filter((b) => !b.off);
-    choice = Math.min(choice, live.length - 1);
-    live[choice].on = lit(true, live.length === 1);
-    return mode === 'delete' || mode === 'reset' ? list : [back, ...list];
+    if (mode !== 'delete' && mode !== 'reset') list.unshift(back);
+    choice = Math.min(choice, reach(list).length - 1);
+    return list;
   };
+  const reach = (list) => [...list.filter((b) => b.id !== 'back' && !b.off), ...list.filter((b) => b.id === 'back')]; // what the arrows go through, in order
   // On-screen buttons
-  const buttons = () => {
+  const layOut = () => {
     if (PAGES.includes(mode)) return pageButtons();
     if (mode === 'finish' || mode === 'standings' || mode === 'podium') {
       const list = options(), y = H - (tall() ? 44 : 29), w = list.length > 1 ? 66 : 78, x = Math.round(W / 2 - (w * list.length + 2 * (list.length - 1)) / 2);
-      return resultsUp() ? list.map((label, k) => ({ id: label, label, x: x + k * (w + 2), y, w, h: 24, on: lit(k === choice, list.length === 1) })) : [];
+      return resultsUp() ? list.map((label, k) => ({ id: label, label, x: x + k * (w + 2), y, w, h: 24 })) : [];
     }
     if (mode === 'paused' && adjusting) return pauseSwitches();
-    if (mode === 'paused') return options().map((label, k) => ({ id: label, label, x: Math.round(W / 2) - 45, y: pauseTop() + k * 30, w: 90, h: 24, on: lit(k === choice) }));
-    if (MENUS.includes(mode)) return [{ id: 'back', label: 'BACK', x: 8, y: H - 30, w: 52, h: 22 }, ...(touch && goesOn() ? [] : [{ id: 'next', label: 'NEXT', x: W - 60, y: H - 30, w: 52, h: 22, on: !(mode === 'type' && gear) }]), ...(mode === 'type' ? [{ id: 'settings', x: W - 31, y: tall() ? 8 : 5, w: 25, h: 22, on: lit(gear) }] : [])];
+    if (mode === 'paused') return options().map((label, k) => ({ id: label, label, x: Math.round(W / 2) - 45, y: pauseTop() + k * 30, w: 90, h: 24 }));
+    if (MENUS.includes(mode)) return [{ id: 'back', label: 'BACK', x: 8, y: H - 30, w: 52, h: 22 }, ...(goesOn() ? [] : [{ id: 'next', label: 'NEXT', x: W - 60, y: H - 30, w: 52, h: 22 }]), ...(mode === 'type' ? [{ id: 'settings', x: W - 31, y: tall() ? 8 : 5, w: 25, h: 22 }] : [])];
     if (mode !== 'race' && mode !== 'ready') return [];
     const list = [{ id: 'pause', x: W - 28, y: 8, w: 20, h: 20 }];
     if (touch) {
@@ -983,7 +985,22 @@ export const mount = async (section) => {
     }
     return list;
   };
-  const under = (x, y, extra = 0, list = buttons()) => list.find((b) => x >= b.x - extra && y >= b.y - extra && x < b.x + b.w + extra && y < b.y + b.h + extra);
+  const buttons = () => { // the same, with the yellow one marked
+    const list = layOut(), over = !touch && !keyed && mouse && aim(mouse);
+    const hot = keyed ? (MENUS.includes(mode) ? list.find((b) => b.id === focus) : options() || PAGES.includes(mode) ? reach(list)[choice] : null) : over && list.find((b) => b.id === over.id);
+    if (hot) hot.on = true;
+    return list;
+  };
+  const under = (x, y, extra = 0, list = layOut()) => list.find((b) => x >= b.x - extra && y >= b.y - extra && x < b.x + b.w + extra && y < b.y + b.h + extra);
+  const aim = (at) => { // what a click there would press: a button, a box on a menu, or one of the best times
+    const b = under(...at, mode === 'race' || mode === 'ready' ? 0 : 3);
+    if (b) return b.off ? null : b;
+    return MENUS.includes(mode) ? under(...at, 0, spots()) : mode === 'records' ? under(...at, 0, rowsOnShow()) : null;
+  };
+  const litBox = () => { // which box on a menu (or best time, for the mouse) is yellow, or -1
+    if (keyed) return MENUS.includes(mode) && !focus ? picks[mode] : -1;
+    return (!touch && mouse && aim(mouse)?.pick) ?? -1;
+  };
   const spot = (event) => {
     const box = canvas.getBoundingClientRect();
     return [(event.clientX - box.left) / box.width * W, (event.clientY - box.top) / box.height * H];
@@ -991,7 +1008,7 @@ export const mount = async (section) => {
   // Moving between screens
   const show = () => section.classList.toggle('driving', touch && (mode === 'race' || mode === 'ready')); // hides the link below while thumbs are busy
   const enter = (to) => {
-    mode = to; clock = 0; gear = false; keys.clear(); fingers.clear();
+    mode = to; clock = 0; focus = null; keys.clear(); fingers.clear();
     sound.adjust(false); ticked = 0;
     if (to === 'title') { sound.music('title'); sound.readyMenus(RACERS.map((r) => r.file)); }
     else if (to in MENU_LAYER) sound.music('menu', { layer: MENU_LAYER[to] });
@@ -1057,7 +1074,7 @@ export const mount = async (section) => {
   };
   const leave = () => { // from one of the pages after the track is picked
     tap('back'); choice = 0;
-    if (mode === 'settings') enter('type');
+    if (mode === 'settings') { enter('type'); focus = 'settings'; }
     else if (mode === 'reset') enter('settings');
     else enter(mode === 'delete' || (mode === 'confirm' && type() === 'trial') ? 'records' : type() === 'cup' ? 'cup' : 'track');
   };
@@ -1071,9 +1088,10 @@ export const mount = async (section) => {
   };
   const spots = () => ({ type: () => rowSpots('type', TYPES.length), level: () => rowSpots('level', CLASSES.length), cow: cowSpots, kart: kartSpots, track: trackSpots, cup: cupSpots })[mode]();
   canvas.addEventListener('pointerdown', (event) => {
-    touch = event.pointerType === 'touch';
+    using(event.pointerType === 'touch' ? 'touch' : 'mouse');
     pressed = mode;
     const at = spot(event);
+    mouse = touch ? null : at; rest = [event.clientX, event.clientY];
     if (mode !== 'race' && mode !== 'ready') { pressAt = at; return; } // menus answer when the finger lifts
    
     if (under(...at)?.id === 'pause') return pause();
@@ -1101,6 +1119,7 @@ export const mount = async (section) => {
     if (moved < 12) press(at);
   });
   canvas.addEventListener('click', (event) => { if (performance.now() - tapped > 700) press(spot(event)); });
+  const openSettings = () => { tap('pick'); choice = 0; enter('settings'); };
   const press = (at) => {
     if (pressed !== mode) return;
     if (mode === 'title') { tap('start'); enter('type'); }
@@ -1113,23 +1132,54 @@ export const mount = async (section) => {
       const b = under(...at, 3), s = under(...at, 0, spots());
       if (b?.id === 'back') back();
       else if (b?.id === 'next') next();
-      else if (b?.id === 'settings') { tap('pick'); choice = 0; enter('settings'); }
-      else if (s) { if (goesOn()) { choose(s.pick, true); next(); } else if (s.pick === picks[mode] && mode === 'level') next(); else choose(s.pick); }
+      else if (b?.id === 'settings') openSettings();
+      else if (s) { if (goesOn()) { choose(s.pick, true); next(); } else choose(s.pick); }
     }
   };
-  canvas.addEventListener('pointermove', (event) => { // a hand over anything clickable
-    const at = spot(event);
-    const b = under(...at);
-    canvas.style.cursor = mode === 'title' || (b && !b.off) || (mode === 'records' && under(...at, 0, rowsOnShow())) || (MENUS.includes(mode) && under(...at, 0, spots())) ? 'pointer' : '';
+  canvas.addEventListener('pointermove', (event) => {
+    if (event.pointerType === 'touch') return;
+    mouse = spot(event);
+    // The mouse takes over from the keyboard once it's really moved, not just nudged
+    rest ??= [event.clientX, event.clientY];
+    if ((touch || keyed) && Math.hypot(event.clientX - rest[0], event.clientY - rest[1]) > 6) using('mouse');
+    if (!touch && !keyed) rest = [event.clientX, event.clientY];
+    canvas.style.cursor = mode === 'title' || aim(mouse) ? 'pointer' : ''; // a hand over anything clickable
   });
+  canvas.addEventListener('pointerleave', () => { mouse = null; });
+  // The keyboard takes over from the mouse, starting from what was under the pointer.
+  // Says whether anything was yellow already
+  const takeOver = () => {
+    if (keyed) return true;
+    const over = !touch && mouse && aim(mouse);
+    using('keys');
+    if (!over || (mode === 'records' && !over.id)) return false;
+    if ('pick' in over) { picks[mode] = over.pick; focus = null; }
+    else if (MENUS.includes(mode)) focus = over.id;
+    else choice = Math.max(0, reach(layOut()).findIndex((b) => b.id === over.id));
+    return true;
+  };
+  const step = (move) => { // the arrows on a menu: 1 is right, 2 is down
+    const count = spots().length, across = { cow: 4, kart: 3, track: tall() ? 1 : 2 }[mode] || 1, now = picks[mode], sideways = Math.abs(move) === 1;
+    const to = now + Math.sign(move) * (sideways ? 1 : across);
+    if (focus === 'settings') { if (move === -2) return; focus = null; } // the gear is above and beside the modes
+    else if (focus) { // the bottom buttons are under the boxes
+      if (move === -2) focus = null;
+      else if (sideways && !goesOn()) focus = focus === 'back' ? 'next' : 'back';
+      else return;
+    } else if (mode === 'type' && (sideways || to < 0)) focus = 'settings';
+    else if (sideways) return choose(across > 1 ? (to + count) % count : clamp(to, 0, count - 1));
+    else if (to >= count) focus = goesOn() ? 'back' : 'next';
+    else return to < 0 ? undefined : choose(to);
+    tap('move');
+  };
   addEventListener('keydown', (event) => {
     if (!running || event.metaKey || event.ctrlKey || event.altKey) return;
     const link = document.activeElement?.closest?.('a'), yes = event.code === 'Enter' || event.code === 'Space', no = event.code === 'Escape';
     if (link && yes) return; // the back link was picked with the keyboard
     const does = KEYS[event.code];
     if (does || yes) event.preventDefault();
-    if (does) touch = false;
     if (mode === 'race' || mode === 'ready') {
+      if (does || yes || no || ['KeyX', 'KeyE', 'KeyP'].includes(event.code)) using('keys');
       if (does) keys.add(does);
       if (!event.repeat && mode === 'race' && ['KeyX', 'KeyE', 'Enter'].includes(event.code)) useItem(you);
       if (!event.repeat && (no || event.code === 'KeyP')) pause();
@@ -1137,8 +1187,11 @@ export const mount = async (section) => {
     }
     if (event.repeat && yes) return;
     const move = { left: -1, right: 1, gas: -2, brake: 2 }[does] || 0;
+    if (!move && !yes && !no && event.code !== 'Backspace' && event.code !== 'KeyP') return;
+    const shown = takeOver();
     if (mode === 'title') { if (yes) { tap('start'); enter('type'); } }
     else if (mode === 'loading' || (mode !== 'paused' && options() && !resultsUp())) return;
+    else if (!shown && (move || (yes && (MENUS.includes(mode) || reach(layOut()).filter((b) => b.id !== 'back').length !== 1))) && goesOn() && !(mode === 'records' && Math.abs(move) === 2 && rowsOnShow().length)) tap('move'); // nothing was yellow: the first press only shows where you are
     else if (options()) {
       const count = mode === 'paused' ? buttons().length : options().length;
       if (move && count > 1) { choice = (choice + Math.sign(move) + count) % count; tap('move'); }
@@ -1146,25 +1199,14 @@ export const mount = async (section) => {
       else if (yes) pickOption(options()[choice]);
       else if (mode === 'paused' && (no || event.code === 'KeyP')) pickOption('RESUME');
     } else if (PAGES.includes(mode)) {
-      const list = buttons().filter((b) => b.id !== 'back' && !b.off), rows = mode === 'records' ? rowsOnShow().length : 0;
+      const list = reach(layOut()), rows = mode === 'records' ? rowsOnShow().length : 0;
       if (yes) list[choice].act();
       else if (no || event.code === 'Backspace') leave();
       else if (Math.abs(move) === 2 && rows) { chosen = (chosen + Math.sign(move) + rows) % rows; tap('move'); }
       else if (move && list.length > 1) { choice = (choice + Math.sign(move) + list.length) % list.length; tap('move'); }
-    } else if (mode === 'type' && yes && gear) { tap('pick'); choice = 0; enter('settings'); }
-    else if (mode === 'type' && (gear ? move === 2 : move === -2 && picks.type === 0)) { gear = !gear; tap('move'); } // up past the first one, and back down
-    else if (mode === 'type' && move === -2 && gear) return;
-    else if (mode === 'type' && Math.abs(move) === 1) { gear = !gear; tap('move'); } // left or right: over to the gear and back
-    else if (yes) next();
+    } else if (yes) { if (focus === 'settings') openSettings(); else if (focus === 'back') back(); else next(); }
     else if (no || event.code === 'Backspace') back();
-    else if (move) {
-      gear = false;
-      if (mode === 'type' || mode === 'level' || mode === 'cup' || (mode === 'track' && tall())) choose(clamp(picks[mode] + Math.sign(move), 0, spots().length - 1));
-      else { // the grid: left and right along the rows, up and down between them
-        const across = { cow: 4, kart: 3, track: 2 }[mode], count = across * 2, now = picks[mode];
-        choose(Math.abs(move) === 1 ? (now + move + count) % count : (now + across) % count);
-      }
-    }
+    else if (move) step(move);
   });
   addEventListener('keyup', (event) => {
     const does = KEYS[event.code];
@@ -2014,12 +2056,13 @@ export const mount = async (section) => {
   // A picnic tablecloth slides by behind them
   const [cloth, clothPen] = newCanvas(32, 32);
   for (const [color, x, y, w, h] of [['#a82430', 0, 0, 32, 32], ['#c85050', 16, 0, 16, 16], ['#c85050', 0, 16, 16, 16], ['#e09890', 16, 16, 16, 16]]) { clothPen.fillStyle = color; clothPen.fillRect(x, y, w, h); }
-  const box = (b, on) => {
+  const box = (b, on, picked = false) => { // (picked: with a red frame)
     pen.fillStyle = '#180c1c';
     pen.fillRect(b.x + 1, b.y, b.w - 2, b.h); pen.fillRect(b.x, b.y + 1, b.w, b.h - 2);
     pen.fillStyle = on ? '#f8d838' : '#f0e8e0'; pen.fillRect(b.x + 1, b.y + 1, b.w - 2, b.h - 2);
     pen.fillStyle = on ? '#fff0a0' : '#fffaf4'; pen.fillRect(b.x + 1, b.y + 1, b.w - 2, 1);
     pen.fillStyle = on ? '#c89018' : '#b0a4b0'; pen.fillRect(b.x + 1, b.y + b.h - 3, b.w - 2, 2);
+    if (picked) { pen.fillStyle = '#d83028'; for (const [x, y, w, h] of [[1, 1, b.w - 2, 2], [1, b.h - 3, b.w - 2, 2], [1, 1, 2, b.h - 2], [b.w - 3, 1, 2, b.h - 2]]) pen.fillRect(b.x + x, b.y + y, w, h); }
   };
   const LABELS = ['SPEED', 'ACCELERATION', 'HANDLING'];
   const drawStats = (stats, x, y) => stats.forEach((v, k) => { // three rows of nine little blocks
@@ -2097,8 +2140,9 @@ export const mount = async (section) => {
     write(perfect() ? 'YOU WON ALL 4 RACES' : won ? `YOU WON ${place ? '' : 'THE '}${place ? PLACES[place] : cup.name}${place ? ` IN THE ${cup.name}` : ''}` : `${cup.table[0].name} WINS THE ${cup.name}`, middle, foot + 6, { color: '#f8f8f8' });
   };
   const drawTracks = () => {
+    const hot = litBox();
     for (const s of trackSpots()) {
-      const on = lit(s.pick === picks.track), { name, id } = TRACKS[s.pick], best = type() === 'trial' && bestTimes(id)[0], high = tall();
+      const on = s.pick === hot, { name, id } = TRACKS[s.pick], best = type() === 'trial' && bestTimes(id)[0], high = tall();
       box(s, on);
       const w = Math.min(previews.width, s.w - (high ? 58 : 6)), h = s.h - (high ? 8 : 18), PW = previews.width, PH = previews.height / TRACKS.length;
       pen.drawImage(previews, (PW - w) >> 1, (s.pick + 1) * PH - h, w, h, s.x + 3, s.y + 3, w, h);
@@ -2124,9 +2168,9 @@ export const mount = async (section) => {
     pen.drawImage(previews, (PW - w) >> 1, n * PH + Math.round((PH - h) * 0.7), w, h, x, y, w, h);
   };
   const drawCups = () => {
-    const list = cupSpots(), across = tall() ? 2 : 4;
+    const list = cupSpots(), hot = litBox(), across = tall() ? 2 : 4;
     for (const s of list) {
-      const { name, tracks } = CUPS[s.pick], on = lit(s.pick === picks.cup), w = Math.floor((s.w - 10 - (across - 1) * 4) / across), h = 40, top = s.y + s.h - (h + 4) * Math.ceil(tracks.length / across) - 2;
+      const { name, tracks } = CUPS[s.pick], on = s.pick === hot, w = Math.floor((s.w - 10 - (across - 1) * 4) / across), h = 40, top = s.y + s.h - (h + 4) * Math.ceil(tracks.length / across) - 2;
       box(s, on);
       pen.drawImage(lettering(name, PLAIN, 2), s.x + 9, Math.round((s.y + top) / 2) - 8);
       drawCupSpot({ ...s, h: top - s.y + 4 }, on, picks.level);
@@ -2137,13 +2181,13 @@ export const mount = async (section) => {
   };
   const drawMenu = () => {
     spreadCloth();
-    const middle = W / 2, spin = calm ? 0 : clock, cow = RACERS[picks.cow], kart = KARTS[picks.kart];
+    const middle = W / 2, spin = calm ? 0 : clock, cow = RACERS[picks.cow], kart = KARTS[picks.kart], hot = litBox();
     const title = { type: 'PICK A MODE', level: 'PICK A SPEED', cow: 'PICK A COW', kart: 'PICK A KART', track: 'PICK A TRACK', cup: 'PICK A CUP' }[mode];
     if (mode === 'track') drawTracks();
     else if (mode === 'cup') drawCups();
     else if (mode === 'type') {
       for (const s of spots()) {
-        box(s, lit(s.pick === picks.type));
+        box(s, s.pick === hot);
         const { id, name, note } = TYPES[s.pick], x = s.x + s.w - (tall() ? 19 : 24), icon = id === 'cup' ? 'trophy-gold' : 'stopwatch', zoom = id === 'cup' ? 0.5 : 1;
         const left = s.x + (tall() ? 7 : 12), line = Math.round(s.y + s.h / 2 - 8), art = lettering(name, PLAIN, 2);
         pen.drawImage(art, left, line);
@@ -2156,7 +2200,7 @@ export const mount = async (section) => {
       }
     } else if (mode === 'level') {
       for (const s of spots()) {
-        const c = CLASSES[s.pick], on = lit(s.pick === picks.level), y = s.y + s.h / 2;
+        const c = CLASSES[s.pick], on = s.pick === hot, y = s.y + s.h / 2;
         box(s, on);
         const name = lettering(c.name, PLAIN, 2);
         pen.drawImage(name, s.x + 10, Math.round(y - (tall() ? 14 : 8)));
@@ -2169,7 +2213,7 @@ export const mount = async (section) => {
       }
     } else if (mode === 'cow') {
       const list = cowSpots();
-      for (const s of list) box(s, s.pick === picks.cow);
+      for (const s of list) box(s, s.pick === hot, s.pick === picks.cow);
       for (const s of list) {
         const on = s.pick === picks.cow, r = RACERS[s.pick];
         drawSprite(r.file, on ? (7 + Math.floor(spin * 9)) % 16 : 7, s.x + s.w / 2, spriteFoot(r.file, 7, s, 1), 1, on && !calm ? Math.abs(Math.sin(clock * 6)) * 3 : 0);
@@ -2188,7 +2232,7 @@ export const mount = async (section) => {
       }
     } else {
       const list = kartSpots();
-      for (const s of list) box(s, s.pick === picks.kart);
+      for (const s of list) box(s, s.pick === hot, s.pick === picks.kart);
       for (const s of list) drawKart(cow.file, KARTS[s.pick].file, 13, s.x + s.w / 2, kartFoot(cow.file, KARTS.map((k) => k.file), s), 0.5);
       // The live preview, turning on a patch of dirt
       const side = tall() ? middle : Math.round(W * 0.25) + 8, foot = tall() ? list[0].y - 16 : H - 52, room = foot - (tall() ? 30 : 24), big = room >= 120 ? 2 : 1;
@@ -2213,12 +2257,13 @@ export const mount = async (section) => {
   // A kart in the middle of a space, at half size, or a quarter
   const drawKartIn = (cow, kart, x, y, zoom, frame = 13) => { const s = { y: 0, h: 300 }; drawKart(cow, kart, frame, x, y + Math.round((kartFoot(cow, [kart], s) - boxMiddle(s)) * zoom * 2), zoom); };
   const drawRecords = () => {
-    const { id, name } = TRACKS[picks.track], list = bestTimes(id), { x, y: top, w, h } = table(), high = tall(), spin = calm ? 13 : 13 + Math.floor(clock * 12);
+    const { id, name } = TRACKS[picks.track], list = bestTimes(id), { x, y: top, w, h } = table(), high = tall(), spin = calm ? 13 : 13 + Math.floor(clock * 12), hot = mode === 'records' ? litBox() : -1;
     write(name, W / 2, high ? 12 : 6, { size: 2, color: '#f8d838' });
     if (!list.length) { panel(x, top, w, h * 10); write('NO TIMES YET', x + w / 2, top + h * 5 - 5); }
     for (let n = 0; n < 10 && list.length; n++) {
       const r = list[n], y = top + n * h, on = n === chosen && r, color = on ? PLAIN : '#f8f8f8', dim = on ? SOFT : '#c0b4cc', line = y + (high ? Math.round(h / 2) - 9 : Math.floor(h / 2) - 5);
       if (on) { pen.fillStyle = '#f8d838'; pen.fillRect(x, y, w, h - 1); } else panel(x, y, w, h - 1);
+      if (r && !on && n === hot) { pen.fillStyle = 'rgb(248 216 56 / 0.3)'; pen.fillRect(x, y, w, h - 1); }
       const text = (words, x, y, color) => pen.drawImage(lettering(words, color, 1), Math.round(x), y), right = (words, x, y, color) => text(words, x - words.length * 6 - 1, y, color);
       right(String(n + 1), x + 15, y + Math.floor(h / 2) - 5, on ? PLAIN : MEDALS[n] || '#f8f8f8');
       if (!r) continue;
