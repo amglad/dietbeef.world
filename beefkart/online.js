@@ -16,22 +16,24 @@ export const newRoom = async () => {
 
 // Your cow and kart are numbers, their places in the game's lists. What comes back:
 // on: { crew(list), plan(plan), race(race), kart(place, karts), over(why) }
-export const join = (code, { cow, kart }, on) => {
+export const join = (code, { cow, kart, name }, on) => {
   const key = [...crypto.getRandomValues(new Uint8Array(12))].map((n) => n.toString(16).padStart(2, '0')).join(''); // so a dropped connection gets its own place back
   let socket = null, over = false, tries = 0, pinging = 0, retry = 0, trips = [], ahead = 0, raced = 0;
-  const mine = { t: 'me', cow, kart, vote: -1, racing: false };
+  const mine = { t: 'me', cow, kart, name, vote: -1, ready: false, racing: false };
   const room = {
     code, place: null, ping: null, up: false, // up: the connection is working right now
     now: () => performance.now() + ahead, // the relay's clock
     send: (state) => say(JSON.stringify(state)),
     look: (cow, kart) => { Object.assign(mine, { cow, kart }); say(JSON.stringify(mine)); },
     back: () => { mine.racing = false; say(JSON.stringify(mine)); }, // in the room again after a race
+    name: (name) => { mine.name = name; say(JSON.stringify(mine)); },
+    ready: (ready) => { mine.ready = ready; say(JSON.stringify(mine)); },
     vote: (vote) => { mine.vote = vote; say(JSON.stringify(mine)); },
     plan: (plan) => say(JSON.stringify({ t: 'plan', plan })), // these two only work for the host
     start: (track, level) => say(JSON.stringify({ t: 'start', track, level })),
     leave: () => { over = true; clearTimeout(pinging); clearTimeout(retry); socket?.close(); },
   };
-  const race = (it) => { if (!it || it.at === raced || room.now() > it.at) return; raced = it.at; mine.racing = true; on.race(it); };
+  const race = (it) => { if (!it || it.at === raced || room.now() > it.at) return; raced = it.at; mine.racing = true; mine.ready = false; on.race(it); };
   const say = (text) => {
     const line = socket, go = () => { if (line?.readyState === WebSocket.OPEN) line.send(text); };
     if (lag) setTimeout(go, lag); else go();

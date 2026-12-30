@@ -21,7 +21,7 @@ const allowed = (site, env) => SITES.includes(site) || (env.LOCAL && /^http:\/\/
 export default {
   async fetch(request, env) {
     const url = new URL(request.url), site = request.headers.get('Origin');
-    if (url.pathname === '/') return new Response('The BEEFKART relay is running. (4)');
+    if (url.pathname === '/') return new Response('The BEEFKART relay is running. (5)');
     if (!allowed(site, env)) return new Response('Not from here', { status: 403 });
     const headers = { 'Access-Control-Allow-Origin': site, Vary: 'Origin' };
 
@@ -71,7 +71,7 @@ export class Room extends DurableObject {
     const others = this.crew().map((p) => p.cow), wanted = number(asked.get('cow'), MOST);
     const cow = others.includes(wanted) ? [...Array(MOST).keys()].find((n) => !others.includes(n)) : wanted;
     this.ctx.acceptWebSocket(ours, [String(place)]); // (this way Cloudflare can put a quiet room to sleep)
-    ours.serializeAttachment({ place, cow, kart: number(asked.get('kart'), KARTS), vote: -1, racing: false });
+    ours.serializeAttachment({ place, cow, kart: number(asked.get('kart'), KARTS), name: '', vote: -1, ready: false, racing: false });
     await this.ctx.storage.deleteAlarm();
     ours.send(JSON.stringify({ t: 'you', place, now: Date.now(), race: await this.ctx.storage.get('race') || null, plan: await this.ctx.storage.get('plan') || null }));
     this.tellAll();
@@ -101,13 +101,13 @@ export class Room extends DurableObject {
     else if (message?.t === 'me') { // a new cow, kart or vote, or back from a race
       const cow = number(message.cow, MOST);
       if (!this.crew(socket).some((p) => p.cow === cow)) player.cow = cow;
-      socket.serializeAttachment({ ...player, kart: number(message.kart, KARTS), vote: message.vote === -1 ? -1 : number(message.vote, TRACKS), racing: message.racing === true });
+      socket.serializeAttachment({ ...player, kart: number(message.kart, KARTS), vote: message.vote === -1 ? -1 : number(message.vote, TRACKS), name: String(message.name || '').toUpperCase().replace(/[^A-Z0-9 .!-]/g, '').slice(0, 9).trim(), ready: message.ready === true, racing: message.racing === true });
       this.tellAll();
     } else if (message?.t === 'plan') { // the host sets up a race, or a few in a row (see game.js)
       if (this.crew()[0].place !== place) return;
       const p = message.plan, plan = p && {
         count: number(p.count, 17) || 1, level: number(p.level, SPEEDS), race: number(p.race, 16),
-        points: Array.from({ length: MOST }, (_, n) => number(p.points?.[n], 1000)), stage: p.stage === 'scores' ? 'scores' : 'vote',
+        cup: p.cup >= 0 ? number(p.cup, 20) : -1, ...Object.fromEntries(['points', 'won', 'wins'].map((list) => [list, Array.from({ length: MOST }, (_, n) => number(p[list]?.[n], 1000))])), stage: p.stage === 'scores' ? 'scores' : 'vote',
       };
       await this.ctx.storage.put('plan', plan || null);
       for (const s of this.sockets()) s.serializeAttachment({ ...s.deserializeAttachment(), vote: -1 });
@@ -116,8 +116,8 @@ export class Room extends DurableObject {
     } else if (message?.t === 'start') {
       const crew = this.crew();
       if (crew.length < 2 || crew[0].place !== place || crew.some((p) => p.racing)) return; // only the host, once everyone's back
-      const race = { at: now + COUNTDOWN, track: number(message.track, TRACKS), level: number(message.level, SPEEDS), players: crew.map(({ place, cow, kart }) => ({ place, cow, kart })) };
-      for (const s of this.sockets()) s.serializeAttachment({ ...s.deserializeAttachment(), racing: true });
+      const race = { at: now + COUNTDOWN, track: number(message.track, TRACKS), level: number(message.level, SPEEDS), players: crew.map(({ place, cow, kart, name }) => ({ place, cow, kart, name })) };
+      for (const s of this.sockets()) s.serializeAttachment({ ...s.deserializeAttachment(), ready: false, racing: true });
       await this.ctx.storage.put('race', race);
       this.send(JSON.stringify({ t: 'race', race }));
       this.tellAll();
