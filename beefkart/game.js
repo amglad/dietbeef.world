@@ -6,10 +6,10 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=62';
-import { createSound } from './sound.js?v=62';
-import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, putBack, randomFrom, turnTo } from './tracks.js?v=62';
-const VERSION = '?v=62'; // raise all six (here, the three lines above, sound.js and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=63';
+import { createSound } from './sound.js?v=63';
+import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, putBack, randomFrom, turnTo } from './tracks.js?v=63';
+const VERSION = '?v=63'; // raise all six (here, the three lines above, sound.js and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -568,7 +568,7 @@ export const mount = async (section) => {
       for (const b of boxes) if (b.gone <= 0 && Math.hypot(b.x - k.x, b.y - k.y) < 9 + 7 * k.size && level2(b, k)) {
         b.gone = 1.36; // seconds until it's back
         hear('box', k, 300);
-        for (let n = 0; n < 14; n++) bits.push({ x: b.x, y: b.y, up: 6, rise: 20 + Math.random() * 50, vx: k.vx * 0.6 + (Math.random() - 0.5) * 90, vy: k.vy * 0.6 + (Math.random() - 0.5) * 90, life: 0.3 + Math.random() * 0.4, size: 1.6 + Math.random() * 1.6, color: ['#c8924e', '#7a4c26', '#a02c20'][n % 3] }); // splinters
+        for (let n = 0; n < 14; n++) bits.push({ x: b.x, y: b.y, up: 6, rise: 20 + Math.random() * 50, vx: k.vx * 0.6 + (Math.random() - 0.5) * 90, vy: k.vy * 0.6 + (Math.random() - 0.5) * 90, life: 0.3 + Math.random() * 0.4, size: 1.6 + Math.random() * 1.6, color: ['#2c68d8', '#f8f4ec', '#d83028'][n % 3] }); // plastic, milk and caps
         if (!k.item && k.roll <= 0 && k.herd <= 0 && !k.done) k.roll = 1.2; // one item at a time
       }
     }

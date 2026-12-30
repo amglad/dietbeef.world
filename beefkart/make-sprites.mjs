@@ -556,23 +556,26 @@ const milkRocket = () => [
 ];
 
 // ---- Items ----
-const crate = () => { // a wooden crate: planks in a nailed frame, a question mark painted on every side
-  const mark = ['.###.', '##.##', '...##', '..##.', '..##.', '.....', '..##.'], frame = ramp('#c8924e'), gap = ramp('#54301c'), nail = ramp('#4c4650'), paint = ramp('#a02c20');
-  const planks = ['#a8703a', '#96602e', '#b07a42', '#9c6832', '#a4703c'].map(ramp), dark = ramp('#7a4c26');
-  const wood = (along, row, seed) => (blotch([along * 0.35, row * 9 + seed, seed * 3], 5, 1.1) > 0.72 ? dark : planks[mod(row + seed, 5)]); // each plank its own brown, with streaks of grain
-  const half = 11, edge = 2.9; // (how wide the frame is)
-  return [block([0, 0, 13], [half, half, half], (p, n) => {
-    const top = Math.abs(n[2]) > 0.7, front = !top && Math.abs(n[1]) > 0.7;
-    const u = top ? p[0] : front ? -p[0] * Math.sign(n[1]) : p[1] * Math.sign(n[0]), v = top ? p[1] : p[2] - 13, a = Math.abs(u), b = Math.abs(v), out = half - Math.max(a, b);
-    if (out < edge) { // the frame: posts between a rail above and one below, with a nail at each corner
-      if (Math.hypot(a - half + edge / 2, b - half + edge / 2) < 0.8) return nail;
-      return b < half - edge && b > half - edge - 0.6 ? gap : frame;
-    }
-    if (!top && mark[Math.floor((6.3 - v) / 1.8)]?.[Math.floor((u + 4.5) / 1.8)] === '#') return paint;
-    if (out < edge + 0.6) return gap; // the frame's shadow
-    const row = Math.floor((v + half) / 4.05), seam = mod(v + half, 4.05);
-    return seam < 0.62 ? gap : wood(u, row, top ? 1 : front ? 2 : 3);
-  })];
+const crate = () => { // a blue milk crate: moulded plastic full of square holes, a hand hole and a question mark on every side, four bottles inside
+  const mark = ['.###.', '##.##', '...##', '..##.', '..##.', '.....', '..##.'], plastic = ramp('#2c68d8'), deep = ramp('#143478'), paint = ramp('#f8f4ec');
+  const half = 11, thick = 1.3, z = 13;
+  const wall = (p, n) => {
+    if (Math.abs(n[2]) > 0.7) return plastic;
+    const front = Math.abs(n[1]) > 0.7, inside = Math.abs(p[front ? 1 : 0]) < half - thick / 2;
+    const u = (front ? -p[0] * Math.sign(n[1]) : p[1] * Math.sign(n[0])) * (inside ? -1 : 1), v = p[2] - z, a = Math.abs(u);
+    if (!inside && mark[Math.floor((5 - v) / 1.7)]?.[Math.floor((u + 4.25) / 1.7)] === '#') return paint;
+    if (!inside && a < 4.9 && v < 6.2 && v > -8.2) return plastic; // the flat plate behind the question mark
+    if (v > 6.6) return v < 9 && a < 4.4 ? deep : plastic; // the rim, with its hand hole
+    if (a > half - 1.8 || v < -half + 1.8) return plastic;
+    return mod(u + 1.4, 2.8) > 0.85 && mod(v + half - 1.8, 2.8) > 0.85 ? deep : plastic;
+  };
+  const s = [block([0, 0, 3], [half - thick, half - thick, 1], deep)];
+  for (const m of [1, -1]) {
+    s.push(block([0, m * (half - thick / 2), z], [half, thick / 2, half], wall), block([m * (half - thick / 2), 0, z], [thick / 2, half, half], wall));
+    s.push(block([0, m * (half + 0.1), 23.2], [half + 0.6, 0.6, 0.9], plastic), block([m * (half + 0.1), 0, 23.2], [0.6, half + 0.6, 0.9], plastic)); // the lip
+  }
+  for (const x of [-4.8, 4.8]) for (const y of [-4.8, 4.8]) s.push(tube([x, y, 4], [x, y, 23], 4.2, C.white), tube([x, y, 23], [x, y, 26], 4.2, C.white, 2.3), tube([x, y, 26], [x, y, 28], 2.7, C.red));
+  return s;
 };
 // A burger patty: a round, flat disc with a darker side and grill marks on top
 const patty = () => {
@@ -718,7 +721,7 @@ const trophy = (metal, base, horn = C.cream) => [
 // The special one, for winning every race: blue diamond and gold, with a star on it
 add('trophy-star', [{ shapes: [...trophy(ramp('#68d0f8'), C.gold, C.gold).filter((s) => s.color !== C.red), ...Array.from({ length: 5 }, (_, k) => { const a = (90 + k * 72) * D; return tube([0, -12.6, 31], [Math.cos(a) * 7.4, -12.6, 31 + Math.sin(a) * 7.4], 2.9, C.yellow, 0.8); }), ball([0, -12.6, 31], [3.4, 2.4, 3.4], C.yellow)], yaw: 0 }], { w: 48, h: 50, base: 4, pitch: 10, sizes: [1, 0.5] });
 for (const [name, metal] of [['gold', C.gold], ['silver', C.metal], ['bronze', ramp('#c8783c')]]) add(`trophy-${name}`, [{ shapes: trophy(metal, C.wood), yaw: 0 }], { w: 48, h: 50, base: 4, pitch: 10, sizes: [1, 0.5] });
-add('box', Array.from({ length: 16 }, (_, k) => ({ shapes: crate(), yaw: k * 11.25 })), { w: 60, h: 60, base: 8, zoom: 1.7, sizes: [1, 0.84, 0.7, 0.58, 0.48, 0.4, 0.33, 0.27, 0.22, 0.17] }); // (many sizes, so the planks stay crisp all the way in)
+add('box', Array.from({ length: 16 }, (_, k) => ({ shapes: crate(), yaw: k * 11.25 })), { w: 60, h: 62, base: 8, zoom: 1.7, sizes: [1, 0.84, 0.7, 0.58, 0.48, 0.4, 0.33, 0.27, 0.22, 0.17] }); // (many sizes, so the holes stay crisp all the way in)
 
 // Every cow in every kart, 32 angles each. Each pairing is its own small file, so
 // the game only loads the ones it needs. All are laid out alike: 8 to a row at full
