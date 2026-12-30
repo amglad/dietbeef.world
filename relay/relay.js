@@ -3,12 +3,12 @@
 // about anyone. The game itself is in the beefkart folder.
 //
 //   POST /new        makes a room, and answers with its code: { "code": "MOO7" }
-//   /room/MOO7?key=&cow=&kart=  joins it (a WebSocket). The key is a random id each device
+//   /room/MOOO?key=&cow=&kart=  joins it (a WebSocket). The key is a random id each device
 //                    makes up, so that one that drops out can come back to its own place
 import { DurableObject } from 'cloudflare:workers';
 
 const SITES = ['https://dietbeef.world', 'https://www.dietbeef.world']; // the only pages that may use it
-const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0 or O, 1 or I, which look alike
+const LETTERS = 'BCDFGHJKLMNPQRSTVWXYZ'; // no vowels, so a code never spells anything
 const MOST = 8;            // players in a room, and cows to go around
 const KARTS = 6, TRACKS = 4, SPEEDS = 3;
 const LONGEST = 2000;      // characters in a message
@@ -21,7 +21,7 @@ const allowed = (site, env) => SITES.includes(site) || (env.LOCAL && /^http:\/\/
 export default {
   async fetch(request, env) {
     const url = new URL(request.url), site = request.headers.get('Origin');
-    if (url.pathname === '/') return new Response('The BEEFKART relay is running. (5)');
+    if (url.pathname === '/') return new Response('The BEEFKART relay is running. (6)');
     if (!allowed(site, env)) return new Response('Not from here', { status: 403 });
     const headers = { 'Access-Control-Allow-Origin': site, Vary: 'Origin' };
 
@@ -101,7 +101,7 @@ export class Room extends DurableObject {
     else if (message?.t === 'me') { // a new cow, kart or vote, or back from a race
       const cow = number(message.cow, MOST);
       if (!this.crew(socket).some((p) => p.cow === cow)) player.cow = cow;
-      socket.serializeAttachment({ ...player, kart: number(message.kart, KARTS), vote: message.vote === -1 ? -1 : number(message.vote, TRACKS), name: String(message.name || '').toUpperCase().replace(/[^A-Z0-9 .!-]/g, '').slice(0, 9).trim(), ready: message.ready === true, racing: message.racing === true });
+      socket.serializeAttachment({ ...player, kart: number(message.kart, KARTS), vote: message.vote === -1 ? -1 : number(message.vote, TRACKS), name: String(message.name || '').toUpperCase().replace(/[^A-Z0-9 /:;()$&@".,?!'-]/g, '').slice(0, 9).trim(), ready: message.ready === true, racing: message.racing === true });
       this.tellAll();
     } else if (message?.t === 'plan') { // the host sets up a race, or a few in a row (see game.js)
       if (this.crew()[0].place !== place) return;

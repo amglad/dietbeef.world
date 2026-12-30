@@ -6,11 +6,11 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=77';
-import { createSound } from './sound.js?v=77';
-import { KEYPAD, join, newRoom } from './online.js?v=77';
-import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, putBack, randomFrom, turnTo } from './tracks.js?v=77';
-const VERSION = '?v=77'; // raise all seven (here, the four lines above, sound.js and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=78';
+import { createSound } from './sound.js?v=78';
+import { KEYPAD, join, newRoom } from './online.js?v=78';
+import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, putBack, randomFrom, turnTo } from './tracks.js?v=78';
+const VERSION = '?v=78'; // raise all seven (here, the four lines above, sound.js and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -492,12 +492,14 @@ export const mount = async (section) => {
   };
   const nextInCup = () => { tap('start'); party.start(CUPS[plan.cup].tracks[plan.race], plan.level); };
   // Whoever has typed in a name goes by that, not their cow's
-  const NAME_KEYS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-.! ", LONGEST_NAME = 9;
+  const QWERTY = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'], SYMBOLS = ['1234567890', `-/:;()$&@"`, ".,?!'"]; // an iPhone's keyboard, and what its 123 key opens
+  const NAME_KEYS = [...QWERTY, ...SYMBOLS, ' '].join(''), LONGEST_NAME = 9;
+  let symbols = false; // whether the 123 side is showing
   let naming = '', nameFrom = 'settings'; // what's been typed so far, and what for: 'settings', or 'create' or 'join' on the way into a room
   const rename = () => karts.forEach((k, n) => { k.name = (party ? (online?.players || crew).find((p) => p.cow === n)?.name : k === you && saved.name) || RACERS[n].name; });
   const needsName = () => nameFrom !== 'settings' && !naming.trim(); // (it can only be left blank from the settings)
-  const editName = (why) => { nameFrom = why; naming = saved.name || ''; tap('pick'); choice = 0; enter('name'); };
-  const typeName = (letter) => { if (naming.length >= LONGEST_NAME || (letter === ' ' && !naming)) return tap('nope'); tap('move'); naming += letter; };
+  const editName = (why) => { nameFrom = why; naming = saved.name || ''; symbols = false; tap('pick'); choice = 0; enter('name'); };
+  const typeName = (letter) => { if (naming.length >= LONGEST_NAME || (letter === ' ' && !naming)) return tap('nope'); tap('move'); naming += letter; if (letter === ' ') symbols = false; }; // (a space goes back to the letters, as on an iPhone)
   const eraseName = () => { if (!naming) return; tap('back'); naming = naming.slice(0, -1); };
   const saveName = () => {
     if (needsName()) return tap('nope');
@@ -1185,6 +1187,14 @@ export const mount = async (section) => {
     record = ghost = null; chosen = 0;
     keep(); keepGhosts(); choice = 0; enter('settings');
   };
+  const keyboard = (rows, type, erase, flip) => { // laid out like an iPhone's. (flip: the 123 key, if there is one, and a space bar with it)
+    const high = tall(), w = Math.min(30, Math.floor((W - 6) / 10)), h = high ? 36 : 24, left = Math.round(W / 2 - w * 5), top = H - (high ? 46 : 36) - h * 4;
+    const key = (from, row, wide) => ({ x: Math.round(left + from * w) + 1, y: top + row * h + 1, w: Math.round(wide * w) - 2, h: h - 2 });
+    const list = rows.flatMap((letters, row) => { const wide = letters.length === 5 ? 1.4 : 1; return [...letters].map((letter, k) => ({ id: `key ${letter}`, label: letter, act: () => type(letter), ...key(5 + (k - letters.length / 2) * wide, row, wide) })); });
+    list.push({ ...erase, ...(high ? key(7.5, 3, 2.5) : key(8.5, 2, 1.5)) }); // (the word doesn't fit in its usual place on a phone held upright, so there it's just below)
+    if (flip) list.push({ ...flip, ...key(0, 3, 2.5) }, { id: 'key  ', label: 'SPACE', act: () => type(' '), ...key(2.5, 3, high ? 5 : 7.5) });
+    return list;
+  };
   const pageButtons = () => {
     const back = { id: 'back', label: 'BACK', x: 8, y: H - 30, w: 52, h: 22, act: () => leave() }, middle = Math.round(W / 2);
     let list;
@@ -1194,13 +1204,11 @@ export const mount = async (section) => {
       const w = tall() ? 150 : 140, h = tall() ? 34 : 25, y = tall() ? Math.round(H * 0.56) : H - 12 - 3 * (h + 4);
       list = labels.map(([label, act], k) => ({ id: label, label, act, off: busy, x: middle - w / 2, y: y + k * (h + 4), w, h }));
     } else if (mode === 'code') {
-      const w = Math.min(30, Math.floor((W - 12) / 8)), h = tall() ? 34 : 24, x = Math.round(middle - w * 4), y = tall() ? H - 46 - h * 4 : H - 36 - h * 4;
-      list = [...KEYPAD].map((letter, k) => ({ id: `key ${letter}`, label: letter, off: busy, act: () => type1(letter), x: x + (k % 8) * w + 1, y: y + (k >> 3) * h + 1, w: w - 2, h: h - 2 }));
-      list.push({ id: 'erase', label: 'ERASE', off: busy || !typed, act: erase, x: W - 60, y: H - 30, w: 52, h: 22 });
+      list = keyboard(QWERTY, type1, { id: 'erase', label: 'DELETE', off: !typed, act: erase }).map((b) => ({ ...b, off: busy || b.off }));
     } else if (mode === 'name') {
-      const w = Math.min(30, Math.floor((W - 12) / 8)), h = tall() ? 34 : 22, x = Math.round(middle - w * 4), y = tall() ? H - 46 - h * 5 : H - 36 - h * 5;
-      list = [...NAME_KEYS].map((letter, k) => ({ id: `key ${letter}`, label: letter === ' ' ? 'GAP' : letter, act: () => typeName(letter), x: x + (k % 8) * w + 1, y: y + (k >> 3) * h + 1, w: w - 2, h: h - 2 }));
-      list.push({ id: 'erase', label: 'ERASE', off: !naming, act: eraseName, x: middle - 26, y: H - 30, w: 52, h: 22 }, { id: 'save', label: nameFrom === 'create' || nameFrom === 'join' ? 'NEXT' : 'SAVE', off: needsName(), act: saveName, x: W - 60, y: H - 30, w: 52, h: 22 });
+      const flip = { id: 'flip', label: symbols ? 'ABC' : '123', act: () => { tap('move'); symbols = !symbols; } };
+      list = keyboard(symbols ? SYMBOLS : QWERTY, typeName, { id: 'erase', label: 'DELETE', off: !naming, act: eraseName }, flip);
+      list.push({ id: 'save', label: nameFrom === 'create' || nameFrom === 'join' ? 'NEXT' : 'SAVE', off: needsName(), act: saveName, x: W - 60, y: H - 30, w: 52, h: 22 });
     } else if (mode === 'room') {
       const planned = plan?.stage === 'vote', prix = planned && plan.cup >= 0, voting = planned && !prix, high = tall(), mine = me();
       const w = high ? W - 16 : 116, left = Math.round((W - w) / 2), half = (w - 4) >> 1, readies = !voting, races = hosting() || voting;
@@ -2378,7 +2386,7 @@ export const mount = async (section) => {
     if (b.id === 'pause' && !online) { pen.fillRect(cx - 4, cy - 4, 3, 8); pen.fillRect(cx + 1, cy - 4, 3, 8); }
     else if (b.id === 'item') { if (you.item && you.roll <= 0) drawIcon(you.item, cx, cy); else write('ITEM', cx, cy - 4, { color: PLAIN }); }
     else if (b.id === 'left' || b.id === 'right') { const m = b.id === 'left' ? -1 : 1; for (let j = 0; j < 12; j++) pen.fillRect(cx + (m > 0 ? j - 6 : 5 - j), cy - 11 + j, 1, 22 - j * 2); }
-    else { const lines = b.label.split('/'); lines.forEach((line, k) => write(line, cx, cy - 4 + (k - (lines.length - 1) / 2) * 11, { color: PLAIN })); }
+    else { const lines = b.label === '/' ? ['/'] : b.label.split('/'); lines.forEach((line, k) => write(line, cx, cy - 4 + (k - (lines.length - 1) / 2) * 11, { color: PLAIN })); }
     pen.globalAlpha = 1;
   };
 
@@ -2692,7 +2700,7 @@ export const mount = async (section) => {
     drawKart(RACERS[mine.cow].file, KARTS[mine.kart].file, spin % 32, W / 2, foot, 1);
   };
   const drawName = () => {
-    const high = tall(), pad = layOut().find((b) => b.id.startsWith('key')).y, w = LONGEST_NAME * 12 + 20, h = high ? 40 : 28, y = Math.round((26 + pad - h) / 2), blink = clock % 1 < 0.6 && naming.length < LONGEST_NAME ? '-' : ' ';
+    const high = tall(), pad = layOut().find((b) => b.id.startsWith('key')).y, w = LONGEST_NAME * 12 + 20, h = high ? 40 : 28, y = Math.round((26 + pad - h) / 2), blink = clock % 1 < 0.6 && naming.length < LONGEST_NAME ? '_' : ' ';
     write('YOUR NAME', W / 2, high ? 12 : 6, { size: 2, color: '#f8d838' });
     box({ x: Math.round((W - w) / 2), y, w, h }, false, true);
     pen.drawImage(lettering(naming + blink, PLAIN, 2), Math.round((W - w) / 2) + 10, y + (h >> 1) - 9);
