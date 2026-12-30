@@ -1056,7 +1056,7 @@
         try {
           // After changing the game, raise this number here and at the top of game.js,
           // so browsers don't mix old saved files with new ones
-          const { mount } = await import('/beefkart/game.js?v=72');
+          const { mount } = await import('/beefkart/game.js?v=73');
           game = await mount(section);
           section.classList.add('ready');
           if (section.classList.contains('shown')) game.open();

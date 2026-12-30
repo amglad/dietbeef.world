@@ -11,7 +11,7 @@ const SITES = ['https://dietbeef.world', 'https://www.dietbeef.world']; // the o
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0 or O, 1 or I, which look alike
 const MOST = 8;            // players in a room, and cows to go around
 const KARTS = 6, TRACKS = 4, SPEEDS = 3;
-const LONGEST = 1200;      // characters in a message
+const LONGEST = 2000;      // characters in a message
 const FASTEST = 40;        // messages a second from one player, before some are ignored
 const EMPTY = 10 * 60e3;   // how long an empty room is kept
 const COUNTDOWN = 5000;    // from someone pressing start to MOOO!
@@ -21,7 +21,7 @@ const allowed = (site, env) => SITES.includes(site) || (env.LOCAL && /^http:\/\/
 export default {
   async fetch(request, env) {
     const url = new URL(request.url), site = request.headers.get('Origin');
-    if (url.pathname === '/') return new Response('The BEEFKART relay is running. (3)');
+    if (url.pathname === '/') return new Response('The BEEFKART relay is running. (4)');
     if (!allowed(site, env)) return new Response('Not from here', { status: 403 });
     const headers = { 'Access-Control-Allow-Origin': site, Vary: 'Origin' };
 
