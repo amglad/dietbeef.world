@@ -6,10 +6,10 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=65';
-import { createSound } from './sound.js?v=65';
-import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, putBack, randomFrom, turnTo } from './tracks.js?v=65';
-const VERSION = '?v=65'; // raise all six (here, the three lines above, sound.js and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=66';
+import { createSound } from './sound.js?v=66';
+import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, putBack, randomFrom, turnTo } from './tracks.js?v=66';
+const VERSION = '?v=66'; // raise all six (here, the three lines above, sound.js and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -45,6 +45,7 @@ const ODDS = [
   [0, 0, 15, 10, 40, 35],
 ];
 const SPIN = 1.1;          // seconds a cow spins out for
+const ROPED = 3;           // seconds whoever threw a lasso can drive straight through the cow it caught
 // Off the edge in space: seconds spent falling, then being lowered back by a UFO
 const FALL_TIME = 0.8, RESCUE_TIME = 1.3;
 const POINTS = [10, 8, 6, 5, 4, 3, 2, 1]; // for each place in a grand prix race
@@ -445,7 +446,7 @@ export const mount = async (section) => {
         steer: 0, up: 0, rise: 0, drift: 0, charge: 0, boost: 0, held: false, turned: 0, stuck: 0,
         at: -4 - place * 4, done: 0, lap: 1, popped: 9,
         via: null, asked: 0, bumped: -9,
-        item: null, roll: 0, wait: 0, spin: 0, safe: 0, bell: 0, herd: 0, fall: 0, rescue: 0, grab: 0, whirl: 0, shrink: 1, slick: 0, laps: [], lane: side, wander: place * 1.7,
+        item: null, roll: 0, wait: 0, spin: 0, safe: 0, bell: 0, herd: 0, fall: 0, rescue: 0, grab: 0, roped: null, whirl: 0, shrink: 1, slick: 0, laps: [], lane: side, wander: place * 1.7,
       });
       settle(k, false);
     });
@@ -598,7 +599,7 @@ export const mount = async (section) => {
           if (d < 16) {
             // Caught: the cow in front is yanked back, and the thrower pulled forward
             f.life = 0;
-            if (spinOut(f.target, ['#e6bc50', '#cc9458'], 'lassohit', f.by)) { f.by.boost = 1.3; f.by.popped = 0; sparks(f.by, 20); }
+            if (spinOut(f.target, ['#e6bc50', '#cc9458'], 'lassohit', f.by)) { f.target.roped = { by: f.by, time: ROPED }; f.by.boost = 1.3; f.by.popped = 0; sparks(f.by, 20); }
           }
         } else if (f.age > 0.7) f.life = 0;
       }
@@ -768,6 +769,16 @@ export const mount = async (section) => {
       if (past > 0) bounce(k, 0, -Math.sign(k.y - track.short.y), Math.min(past, over));
     } else if (over > 0) bounce(k, Math.sign(off) * Math.sin(p.angle), -Math.sign(off) * Math.cos(p.angle), over);
   };
+  // A cow caught by a lasso comes back at whoever threw it, who goes straight through it instead
+  // of pushing it along: until they're past it, or for a while, and never ending inside each other
+  const phasing = (a, b) => a.roped?.by === b || b.roped?.by === a;
+  const unrope = (dt) => {
+    for (const k of field) if (k.roped) {
+      const { by } = k.roped, dx = by.x - k.x, dy = by.y - k.y, apart = Math.hypot(dx, dy) > 7.4 * (k.size + by.size) + 4;
+      k.roped.time -= dt;
+      if (apart && (k.roped.time <= 0 || dx * Math.cos(by.angle) + dy * Math.sin(by.angle) > 30)) k.roped = null;
+    }
+  };
   const collide = () => {
     const solid = obstacles();
     for (const k of field) {
@@ -791,7 +802,7 @@ export const mount = async (section) => {
     for (const k of field) settle(k);
     for (let i = 0; i < field.length; i++) for (let j = i + 1; j < field.length; j++) {
       const a = field[i], b = field[j], dx = b.x - a.x, dy = b.y - a.y, room = 7.4 * (a.size + b.size), d = Math.hypot(dx, dy) || 1;
-      if (d >= room || Math.abs(a.up - b.up) > 9 || a.fall || b.fall || a.rescue || b.rescue || a.grab || b.grab || !level2(a, b)) continue;
+      if (d >= room || Math.abs(a.up - b.up) > 9 || a.fall || b.fall || a.rescue || b.rescue || a.grab || b.grab || phasing(a, b) || !level2(a, b)) continue;
       if (tough(a) !== tough(b)) { const [by, k] = tough(a) ? [a, b] : [b, a]; spinOut(k, FIRE, by.herd > 0 ? 'herdhit' : 'bellhit', by); } // a golden bell or a herd bowls others over
       // Heavy cows shove light ones
       const nx = dx / d, ny = dy / d, heavy = tough(a) === tough(b) ? a.weight / (a.weight + b.weight) : tough(a) ? 0.95 : 0.05, over = room - d;
@@ -813,7 +824,7 @@ export const mount = async (section) => {
     let lane = k.lane + Math.sin(k.wander) * 14;
     const cos = Math.cos(k.angle), sin = Math.sin(k.angle);
     for (const o of field) { // go around anyone close in front
-      if (o === k || !level2(o, k)) continue;
+      if (o === k || phasing(o, k) || !level2(o, k)) continue;
       const dx = o.x - k.x, dy = o.y - k.y, front = dx * cos + dy * sin, side = dy * cos - dx * sin;
       if (front > 4 && front < 60 && Math.abs(side) < 18 && speedOf(o) < going + 15) lane += (side > 0 ? -1 : 1) * 26 * (1 - front / 70);
     }
@@ -1269,7 +1280,7 @@ export const mount = async (section) => {
     if (mode !== 'ready') {
       for (const k of field) if (k.player && mode === 'race') { steerYou(); k.pace = 1; } else think(k, dt);
       for (const k of field) drive(k, dt);
-      collide();
+      collide(); unrope(dt);
       moveItems(dt);
       abduct();
       // A blast of steam throws karts into the air
@@ -2514,6 +2525,7 @@ export const mount = async (section) => {
         else if (kart.up === 0 || !track.fall || track.onRoad(kart.x, kart.y)) drawShadow(x, y - 2 * zoom, 24 * zoom * kart.size);
         // Flickers for a moment after a spin-out, while nothing can hit it
         if (kart.safe > 0 && kart.spin <= 0 && kart.herd <= 0 && kart.rescue <= 0 && Math.floor(performance.now() / 60) % 3 === 0) continue;
+        if (kart !== you && phasing(kart, you) && Math.hypot(kart.x - you.x, kart.y - you.y) < 60) pen.globalAlpha = 0.45; // see-through, as you go through each other
         const golden = kart.bell > 0 && (kart.bell > 1.5 || Math.floor(kart.bell * 8) % 2); // blinks as it runs out
         (golden ? drawGolden : drawKart)(kart.cow, kart.kart, frame, x, y, zoom, kart.up * near + shake);
         const flames = () => drawFlames(x, y - kart.up * near, zoom, Math.min(1, kart.boost * 4) * (kart.popped < 0.15 ? 1.5 : 1));
