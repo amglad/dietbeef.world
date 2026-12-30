@@ -26,7 +26,6 @@ export const join = (code, { cow, kart, name }, on) => {
     send: (state) => say(JSON.stringify(state)),
     look: (cow, kart) => { Object.assign(mine, { cow, kart }); say(JSON.stringify(mine)); },
     back: () => { mine.racing = false; say(JSON.stringify(mine)); }, // in the room again after a race
-    name: (name) => { mine.name = name; say(JSON.stringify(mine)); },
     ready: (ready) => { mine.ready = ready; say(JSON.stringify(mine)); },
     vote: (vote) => { mine.vote = vote; say(JSON.stringify(mine)); },
     plan: (plan) => say(JSON.stringify({ t: 'plan', plan })), // these two only work for the host

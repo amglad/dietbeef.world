@@ -6,11 +6,11 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=76';
-import { createSound } from './sound.js?v=76';
-import { KEYPAD, join, newRoom } from './online.js?v=76';
-import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, putBack, randomFrom, turnTo } from './tracks.js?v=76';
-const VERSION = '?v=76'; // raise all seven (here, the four lines above, sound.js and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=77';
+import { createSound } from './sound.js?v=77';
+import { KEYPAD, join, newRoom } from './online.js?v=77';
+import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, putBack, randomFrom, turnTo } from './tracks.js?v=77';
+const VERSION = '?v=77'; // raise all seven (here, the four lines above, sound.js and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -493,15 +493,15 @@ export const mount = async (section) => {
   const nextInCup = () => { tap('start'); party.start(CUPS[plan.cup].tracks[plan.race], plan.level); };
   // Whoever has typed in a name goes by that, not their cow's
   const NAME_KEYS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-.! ", LONGEST_NAME = 9;
-  let naming = '', nameFrom = 'settings'; // what's been typed so far, and what for: 'settings' or 'room' to go back there, 'create' or 'join' on the way into a room
+  let naming = '', nameFrom = 'settings'; // what's been typed so far, and what for: 'settings', or 'create' or 'join' on the way into a room
   const rename = () => karts.forEach((k, n) => { k.name = (party ? (online?.players || crew).find((p) => p.cow === n)?.name : k === you && saved.name) || RACERS[n].name; });
   const needsName = () => nameFrom !== 'settings' && !naming.trim(); // (it can only be left blank from the settings)
-  const editName = (why = mode) => { nameFrom = why; naming = saved.name || ''; tap('pick'); choice = 0; enter('name'); };
+  const editName = (why) => { nameFrom = why; naming = saved.name || ''; tap('pick'); choice = 0; enter('name'); };
   const typeName = (letter) => { if (naming.length >= LONGEST_NAME || (letter === ' ' && !naming)) return tap('nope'); tap('move'); naming += letter; };
   const eraseName = () => { if (!naming) return; tap('back'); naming = naming.slice(0, -1); };
   const saveName = () => {
     if (needsName()) return tap('nope');
-    saved.name = naming.trim(); keep(); party?.name(saved.name); rename(); choice = 0;
+    saved.name = naming.trim(); keep(); rename(); choice = 0;
     if (nameFrom === 'create') { enter('online'); return makeParty(); }
     tap('pick');
     if (nameFrom === 'join') { said = typed = ''; enter('code'); } else enter(nameFrom);
@@ -640,7 +640,7 @@ export const mount = async (section) => {
   // Then, once a track is picked: its best times (time trials), and "ready to race?"
   const PAGES = ['records', 'delete', 'confirm', 'settings', 'reset', 'home', 'online', 'code', 'room', 'name', 'leaving'];
   // The first few have the CPU cows racing behind them
-  const front = () => mode === 'title' || mode === 'home' || mode === 'online' || mode === 'code' || (mode === 'name' && ['create', 'join'].includes(nameFrom)); // (on the way into a room, the name screen is one of these too)
+  const front = () => ['title', 'home', 'online', 'code', 'name', 'settings', 'reset'].includes(mode); // over the CPU cows' race
   let chosen = 0; // which of the best times is picked
   const lineUp = () => {
     // Two by two behind the start line, you at the back so you can see everyone
@@ -1203,14 +1203,14 @@ export const mount = async (section) => {
       list.push({ id: 'erase', label: 'ERASE', off: !naming, act: eraseName, x: middle - 26, y: H - 30, w: 52, h: 22 }, { id: 'save', label: nameFrom === 'create' || nameFrom === 'join' ? 'NEXT' : 'SAVE', off: needsName(), act: saveName, x: W - 60, y: H - 30, w: 52, h: 22 });
     } else if (mode === 'room') {
       const planned = plan?.stage === 'vote', prix = planned && plan.cup >= 0, voting = planned && !prix, high = tall(), mine = me();
-      const w = high ? W - 16 : 116, left = Math.round((W - w) / 2), half = (w - 4) >> 1, nameWide = 62, readies = !voting, races = hosting() || voting;
-      const change = { id: 'change', label: high && w - nameWide - 4 < 108 ? 'EDIT COW/AND KART' : 'EDIT COW AND KART', act: () => { tap('pick'); if (me()?.ready) party.ready(false); enter('cow'); }, off: planned && plan.race > 0, ...(high ? { x: left + nameWide + 4, y: H - 104, w: w - nameWide - 4, h: 30 } : races && readies && W < 390 ? { x: 56, y: H - 30, w: Math.min(w, W - 192), h: 22 } : { x: left, y: H - 30, w, h: 22 }) };
+      const w = high ? W - 16 : 116, left = Math.round((W - w) / 2), half = (w - 4) >> 1, readies = !voting, races = hosting() || voting;
+      const change = { id: 'change', label: 'EDIT COW AND KART', act: () => { tap('pick'); if (me()?.ready) party.ready(false); enter('cow'); }, off: planned && plan.race > 0, ...(high ? { x: left, y: H - 104, w, h: 30 } : races && readies && W < 390 ? { x: 56, y: H - 30, w: Math.min(w, W - 192), h: 22 } : { x: left, y: H - 30, w, h: 22 }) };
       const [label, act, off] = voting ? [hosting() ? 'TRACKS' : 'VOTE', () => { tap('pick'); enter('track'); }] : ['RACE!', prix ? nextInCup : () => { tap('pick'); if (picks.type > 1) picks.type = 0; enter('type'); }, !ready()];
       const row = high ? { y: H - 70, h: 34 } : { y: H - 30, h: 22 };
       list = [
         ...(readies ? [{ id: 'ready', label: mine?.ready ? 'NOT READY' : 'READY!', off: !party.up || !mine, act: () => { tap(me().ready ? 'back' : 'pick'); party.ready(!me().ready); }, ...row, ...(high ? { x: left, w: races ? half : w } : { x: races ? W - 132 : W - 68, w: 60 }) }] : []),
         ...(races ? [{ id: 'race', label, off, act, ...row, ...(high ? { x: readies ? left + half + 4 : left, w: readies ? half : w } : { x: W - 68, w: 60 }) }] : []),
-        change, { id: 'name', label: 'EDIT NAME', act: () => editName(), ...(high ? { x: left, y: H - 104, w: nameWide, h: 30 } : { x: W - 68, y: 4, w: 60, h: 20 }) },
+        change,
       ];
       back.label = 'LEAVE'; if (!high && change.x < 64) back.w = 44;
     } else if (mode === 'confirm') { const w = tall() ? 120 : 100; list = [{ id: 'race', label: 'RACE!', x: middle - w / 2, y: H - (tall() ? 72 : 34), w, h: tall() ? 32 : 26, act: begin }]; }
@@ -1220,7 +1220,7 @@ export const mount = async (section) => {
     } else if (mode === 'settings') {
       const rows = settingRows().length + 1, h = tall() ? 34 : Math.min(25, Math.floor((H - 62) / rows));
       list = switches(tall() ? 44 : 30 + Math.max(0, Math.floor((H - 66 - rows * h) / 2)), h);
-      list.push({ ...list.at(-1), value: undefined, id: 'name', label: saved.name ? `NAME - ${saved.name}` : 'ADD YOUR NAME', y: list.at(-1).y + h, act: () => editName() });
+      list.push({ ...list.at(-1), value: undefined, id: 'name', label: saved.name ? `NAME - ${saved.name}` : 'ADD YOUR NAME', y: list.at(-1).y + h, act: () => editName('settings') });
       delete list.at(-1).value;
       list.push({ id: 'wipe', label: 'RESET ALL GAME DATA', x: W - 138, y: H - 30, w: 130, h: 22, off: !hasData(), act: () => { tap('pick'); choice = 0; enter('reset'); } });
     } else {
@@ -1243,7 +1243,7 @@ export const mount = async (section) => {
     }
     if (mode === 'paused' && adjusting) return pauseSwitches();
     if (mode === 'paused') return options().map((label, k) => ({ id: label, label, x: Math.round(W / 2) - 45, y: pauseTop() + k * 30, w: 90, h: 24 }));
-    if (MENUS.includes(mode)) return [{ id: 'back', label: mode === 'track' && series ? 'QUIT' : 'BACK', x: 8, y: H - 30, w: 52, h: 22 }, ...(goesOn() ? [] : [{ id: 'next', label: 'NEXT', x: W - 60, y: H - 30, w: 52, h: 22 }]), ...(mode === 'type' ? [{ id: 'settings', x: W - 31, y: tall() ? 8 : 5, w: 25, h: 22 }] : [])];
+    if (MENUS.includes(mode)) return [{ id: 'back', label: mode === 'track' && series ? 'QUIT' : 'BACK', x: 8, y: H - 30, w: 52, h: 22 }, ...(goesOn() ? [] : [{ id: 'next', label: 'NEXT', x: W - 60, y: H - 30, w: 52, h: 22 }])];
     if (mode !== 'race' && mode !== 'ready') return [];
     const list = [{ id: 'pause', label: 'X', x: W - 28, y: 8, w: 20, h: 20 }]; // (online it's an X: nobody can stop everyone else's race, only leave it)
     if (touch) {
@@ -1380,8 +1380,8 @@ export const mount = async (section) => {
     if (mode === 'room') return enter('leaving'); // (are you sure?)
     if (mode === 'leaving') return enter('room');
     if (mode === 'name') { const way = ['create', 'join'].indexOf(nameFrom); enter(way < 0 ? nameFrom : 'online'); choice = keyed ? Math.max(0, way) : 0; return; }
-    if (mode === 'settings') { enter(settingsFrom); if (settingsFrom === 'home') { choice = 2; return; } }
-    else if (mode === 'reset') enter('settings');
+    if (mode === 'settings') { enter('home'); choice = 2; return; }
+    if (mode === 'reset') enter('settings');
     else enter(mode === 'delete' || (mode === 'confirm' && type() === 'trial') ? 'records' : type() === 'cup' ? 'cup' : 'track');
     if (!cancelled) stayOnBack();
   };
@@ -1431,8 +1431,7 @@ export const mount = async (section) => {
   });
   canvas.addEventListener('click', (event) => { if (performance.now() - tapped > 700) press(spot(event)); });
   const goHome = () => { tap('start'); choice = 0; enter('home'); };
-  let settingsFrom = 'home';
-  const openSettings = () => { settingsFrom = mode; tap('pick'); choice = 0; enter('settings'); };
+  const openSettings = () => { tap('pick'); choice = 0; enter('settings'); };
   const press = (at) => {
     if (pressed !== mode) return;
     if (mode === 'title') goHome();
@@ -1445,7 +1444,6 @@ export const mount = async (section) => {
       const b = under(...at, 3), s = under(...at, 0, spots());
       if (b?.id === 'back') back();
       else if (b?.id === 'next') next();
-      else if (b?.id === 'settings') openSettings();
       else if (s) { if (goesOn()) { choose(s.pick, true); next(); } else choose(s.pick); }
     }
   };
@@ -1475,13 +1473,11 @@ export const mount = async (section) => {
     const count = spots().length, across = { cow: 4, kart: 3, count: 3, track: tall() ? 1 : 2 }[mode] || 1, now = goesOn() ? picks[mode] : cursor, sideways = Math.abs(move) === 1;
     const land = (n) => { if (goesOn()) choose(n); else if (n !== cursor) { cursor = n; tap('move'); } };
     const to = now + Math.sign(move) * (sideways ? 1 : across);
-    if (focus === 'settings') { if (move === -2) return; focus = null; } // the gear is above and beside the modes
-    else if (focus) { // the bottom buttons are under the boxes
+    if (focus) { // the bottom buttons are under the boxes
       if (move === -2) focus = null;
       else if (sideways && !goesOn()) focus = focus === 'back' ? 'next' : 'back';
       else return;
-    } else if (mode === 'type' && (sideways || to < 0)) focus = 'settings';
-    else if (sideways) return land(across > 1 ? (to + count) % count : clamp(to, 0, count - 1));
+    } else if (sideways) return land(across > 1 ? (to + count) % count : clamp(to, 0, count - 1));
     else if (to >= count) focus = goesOn() ? 'back' : 'next';
     else return to < 0 ? undefined : land(to);
     tap('move');
@@ -1535,7 +1531,7 @@ export const mount = async (section) => {
       else if (no || event.code === 'Backspace') leave();
       else if (Math.abs(move) === 2 && rows) { chosen = (chosen + Math.sign(move) + rows) % rows; tap('move'); }
       else if (move && list.length > 1) { choice = (choice + Math.sign(move) + list.length) % list.length; tap('move'); }
-    } else if (yes) { if (focus === 'settings') openSettings(); else if (focus === 'back') back(); else if (!focus && !goesOn() && cursor !== picks[mode]) choose(cursor); else next(); }
+    } else if (yes) { if (focus === 'back') back(); else if (!focus && !goesOn() && cursor !== picks[mode]) choose(cursor); else next(); }
     else if (no || event.code === 'Backspace') back();
     else if (move) step(move);
   });
@@ -2358,7 +2354,6 @@ export const mount = async (section) => {
     pen.fillStyle = '#180c1c'; for (const [i, j] of dots) pen.fillRect(i - 1, j - 1, 3, 3);
     pen.fillStyle = '#f8f8f8'; for (const [i, j] of dots) pen.fillRect(i, j, 1, 1);
   };
-  const COG = ['.....###.....', '.##..###..##.', '.###########.', '..#########..', '..###...###..', '####.....####', '####.....####', '####.....####', '..###...###..', '..#########..', '.###########.', '.##..###..##.', '.....###.....'];
   const drawSwitch = (b) => { // a setting: its name, and a switch
     box(b, b.on);
     const x = b.x + b.w - 34, y = Math.round(b.y + b.h / 2) - 8, name = b.label;
@@ -2380,8 +2375,7 @@ export const mount = async (section) => {
     pen.fillStyle = down ? '#c89018' : '#b0a4b0'; pen.fillRect(b.x + 1, b.y + b.h - 4, b.w - 2, 3);
     pen.fillStyle = '#d83028';
     const cx = b.x + b.w / 2, cy = b.y + b.h / 2 - 1;
-    if (b.id === 'settings') { pen.fillStyle = PLAIN; COG.forEach((row, j) => [...row].forEach((c, i) => { if (c === '#') pen.fillRect(Math.floor(cx) - 6 + i, cy - 7 + j, 1, 1); })); }
-    else if (b.id === 'pause' && !online) { pen.fillRect(cx - 4, cy - 4, 3, 8); pen.fillRect(cx + 1, cy - 4, 3, 8); }
+    if (b.id === 'pause' && !online) { pen.fillRect(cx - 4, cy - 4, 3, 8); pen.fillRect(cx + 1, cy - 4, 3, 8); }
     else if (b.id === 'item') { if (you.item && you.roll <= 0) drawIcon(you.item, cx, cy); else write('ITEM', cx, cy - 4, { color: PLAIN }); }
     else if (b.id === 'left' || b.id === 'right') { const m = b.id === 'left' ? -1 : 1; for (let j = 0; j < 12; j++) pen.fillRect(cx + (m > 0 ? j - 6 : 5 - j), cy - 11 + j, 1, 22 - j * 2); }
     else { const lines = b.label.split('/'); lines.forEach((line, k) => write(line, cx, cy - 4 + (k - (lines.length - 1) / 2) * 11, { color: PLAIN })); }
@@ -2703,9 +2697,21 @@ export const mount = async (section) => {
     box({ x: Math.round((W - w) / 2), y, w, h }, false, true);
     pen.drawImage(lettering(naming + blink, PLAIN, 2), Math.round((W - w) / 2) + 10, y + (h >> 1) - 9);
   };
+  const drawQuestion = () => { // are you sure? Over the page it was asked from
+    const asked = mode, kept = choice, y = Math.round(H / 2) - 48;
+    mode = { delete: 'records', reset: 'settings', leaving: 'room' }[asked];
+    for (const b of buttons()) drawButton({ ...b, on: false });
+    mode = asked; choice = kept;
+    pen.fillStyle = 'rgb(24 12 28 / 0.6)'; pen.fillRect(0, 0, W, H);
+    box({ x: Math.round(W / 2) - 90, y, w: 180, h: 100 }, false);
+    const r = asked === 'delete' && bestTimes(TRACKS[picks.track].id)[chosen];
+    const [question, ...lines] = asked === 'leaving' ? ['LEAVE THE ROOM?', 'ARE YOU SURE YOU WANT', 'TO LEAVE THE ROOM?'] : r ? ['DELETE THIS GHOST?', `${(r.name || nameOf(RACERS, r.cow))} ${timeText(r.time, 2)}`, 'THE TIME STAYS ON THE LIST'] : ['RESET ALL GAME DATA?', 'YOUR TIMES, GHOSTS AND', 'TROPHIES WILL BE GONE'];
+    write(question, W / 2, y + 12, { color: RED });
+    lines.forEach((line, k) => write(line, W / 2, y + 29 + k * 14, { color: PLAIN }));
+  };
   const drawFront = () => { // over the CPU cows' race: the home screen, and getting into a room
     const middle = W / 2, high = tall();
-    if (mode === 'code' || mode === 'name') { pen.fillStyle = 'rgb(24 12 28 / 0.5)'; pen.fillRect(0, 0, W, H); }
+    if (['code', 'name', 'settings', 'reset'].includes(mode)) { pen.fillStyle = 'rgb(24 12 28 / 0.5)'; pen.fillRect(0, 0, W, H); }
     else {
       const { w, h, at: [[sx, sy]] } = SPRITES.logo.sizes[0];
       pen.drawImage(sheet, sx, sy, w, h, Math.round((W - w) / 2), Math.round(H * (high ? 0.07 : 0.05)), w, h);
@@ -2714,6 +2720,7 @@ export const mount = async (section) => {
     if (mode === 'title') { drawVersion(); if (calm || clock % 1 < 0.65) write(touch ? 'TAP TO START' : 'PRESS ENTER OR CLICK TO START', middle, H * (high ? 0.72 : 0.9), { color: '#f8d838' }); }
     else if (mode === 'online') { if (notice) write(notice, middle, H * (high ? 0.56 : 0.5) - (high ? 20 : 4), { color: '#f8d838' }); }
     else if (mode === 'name') drawName();
+    else if (mode === 'settings' || mode === 'reset') { write('SETTINGS', middle, high ? 12 : 6, { size: 2, color: '#f8d838' }); if (mode === 'reset') drawQuestion(); }
     else if (mode === 'code') {
       const pad = layOut().find((b) => b.id.startsWith('key')).y, size = high ? 40 : 30, x = Math.round(middle - size * 2 - 6), y = Math.round((26 + pad - 14 - size) / 2) + (high ? 0 : 1);
       write('ROOM CODE', middle, high ? 12 : 6, { size: 2, color: '#f8d838' });
@@ -2729,21 +2736,8 @@ export const mount = async (section) => {
     spreadCloth();
     if (mode === 'confirm') drawConfirm();
     else if (mode === 'room' || mode === 'leaving') drawRoom();
-    else if (mode === 'name') drawName();
-    else if (mode === 'records' || mode === 'delete') drawRecords();
-    else write('SETTINGS', W / 2, tall() ? 12 : 6, { size: 2, color: '#f8d838' });
-    if (mode === 'delete' || mode === 'reset' || mode === 'leaving') { // a question, over the page it was asked from
-      const asked = mode, kept = choice, y = Math.round(H / 2) - 48;
-      mode = { delete: 'records', reset: 'settings', leaving: 'room' }[asked];
-      for (const b of buttons()) drawButton({ ...b, on: false });
-      mode = asked; choice = kept;
-      pen.fillStyle = 'rgb(24 12 28 / 0.6)'; pen.fillRect(0, 0, W, H);
-      box({ x: Math.round(W / 2) - 90, y, w: 180, h: 100 }, false);
-      const r = asked === 'delete' && bestTimes(TRACKS[picks.track].id)[chosen];
-      const [question, ...lines] = asked === 'leaving' ? ['LEAVE THE ROOM?', 'ARE YOU SURE YOU WANT', 'TO LEAVE THE ROOM?'] : r ? ['DELETE THIS GHOST?', `${(r.name || nameOf(RACERS, r.cow))} ${timeText(r.time, 2)}`, 'THE TIME STAYS ON THE LIST'] : ['RESET ALL GAME DATA?', 'YOUR TIMES, GHOSTS AND', 'TROPHIES WILL BE GONE'];
-      write(question, W / 2, y + 12, { color: RED });
-      lines.forEach((line, k) => write(line, W / 2, y + 29 + k * 14, { color: PLAIN }));
-    }
+    else drawRecords();
+    if (mode === 'delete' || mode === 'leaving') drawQuestion();
     for (const b of buttons()) drawButton(b);
   };
   const drawSteak = (x, y, done) => { // a little T-bone, cooked to match
