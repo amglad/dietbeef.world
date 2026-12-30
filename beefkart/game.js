@@ -6,11 +6,11 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=78';
-import { createSound } from './sound.js?v=78';
-import { KEYPAD, join, newRoom } from './online.js?v=78';
-import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, putBack, randomFrom, turnTo } from './tracks.js?v=78';
-const VERSION = '?v=78'; // raise all seven (here, the four lines above, sound.js and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=79';
+import { createSound } from './sound.js?v=79';
+import { KEYPAD, join, newRoom } from './online.js?v=79';
+import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, putBack, randomFrom, turnTo } from './tracks.js?v=79';
+const VERSION = '?v=79'; // raise all seven (here, the four lines above, sound.js and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -1241,6 +1241,14 @@ export const mount = async (section) => {
     choice = clamp(choice, 0, Math.max(0, reach(list).length - 1));
     return list;
   };
+  const beside = (list, move) => { // the nearest button that way from the yellow one (1 is right, 2 is down), or -1
+    const here = list[choice], sideways = Math.abs(move) === 1, middle = (b) => [b.x + b.w / 2, b.y + b.h / 2];
+    const [x, y] = middle(here), far = list.map((b) => {
+      const dx = (middle(b)[0] - x) * Math.sign(move), dy = (middle(b)[1] - y) * Math.sign(move), row = b.y < here.y + here.h && here.y < b.y + b.h;
+      return b === here || row !== sideways || (sideways ? dx : dy) <= 0 ? Infinity : sideways ? dx : dy * 3 + Math.abs(dx);
+    }), least = Math.min(...far);
+    return least < Infinity ? far.indexOf(least) : -1;
+  };
   const reach = (list) => [...list.filter((b) => b.id !== 'back' && !b.off), ...list.filter((b) => b.id === 'back')]; // what the arrows go through, in order
   // On-screen buttons
   const layOut = () => {
@@ -1538,7 +1546,10 @@ export const mount = async (section) => {
       if (yes) list[choice]?.act();
       else if (no || event.code === 'Backspace') leave();
       else if (Math.abs(move) === 2 && rows) { chosen = (chosen + Math.sign(move) + rows) % rows; tap('move'); }
-      else if (move && list.length > 1) { choice = (choice + Math.sign(move) + list.length) % list.length; tap('move'); }
+      else if (move && list.length > 1) {
+        const to = mode === 'home' || mode === 'records' ? (choice + Math.sign(move) + list.length) % list.length : beside(list, move); // (those two are one column)
+        if (to >= 0 && to !== choice) { choice = to; tap('move'); }
+      }
     } else if (yes) { if (focus === 'back') back(); else if (!focus && !goesOn() && cursor !== picks[mode]) choose(cursor); else next(); }
     else if (no || event.code === 'Backspace') back();
     else if (move) step(move);
