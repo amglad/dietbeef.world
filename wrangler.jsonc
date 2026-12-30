@@ -1,0 +1,11 @@
+// Settings for hosting dietbeef.world on Cloudflare, read each time main is pushed.
+// The BEEFKART relay is separate, and has its own settings in relay/.
+{
+  "name": "dietbeef-world",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": true,
+  "previews": {},
+  // Everything in this folder goes on the site, except what .assetsignore lists
+  "assets": { "directory": "." }
+}
