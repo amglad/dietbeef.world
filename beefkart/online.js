@@ -1,6 +1,6 @@
 // Racing other people: this device's end of the line to the relay (see the relay folder).
 // The relay only passes messages on. What they mean is up to game.js.
-export const RELAY = ['localhost', '127.0.0.1'].includes(location.hostname) ? 'http://localhost:8790' : ''; // the relay's address, once it's on Cloudflare
+export const RELAY = ['localhost', '127.0.0.1'].includes(location.hostname) ? 'http://localhost:8790' : 'https://beefkart-relay.amglad.workers.dev'; // (it runs in Mitch's Cloudflare account)
 
 // For trying out a bad connection: ?lag=100 on the page's address makes every message
 // from this device take that many milliseconds longer

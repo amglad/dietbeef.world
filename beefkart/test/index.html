@@ -41,8 +41,8 @@
     <p id="note" role="status">loading the cows...</p>
   </main>
   <script type="module">
-    import { mount } from '../game.js?v=67'; // (raise this too when the game changes)
-    import { RELAY, join, newRoom } from '../online.js?v=67';
+    import { mount } from '../game.js?v=68'; // (raise this too when the game changes)
+    import { RELAY, join, newRoom } from '../online.js?v=68';
     const $ = (id) => document.getElementById(id), section = document.querySelector('.game'), page = document.documentElement;
     const NAMES = ['Diet Beef', 'Sir Loin', 'Chuck', 'Patty', 'T-Bone', 'Brisket', 'Slider', 'Mignon']; // the cow for each place in the room
     const WHY = { 'no room': "There's no room with that code.", full: 'That room is full.', lost: 'The connection was lost.', 'bad key': 'That did not work. Refresh and try again.' };
