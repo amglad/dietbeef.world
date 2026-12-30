@@ -6,10 +6,10 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=60';
-import { createSound } from './sound.js?v=60';
-import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, putBack, randomFrom, turnTo } from './tracks.js?v=60';
-const VERSION = '?v=60'; // raise all six (here, the three lines above, sound.js and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=61';
+import { createSound } from './sound.js?v=61';
+import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, putBack, randomFrom, turnTo } from './tracks.js?v=61';
+const VERSION = '?v=61'; // raise all six (here, the three lines above, sound.js and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -361,7 +361,7 @@ export const mount = async (section) => {
       const { vol, pan } = from(k, 460);
       sound.hold(`engine ${k.cow}`, k.fall || k.grab || k.herd > 0 || vol < 0.05 ? 0 : 0.34 * vol, (mode === 'ready' ? 0.62 : 0.62 + Math.abs(speedOf(k)) / topSpeed * 1.35 + (k.boost > 0 ? 0.3 : 0)) * PURR[k.kart], pan);
     }
-    sound.hold('skid', rolling && you.drift ? 0.05 + (you.charge > 0.9 ? 0.02 : 0) : 0, 0.9 + Math.min(1, you.charge || 0) * 0.25);
+    sound.hold('skid', rolling && you.drift ? (you.charge > 0.9 ? 0.3 : 0.25) * Math.min(1, 0.4 + fast) : 0, 0.92 + 0.16 * Math.max(0, 1 - (you.charge || 0) * 5) + Math.min(1, you.charge || 0) * 0.22); // (it bites, settles, then climbs until the boost is ready)
     sound.hold('dirt', rolling && !you.onRoad && fast > 0.12 ? 0.5 * Math.min(1, fast * 1.6) : 0, 0.7 + fast * 0.7);
     sound.hold('rain', track.blackout ? 0.2 * storm.rain * (1 - Math.max(storm.inside, storm.under) * 0.8) : 0);
     sound.hold('freezer', track.blackout ? storm.inside * 0.16 : 0);
@@ -566,9 +566,9 @@ export const mount = async (section) => {
       if (k === you && k.roll > 0 && Math.floor(k.roll * 11) !== Math.floor((k.roll - dt) * 11)) hear(k.roll > dt ? 'spin' : 'got', you, 0, { n: Math.floor(k.roll * 11) });
       if (k.roll > 0 && (k.roll -= dt) <= 0) { k.item = deal(k); k.wait = (0.6 + Math.random() * 2.5) / level.engine; }
       for (const b of boxes) if (b.gone <= 0 && Math.hypot(b.x - k.x, b.y - k.y) < 9 + 7 * k.size && level2(b, k)) {
-        b.gone = 1.6;
+        b.gone = 1.36; // seconds until it's back
         hear('box', k, 300);
-        for (let n = 0; n < 14; n++) bits.push({ x: b.x, y: b.y, up: 6, rise: 20 + Math.random() * 50, vx: k.vx * 0.6 + (Math.random() - 0.5) * 90, vy: k.vy * 0.6 + (Math.random() - 0.5) * 90, life: 0.3 + Math.random() * 0.4, size: 1.6 + Math.random() * 1.6, color: ['#e6bc50', '#805030', '#d83028'][n % 3] });
+        for (let n = 0; n < 14; n++) bits.push({ x: b.x, y: b.y, up: 6, rise: 20 + Math.random() * 50, vx: k.vx * 0.6 + (Math.random() - 0.5) * 90, vy: k.vy * 0.6 + (Math.random() - 0.5) * 90, life: 0.3 + Math.random() * 0.4, size: 1.6 + Math.random() * 1.6, color: ['#c8924e', '#7a4c26', '#a02c20'][n % 3] }); // splinters
         if (!k.item && k.roll <= 0 && k.herd <= 0 && !k.done) k.roll = 1.2; // one item at a time
       }
     }
@@ -1289,7 +1289,7 @@ export const mount = async (section) => {
   const drawSprite = (name, frame, x, y, zoom, lift = 0) => { // zoom = screen pixels per picture pixel
     const { sizes, sheet: from = 'main' } = SPRITES[name];
     let pickSize = 0;
-    while (pickSize < sizes.length - 1 && zoom <= 0.55 / 2 ** pickSize) pickSize++;
+    while (pickSize < sizes.length - 1 && zoom <= 1.1 * sizes[pickSize + 1].w / sizes[0].w) pickSize++;
     const s = sizes[pickSize], [sx, sy] = s.at[frame % s.at.length], z = zoom * sizes[0].w / s.w;
     const w = Math.max(1, Math.round(s.w * z)), h = Math.max(1, Math.round(s.h * z));
     if (sheets[from]) pen.drawImage(sheets[from], sx, sy, s.w, s.h, Math.round(x - w / 2), Math.round(y - (s.h - s.base) * z - lift), w, h);
@@ -2395,7 +2395,7 @@ export const mount = async (section) => {
     // Items: spills lie flat, so they go under everything
     for (const s of spills) { const [side, far] = see(s.x, s.y); if (far > 14 && far < 900) { if (s.low) list.push({ far: far + s.r, side, milk: s, real: far }); else if (base > 1) drawSpill(s, far, side); } }
     const spinning = performance.now() / 1000;
-    for (const b of boxes) if (b.gone <= 0) { const [side, far] = see(b.x, b.y); if (far > 24 && far < 1300) list.push({ far, side, prop: { name: 'box', frame: calm ? 2 : Math.floor(spinning * 14) % 8, scale: 0.52, lift: 3 + Math.sin(spinning * 4 + b.x) * 1.5 }, on: b }); }
+    for (const b of boxes) if (b.gone <= 0) { const [side, far] = see(b.x, b.y); if (far > 24 && far < 1300) list.push({ far, side, prop: { name: 'box', frame: calm ? 2 : Math.floor(spinning * 14) % 16, scale: 0.52 / 1.7, lift: 3 + Math.sin(spinning * 4 + b.x) * 1.5 }, on: b }); }
     for (const f of flying) { const [side, far] = see(f.x, f.y); if (far > 16) list.push(f.kind === 'patty' ? { far, side, prop: { name: 'flying-patty', frame: Math.floor((f.age || 0) * 34) % 12, scale: 0.66, lift: 5 + Math.sin((f.age || 0) * 5), shadow: 8 }, on: f } : { far, side, rope: f, on: f }); }
     for (const s of spills) { const [side, far] = see(s.x, s.y); if (far > 24 && far < 900) list.push({ far, side, prop: { name: 'item-milk', frame: 0, scale: 0.42, lift: 0 }, on: s }); }
     // A herd runs around whoever called it, brown and black-and-white cows in a checkerboard

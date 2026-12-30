@@ -1,7 +1,7 @@
 // ==== BEEFKART's sound: every instrument, effect and moo is made here, with no recordings ====
 // Works like a 16-bit console: short waves made up front, played back at different speeds,
 // through one shared echo. The songs themselves are in songs.js.
-import { SONGS, compile } from './songs.js?v=60'; // (raise this along with the others: see the top of game.js)
+import { SONGS, compile } from './songs.js?v=61'; // (raise this along with the others: see the top of game.js)
 
 const RATE = 32000, TAU = Math.PI * 2, LOW = 0.0001;
 const hz = (note) => 440 * 2 ** ((note - 69) / 12);
@@ -181,7 +181,17 @@ const beats = (seconds, hits) => { const out = new Float32Array(RATE * seconds);
 const LOOPS = {
   engine: [() => looped(0.5, (t) => { const p = (t * 60) % 1, q = (t * 30) % 1; return Math.exp(-p * 5) * (q < 0.5 ? 1 : 0.65) * (1 + 0.5 * Math.sin(TAU * 420 * t)) + 0.28 * Math.sin(TAU * 120 * t) + 0.12 * Math.sin(TAU * 240 * t) - 0.2; }), 1, 1900], // putt putt putt
   dirt: [() => smooth(rumble(1.2, 0.09)), 1, 900],
-  skid: [() => smooth(looped(0.9, (t) => Math.sin(TAU * 1180 * t + 5 * Math.sin(TAU * 43 * t) + 3 * Math.sin(TAU * 71 * t)) * (0.7 + 0.3 * Math.random()))), 1, 3200],
+  skid: [() => { // tires screeching: rubber catching and slipping, at two pitches that never quite settle, over a rush of grit
+    let wander = 0, aim = 0, one = 0, two = 0, soft = 0, low = 0;
+    return smooth(looped(1.5, (t, n) => {
+      if (n % 900 === 0) aim = Math.random() * 2 - 1;
+      wander += (aim - wander) * 0.0016;
+      one += (TAU * 860 * (1 + 0.045 * wander)) / RATE; two += (TAU * 1105 * (1 - 0.035 * wander)) / RATE;
+      const cry = (at) => Math.sin(at + 0.9 * Math.sin(at)) + 0.42 * Math.sin(2 * at) + 0.2 * Math.sin(3 * at), noise = Math.random() * 2 - 1;
+      soft += (noise - soft) * 0.45; low += (soft - low) * 0.12;
+      return (cry(one) + 0.6 * cry(two)) * (0.78 + 0.22 * Math.sin(TAU * 37 * t + 2 * wander)) + (soft - low) * 1.1;
+    }));
+  }, 1, 5200],
   rain: [() => { const r = smooth(rumble(3, 0.55)); for (let n = 0; n < 260; n++) { const at = Math.floor(Math.random() * (r.length - 300)), much = Math.random() * 0.8; for (let k = 0; k < 200; k++) r[at + k] += much * Math.sin(k * (0.35 + much * 0.4)) * Math.exp(-k / 40); } return r; }, 1, 6500],
   hooves: [() => beats(1.2, Array.from({ length: 22 }, (_, n) => [(n / 22) * 1.2 + Math.random() * 0.03, thump(130 + Math.random() * 60, 55, 0.11), 0.5 + Math.random() * 0.5])), 1, 700],
   beam: [() => looped(1, (t) => Math.sin(TAU * 520 * t + 20 * Math.sin(TAU * 7 * t)) + 0.4 * Math.sin(TAU * 783 * t + 30 * Math.sin(TAU * 7 * t))), 1, 3000],
