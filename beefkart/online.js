@@ -15,18 +15,20 @@ export const newRoom = async () => {
 };
 
 // Your cow and kart are numbers, their places in the game's lists. What comes back:
-// on: { crew(list), race(race), kart(place, state), over(why) }
+// on: { crew(list), plan(plan), race(race), kart(place, karts), over(why) }
 export const join = (code, { cow, kart }, on) => {
   const key = [...crypto.getRandomValues(new Uint8Array(12))].map((n) => n.toString(16).padStart(2, '0')).join(''); // so a dropped connection gets its own place back
   let socket = null, over = false, tries = 0, pinging = 0, retry = 0, trips = [], ahead = 0, raced = 0;
-  const mine = { t: 'me', cow, kart, racing: false };
+  const mine = { t: 'me', cow, kart, vote: -1, racing: false };
   const room = {
     code, place: null, ping: null, up: false, // up: the connection is working right now
     now: () => performance.now() + ahead, // the relay's clock
     send: (state) => say(JSON.stringify(state)),
     look: (cow, kart) => { Object.assign(mine, { cow, kart }); say(JSON.stringify(mine)); },
     back: () => { mine.racing = false; say(JSON.stringify(mine)); }, // in the room again after a race
-    start: () => say('{"t":"start"}'),
+    vote: (vote) => { mine.vote = vote; say(JSON.stringify(mine)); },
+    plan: (plan) => say(JSON.stringify({ t: 'plan', plan })), // these two only work for the host
+    start: (track, level) => say(JSON.stringify({ t: 'start', track, level })),
     leave: () => { over = true; clearTimeout(pinging); clearTimeout(retry); socket?.close(); },
   };
   const race = (it) => { if (!it || it.at === raced || room.now() > it.at) return; raced = it.at; mine.racing = true; on.race(it); };
@@ -51,13 +53,14 @@ export const join = (code, { cow, kart }, on) => {
       if (Array.isArray(m)) return on.kart(m[0], m.slice(1));
       if (m.t === 'pong') pong(m);
       else if (m.t === 'here') { if (m.crew) on.crew(m.crew); else { room.leave(); on.over('old'); } } // (a relay older than this page)
+      else if (m.t === 'plan') { mine.vote = -1; on.plan(m.plan); }
       else if (m.t === 'race') race(m.race);
       else if (m.t === 'no') { over = true; on.over(m.why); }
       else if (m.t === 'you') {
         tries = 0; room.place = m.place;
         if (!trips.length) ahead = m.now - performance.now(); // near enough until the first ping is back
         room.up = true;
-        clearTimeout(pinging); ping(6); say(JSON.stringify(mine)); race(m.race);
+        clearTimeout(pinging); ping(6); say(JSON.stringify(mine)); on.plan(m.plan); race(m.race);
       }
     };
     line.onclose = () => {
