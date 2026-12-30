@@ -50,7 +50,7 @@ export const join = (code, { cow, kart }, on) => {
       const m = JSON.parse(data);
       if (Array.isArray(m)) return on.kart(m[0], m.slice(1));
       if (m.t === 'pong') pong(m);
-      else if (m.t === 'here') on.crew(m.crew);
+      else if (m.t === 'here') { if (m.crew) on.crew(m.crew); else { room.leave(); on.over('old'); } } // (a relay older than this page)
       else if (m.t === 'race') race(m.race);
       else if (m.t === 'no') { over = true; on.over(m.why); }
       else if (m.t === 'you') {

@@ -6,11 +6,11 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=69';
-import { createSound } from './sound.js?v=69';
-import { KEYPAD, join, newRoom } from './online.js?v=69';
-import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, putBack, randomFrom, turnTo } from './tracks.js?v=69';
-const VERSION = '?v=69'; // raise all seven (here, the four lines above, sound.js and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=70';
+import { createSound } from './sound.js?v=70';
+import { KEYPAD, join, newRoom } from './online.js?v=70';
+import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, putBack, randomFrom, turnTo } from './tracks.js?v=70';
+const VERSION = '?v=70'; // raise all seven (here, the four lines above, sound.js and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -444,7 +444,7 @@ export const mount = async (section) => {
       },
       kart: (place, state) => { if (mine === party) listen(place, state); },
       race: (race) => { if (mine === party) race.players.some((p) => p.place === mine.place) && raceOthers(race); },
-      over: (why) => { if (mine === party) { tap('nope'); partyOver({ 'no room': 'NO ROOM HAS THAT CODE', full: 'THAT ROOM IS FULL', lost: 'THE CONNECTION WAS LOST' }[why] || 'THAT DID NOT WORK'); } },
+      over: (why) => { if (mine === party) { tap('nope'); partyOver({ 'no room': 'NO ROOM HAS THAT CODE', full: 'THAT ROOM IS FULL', lost: 'THE CONNECTION WAS LOST', old: 'ONLINE RACING IS BEING UPDATED' }[why] || 'THAT DID NOT WORK'); } },
     });
   };
   const makeParty = async () => {
