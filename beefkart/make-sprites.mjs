@@ -592,10 +592,13 @@ const bull = (step) => {
   s.push(tube([0, -21, 32], [0, -30, step ? 38 : 32], 1.2, hide), ball([0, -31, step ? 39 : 32], [2.2, 2.6, 2.6], C.ink));
   return s;
 };
-// A butcher's cleaver, blade down, and the drone that carries it
-const cleaver = () => [block([2, 0, 11], [10, 1.2, 9.6], (p) => (p[2] < 5 ? C.white : Math.hypot(p[0] - 8.6, p[2] - 17) < 1.7 ? C.dark : C.metal)), tube([-3.4, 0, 20], [-3.4, 0, 35], 2.4, C.wood), ball([-3.4, 0, 35], [3, 2.6, 2.4], C.wood)];
+// A butcher's cleaver, held level with its edge down, and the drone that carries it by the back of the blade
+const cleaver = () => [
+  block([-5, 0, 10], [13, 1.2, 9], (p) => (p[2] < 4.4 ? C.white : Math.hypot(p[0] + 14.4, p[2] - 15.4) < 1.5 ? C.dark : C.metal)), block([-5, 0, 18.6], [13, 1.7, 1], C.metal),
+  tube([8, 0, 15.6], [12, 0, 15.6], 1.9, C.metal), tube([11.4, 0, 15.6], [25, 0, 14.8], 2.7, C.wood, 3.1), ball([25, 0, 14.8], [2.6, 3.1, 3.3], C.wood), ...[15, 20.6].map((x) => ball([x, -2.8, 15.3], [0.9, 0.7, 0.9], C.gold)),
+];
 const drone = (beat) => [
-  ball([0, 0, 13], [13, 11, 7], C.red), tube([0, 0, 12], [0, 0, 14.4], 13.4, C.white), ball([0, -9, 11], [4.4, 4, 4.4], C.ink), ball([-1, -12.4, 12.4], [1.6, 1.2, 1.6], C.red), tube([0, 0, 0], [0, 0, 8], 1.6, C.metal),
+  ball([0, 0, 13], [13, 11, 7], C.red), tube([0, 0, 12], [0, 0, 14.4], 13.4, C.white), ball([0, -9, 11], [4.4, 4, 4.4], C.ink), ball([-1, -12.4, 12.4], [1.6, 1.2, 1.6], C.red), ...[-1, 1].flatMap((m) => [tube([m * 5, 0, 9], [m * 8.6, 0, 3], 1.3, C.dark), tube([m * 8.6, 0, 3], [m * 7.4, 0, -4], 1.3, C.dark), ball([m * 8.6, 0, 3], [1.9, 1.9, 1.9], C.metal), block([m * 7.4, 0, -4.4], [1.6, 3, 2.4], C.dark)]),
   ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].flatMap(([x, y], k) => { const a = (beat * 60 + k * 25) * D, c = Math.cos(a) * 11, z = Math.sin(a) * 11, at = [x * 23, y * 14, 19]; return [tube([x * 8, y * 6, 14], [at[0], at[1], 15], 2, C.dark), tube([at[0], at[1], 13], [at[0], at[1], 19], 2.6, C.metal), tube([at[0] - c, at[1] - z, 20], [at[0] + c, at[1] + z, 20], 1.3, C.white)]; }),
 ];
 const sauce = (color, label) => [tube([0, 0, 0], [0, 0, 12], 5.4, (p) => (Math.hypot(p[0] + 1.4, (p[2] - 6) * 0.8) < 3 && p[1] < 0 ? label : color)), tube([0, 0, 12], [0, 0, 16], 5.4, color, 2.4), tube([0, 0, 15.6], [0, 0, 20.6], 3, C.green, 1.8)];
@@ -607,9 +610,15 @@ const ITEMS = {
   lasso: [...Array.from({ length: 14 }, (_, k) => { const at = (j) => [Math.cos(j * TAU / 14) * 8, -1, 11 + Math.sin(j * TAU / 14) * 7.4]; return tube(at(k), at(k + 1), 2, k % 2 ? C.tan : C.straw); }), tube([-6, -2, 6], [-9, -2, 0.6], 2, C.tan), ball([5, -2, 16.4], [2.8, 2.8, 2.8], C.trunk)],
   bell: [tube([0, 0, 2.4], [0, 0, 14], 9, C.gold, 5.4), tube([0, 0, 1.4], [0, 0, 3.6], 9.8, C.gold), ball([0, 0, 14], [5.4, 5.4, 2.4], C.gold), ball([0, -1, 1], [2.6, 2.6, 2.4], C.trunk), block([0, 0, 18], [4.4, 1.6, 2.6], (p) => (Math.abs(p[0]) < 2.4 && p[2] < 19 ? C.dark : C.red))],
   herd: scaled(raised([...cowHead({ coat: C.black, snout: C.grey, horns: 'bull', extra: 'ring' }), block([-5, 11, 47.4], [4, 1.2, 1.3], C.black, [0, 24]), block([5, 11, 47.4], [4, 1.2, 1.3], C.black, [0, -24])], -29), 0.6),
-  bull: three(bull(1), 0.42, [[0, 0, 1]]),
-  drone: [...three(drone(0), 0.36, [[0, 0, 11]]), ...three(cleaver(), 0.42, [[0.4, 0, -1]])],
-  patties: three(patty(), 0.62, [[0, 5, 6], [-5.6, -3, 0], [5.6, -4, 1]]),
+  bull: three([ // face on: a heavy brow, wide horns, a gold ring, and steaming
+    ball([0, 0, 22], [12, 10, 11], ramp('#a04424')), ball([0, 4, 31], [8, 6, 4], ramp('#5c2014')), ball([0, 9, 12], [8.4, 7, 7], C.pink), tube([-2.6, 16.4, 9], [2.6, 16.4, 9], 1.5, C.gold), tube([-2.6, 16.4, 9], [-2, 16.4, 5.6], 1.3, C.gold), tube([2.6, 16.4, 9], [2, 16.4, 5.6], 1.3, C.gold), tube([-2, 16.4, 5.4], [2, 16.4, 5.4], 1.3, C.gold),
+    ...[-1, 1].flatMap((m) => [tube([m * 8, 0, 28], [m * 19, 1, 29], 4, C.cream, 3.4), tube([m * 19, 1, 29], [m * 22, 3, 40], 3.4, C.cream, 0.8), ball([m * 14.4, -1, 21.6], [5.4, 2, 3], ramp('#a04424')),
+      ball([m * 5.2, 9, 23], [3.2, 2, 3], C.white), ball([m * 4.4, 10.8, 22.4], [1.5, 1, 1.8], C.ink), block([m * 5.4, 10, 26.4], [4.6, 2, 1.5], C.ink, [0, m * 24]), ball([m * 3.4, 15.4, 13], [1.5, 1, 1.7], C.ink), ball([m * 14, 14, 8], [4, 2, 2.6], C.white), ball([m * 18.6, 14, 6], [2.6, 2, 1.9], C.white)]),
+  ], 0.54, [[0, 0, 0]]),
+  drone: [...three(drone(0), 0.36, [[0, 0, 12]]), ...three(cleaver(), 0.44, [[0, 0, 1.4]])],
+  patties2: three(patty(), 0.68, [[-3.6, 3, 5], [3.6, -3, 0]]),
+  sauces2: three(sauce(C.red, C.yellow), 0.86, [[-5.4, 2, 2], [5.4, -2, 0]]),
+  patties: three(patty(), 0.58, [[0, 5, 6], [-5.6, -3, 0], [5.6, -3, 0]]),
   sauces: three(sauce(C.red, C.yellow), 0.74, [[0, 4, 4], [-6.6, -2, 0], [6.6, -2, 0]]),
   goldsauce: [...sauce(C.gold, C.white).slice(0, 2), tube([0, 0, 15.6], [0, 0, 20.6], 3, C.red, 1.8), ...[[-9, 17], [9, 8]].flatMap(([x, z]) => [tube([x - 2.6, -3, z], [x + 2.6, -3, z], 0.7, C.white), tube([x, -3, z - 2.6], [x, -3, z + 2.6], 0.7, C.white)])],
 };
@@ -733,10 +742,10 @@ const stopwatch = () => [
   tube([0, 0, 26], [0, 0, 29.4], 2, C.gold), tube([0, 0, 29], [0, 0, 32], 4, C.red), tube([8.6, 0, 23], [11, 0, 25.4], 2, C.gold),
 ];
 add('stopwatch', [{ shapes: stopwatch(), yaw: 0 }], { w: 34, h: 38, base: 2, pitch: 0 });
-for (const [name, shapes] of Object.entries(ITEMS)) add(`item-${name}`, [{ shapes, yaw: name === 'herd' ? 180 : name === 'bull' ? 125 : 0 }], { w: 26, h: 26, base: name === 'patty' ? 7 : 3, pitch: name === 'patty' ? 48 : name === 'patties' ? 40 : 10, sizes: ['milk', 'sauce'].includes(name) ? [1, 0.5] : [1] });
+for (const [name, shapes] of Object.entries(ITEMS)) add(`item-${name}`, [{ shapes, yaw: ['herd', 'bull'].includes(name) ? 180 : 0 }], { w: 26, h: 26, base: name.startsWith('patt') ? 7 : 3, pitch: name === 'patty' ? 48 : name.startsWith('patties') ? 40 : 10, sizes: ['milk', 'sauce'].includes(name) ? [1, 0.5] : [1] });
 add('bull', [...turns(bull(0), 16), ...turns(bull(1), 16)], { w: 80, h: 58, base: 12 });
-add('drone', [0, 1, 2].map((beat) => ({ shapes: drone(beat), yaw: 0 })), { w: 74, h: 40, base: 8, pitch: 6, sizes: [1, 0.5] });
-add('cleaver', [{ shapes: cleaver(), yaw: 0 }], { w: 30, h: 44, base: 4, pitch: 4, sizes: [1, 0.5] });
+add('drone', [0, 1, 2].map((beat) => ({ shapes: drone(beat), yaw: 0 })), { w: 74, h: 48, base: 13, pitch: 6, sizes: [1, 0.5] });
+add('cleaver', [{ shapes: three(cleaver(), 1, [[5, 0, 0]]), yaw: 0 }], { w: 72, h: 30, base: 4, pitch: 4, sizes: [1, 0.5] });
 add('flying-patty', turns(patty(), 12), { w: 32, h: 26, base: 6, pitch: 32, sizes: [1, 0.5] }); // spinning like a frisbee
 // Trophies: a cup with horns for handles
 const trophy = (metal, base, horn = C.cream) => [

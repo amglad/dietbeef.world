@@ -1,7 +1,7 @@
 // ==== BEEFKART's sound: every instrument, effect and moo is made here, with no recordings ====
 // Works like a 16-bit console: short waves made up front, played back at different speeds,
 // through one shared echo. The songs themselves are in songs.js.
-import { SONGS, compile } from './songs.js?v=82'; // (raise this along with the others: see the top of game.js)
+import { SONGS, compile } from './songs.js?v=83'; // (raise this along with the others: see the top of game.js)
 
 const RATE = 32000, TAU = Math.PI * 2, LOW = 0.0001;
 const hz = (note) => 440 * 2 ** ((note - 69) / 12);
@@ -257,7 +257,11 @@ const EFFECTS = {
   lasso: (p) => { for (let n = 0; n < 4; n++) p.noise(n * 0.12, { f: 800, to: 2400, time: 0.11, vol: 0.42, q: 3, a: 0.05 }); run(p, [67, 72, 76, 79], 0.07, 'banjo', 0.6, 0.2); }, // wuh wuh wuh
   lassohit: (p) => { p.noise(0, { f: 4200, to: 1200, time: 0.07, vol: 0.9, q: 0.7 }); p.drum(0, 's', 0.8); p.tone(0.05, { f: 200, to: 900, time: 0.28, vol: 0.26, wave: 'triangle', wave2: 22 }); }, // crack, boing
   cowbell: (p) => { p.drum(0, 'b', 1.4); p.drum(0.1, 'b', 1.1); p.drum(0.2, 'b', 1.5); run(p, [72, 76, 79, 84, 88, 91], 0.05, 'bell', 0.45, 0.3); },
-  bellhit: (p) => { p.drum(0, 'b', 1.8); p.drum(0, 'k', 1); p.note(0, 'bell', 88, 0.4, 0.5); },
+  bellhit: (p) => { // KLONG: a deep thump under a big bell, ringing just for a moment
+    p.drum(0, 'k', 1.5); p.drum(0, 'm', 1.3); p.drum(0, 'b', 2.2); p.tone(0, { f: 230, to: 52, time: 0.24, vol: 0.75, wave: 'sine' });
+    for (const [f, v, time] of [[392, 0.3, 0.34], [587, 0.26, 0.3], [845, 0.2, 0.24], [1410, 0.12, 0.16]]) p.tone(0.004, { f, to: f * 0.985, time, vol: v, wave: 'triangle' });
+    p.tone(0.05, { f: 420, to: 1500, time: 0.16, vol: 0.16, wave: 'triangle' });
+  },
   herd: (p) => { run(p, [67, 67, 67, 72, 0, 67, 72], 0.09, 'brass', 0.5, 0.09); p.note(0.63, 'brass', 76, 0.4, 0.5); p.drum(0, 'm', 1); p.drum(0.27, 'm', 1); p.drum(0.63, 'm', 1); }, // the charge
   herdhit: (p) => { for (let n = 0; n < 5; n++) p.drum(n * 0.05, 'm', 1 - n * 0.12); p.noise(0, { f: 500, to: 180, time: 0.35, vol: 0.8 }); },
   bull: (p) => { p.noise(0, { f: 900, to: 300, time: 0.3, vol: 0.6, q: 1.2 }); p.tone(0.05, { f: 210, to: 95, time: 0.6, vol: 0.34, wave: 'sawtooth', low: 900, wave2: 9 }); for (let n = 0; n < 4; n++) p.drum(0.3 + n * 0.09, 'm', 0.6 + n * 0.1); }, // a snort, a bellow, and off it goes
@@ -297,7 +301,7 @@ const EFFECTS = {
 };
 const LEVELS = { // evens them out: how loud each one should be in the game
   bull: 0.65, bullhit: 0.8, drone: 1.9, aim: 2.9, locked: 2.2, cleaver: 1.1, cleaverhit: 1.1,
-  saucer: 1.9, abduct: 2, spat: 2.2, tick: 6.84, move: 4.57, pick: 1.78, back: 2.88, nope: 1.19, on: 0.7, off: 0.76, erase: 1.05, start: 0.68, pause: 0.62, resume: 0.58, tally: 0.81, pop: 4.62, hop: 2.07, land: 1.58, charged: 1.58, boost: 1.52, bump: 1.62, crash: 1.78, putback: 0.63, box: 0.98, spin: 0.95, got: 1.7, milk: 1.05, milkhit: 1.19, patty: 3.8, pattyhit: 1.86, sauce: 1.84, lasso: 1.4, lassohit: 2.19, cowbell: 0.98, bellhit: 1.36, herd: 0.76, herdhit: 0.58, thunder: 2.09, rumbles: 2.24, powerdown: 0.64, shutter: 0.8, vent: 1.4, launch: 1.64, beef: 1.0, dinner: 0.63, reach: 1.57, served: 1.08, comet: 0.97, impact: 0.88, shower: 0.72, falling: 1.14, rescue: 1.9, warp: 1.23, count: 1.07, green: 1.38, lap: 0.73, final: 0.91, finish: 1.33, wrong: 1.16, record: 0.66, trophy: 0.66, smash: 1.6, squish: 1.6, splash: 1.6,
+  saucer: 1.9, abduct: 2, spat: 2.2, tick: 6.84, move: 4.57, pick: 1.78, back: 2.88, nope: 1.19, on: 0.7, off: 0.76, erase: 1.05, start: 0.68, pause: 0.62, resume: 0.58, tally: 0.81, pop: 4.62, hop: 2.07, land: 1.58, charged: 1.58, boost: 1.52, bump: 1.62, crash: 1.78, putback: 0.63, box: 0.98, spin: 0.95, got: 1.7, milk: 1.05, milkhit: 1.19, patty: 3.8, pattyhit: 1.86, sauce: 1.84, lasso: 1.4, lassohit: 2.19, cowbell: 0.98, bellhit: 1.3, herd: 0.76, herdhit: 0.58, thunder: 2.09, rumbles: 2.24, powerdown: 0.64, shutter: 0.8, vent: 1.4, launch: 1.64, beef: 1.0, dinner: 0.63, reach: 1.57, served: 1.08, comet: 0.97, impact: 0.88, shower: 0.72, falling: 1.14, rescue: 1.9, warp: 1.23, count: 1.07, green: 1.38, lap: 0.73, final: 0.91, finish: 1.33, wrong: 1.16, record: 0.66, trophy: 0.66, smash: 1.6, squish: 1.6, splash: 1.6,
 };
 const HEAD_START = 0.03; // an effect begins this long after it's asked for (seconds), so a phone has time to get it ready
 const QUIET = { spin: 0.03, bump: 0.12, crash: 0.2, box: 0.05, pop: 0.05, land: 0.1 }; // the least time between two of the same, in seconds

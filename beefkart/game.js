@@ -6,11 +6,11 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=82';
-import { createSound } from './sound.js?v=82';
-import { KEYPAD, join, newRoom } from './online.js?v=82';
-import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, putBack, randomFrom, turnTo } from './tracks.js?v=82';
-const VERSION = '?v=82'; // raise all seven (here, the four lines above, sound.js and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=83';
+import { createSound } from './sound.js?v=83';
+import { KEYPAD, join, newRoom } from './online.js?v=83';
+import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, putBack, randomFrom, turnTo } from './tracks.js?v=83';
+const VERSION = '?v=83'; // raise all seven (here, the four lines above, sound.js and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -61,7 +61,9 @@ const GOLD_TIME = 7;      // seconds of golden hot sauce, from the first squirt
 // The butcher's drone, in seconds: flying to whoever's in front, hovering while its target shrinks
 // onto them, then the cleaver's fall, which is when hot sauce gets them out from under it. (EARLY:
 // how long before that still counts.) At most one drone every so often
+const FLAT = 0.4;          // seconds a cow is squashed under it, before it's thrown in the air
 const COMING = 1.6, AIMING = 2.2, FALLING = 0.75, EARLY = 0.15, DRONE_REST = 20;
+const HANG = 13.5;         // how far below it the cleaver hangs
 const HOVER = 40;          // how high it flies
 const RING = 17;          // how far out a triple item circles your kart
 
@@ -380,7 +382,7 @@ export const mount = async (section) => {
       sound.hold(`engine ${k.cow}`, k.fall || k.grab || k.herd > 0 || vol < 0.05 ? 0 : 0.34 * vol, (mode === 'ready' ? 0.62 : 0.62 + Math.abs(speedOf(k)) / topSpeed * 1.35 + (k.boost > 0 ? 0.3 : 0)) * PURR[k.kart], pan);
     }
     sound.hold('skid', rolling && you.drift ? (you.charge > 0.9 ? 0.46 : 0.4) * Math.min(1, 0.4 + fast) : 0, 0.92 + 0.16 * Math.max(0, 1 - (you.charge || 0) * 5) + Math.min(1, you.charge || 0) * 0.16); // (it bites, settles, then climbs until the boost is ready)
-    sound.hold('dirt', rolling && !you.onRoad && !you.bell && fast > 0.12 ? 0.5 * Math.min(1, fast * 1.6) : 0, 0.7 + fast * 0.7);
+    sound.hold('dirt', rolling && !you.onRoad && !smooth(you) && fast > 0.12 ? 0.5 * Math.min(1, fast * 1.6) : 0, 0.7 + fast * 0.7);
     sound.hold('rain', track.blackout ? 0.2 * storm.rain * (1 - Math.max(storm.inside, storm.under) * 0.8) : 0);
     sound.hold('freezer', track.blackout ? storm.inside * 0.16 : 0);
     sound.hold('beam', you.rescue > 0 ? 0.2 : 0, 0.7 + 0.8 * you.rescue / RESCUE_TIME); // (sinks as it lowers you)
@@ -667,7 +669,7 @@ export const mount = async (section) => {
         steer: 0, up: 0, rise: 0, drift: 0, charge: 0, boost: 0, held: false, turned: 0, stuck: 0,
         at: -4 - place * 4, done: 0, lap: 1, popped: 9,
         via: null, asked: 0, bumped: -9,
-        item: null, left: 0, golden: 0, sauced: 9, roll: 0, wait: 0, spin: 0, safe: 0, bell: 0, herd: 0, fall: 0, rescue: 0, grab: 0, through: new Map(), tumble: null, whirl: 0, shrink: 1, slick: 0, laps: [], lane: side, wander: place * 1.7,
+        item: null, left: 0, golden: 0, sauced: 9, flat: 0, roll: 0, wait: 0, spin: 0, safe: 0, bell: 0, herd: 0, fall: 0, rescue: 0, grab: 0, through: new Map(), tumble: null, whirl: 0, shrink: 1, slick: 0, laps: [], lane: side, wander: place * 1.7,
       });
       settle(k, false);
     });
@@ -751,6 +753,7 @@ export const mount = async (section) => {
   };
 
   // ---- Items ----
+  const smooth = (k) => k.bell > 0 || (k.boost > 0 && k.sauced < 2); // a golden bell or hot sauce: off the road is as fast as on it
   const tough = (k) => k.bell > 0 || k.herd > 0; // nothing can hurt it
   const HURT = { milkhit: ['#f8f8f8', '#d8e8f8'], pattyhit: ['#7c4428', '#b84c3c', '#f8d838'], lassohit: ['#e6bc50', '#cc9458'], bullhit: ['#c08858', '#f8f8f8', '#8c5838'], cleaverhit: ['#f8f8f8', '#a8b4c8', '#d83028'] };
   const TOSS_UP = { bullhit: 150, cleaverhit: 125 }; // how hard these throw a cow into the air
@@ -785,6 +788,7 @@ export const mount = async (section) => {
     hear(hit, k); speak(k, 'hurt', { delay: 0.08 });
     if (by && by !== k) speak(by, 'taunt', { delay: 0.55, least: k === you ? 0.6 : 0 }); // it enjoyed that
     Object.assign(k, { spin: SPIN, safe: PASSING, tumble, drift: 0, boost: 0, up: 0.01, rise: TOSS_UP[hit] || (tumble === null ? 50 : 95), vx: k.vx * 0.45, vy: k.vy * 0.45 });
+    if (hit === 'cleaverhit') Object.assign(k, { flat: FLAT, spin: SPIN + FLAT * 0.6, up: 0, rise: 0 });
     for (const o of field) if (o !== k) k.through.set(o, o === by && hit === 'lassohit' ? ROPED : PASSING); // nobody's held up by it
     for (let n = 0; n < 22; n++) {
       const a = Math.random() * TAU, fast = 20 + Math.random() * 60;
@@ -866,6 +870,9 @@ export const mount = async (section) => {
       f.life = 0; s.age = 99; hear('milkhit', f); puff(f, HURT.milkhit);
       shout('clear', karts.indexOf(f.by), s.id); shout('clear', karts.indexOf(f.by), f.id);
     }
+    for (const o of field) if (f.life > 0 && !o.far && !(o === f.by && f.age < 1.5) && ringOf(o) % 10 && ringOf(o) < 10 && level2(o, f) && circling(o).some((c) => Math.hypot(c.x - f.x, c.y - f.y) < 17)) { // it runs into a circling patty instead, and that's the end of both
+      spend(o); f.life = 0; shout('clear', karts.indexOf(o), f.id); hear('pattyhit', f); puff(f, [...HURT.pattyhit, ...track.dust], 24);
+    }
     for (const k of field) if (f.life > 0 && !(k === f.by && f.age < 1.5) && Math.hypot(k.x - f.x, k.y - f.y) < 11 + 5 * k.size && k.up < 16 && level2(k, f)) {
       if (k.far) { f.life = Math.min(f.life, 0.5); continue; } // (its own device says if it's been hit)
       if (!spinOut(k, null, 'bullhit', f.by, f)) { shout('clear', karts.indexOf(k), f.id); puff(f, track.dust); }
@@ -891,11 +898,15 @@ export const mount = async (section) => {
     }
     if (locked(f) && was < drop) { hear('locked', to, 420); if (to === you) say('LOCKED ON!', '#f86048', tall() ? 1 : 2); }
     if (landed && !f.done) {
-      f.done = true; hear('cleaver', f, 600);
+      f.done = true; f.on = null; hear('cleaver', f, 600);
       puff(f, [...track.dust, '#f8f8f8'], 24);
       for (const k of field) if (!k.far && !(f.missed && k === to) && level2(k, f) && Math.hypot(k.x - f.x, k.y - f.y) < (k === to ? 60 : 26)) spinOut(k, null, 'cleaverhit', f.by);
       f.life = 1.8;
     }
+    // It stays on top of whoever it lands on, then bounces off behind them as they pop up
+    const under = f.done && !f.missed && to.flat > 0;
+    if (under) { f.on = to; f.x = to.x; f.y = to.y; f.low = to.low; f.z = to.z || 0; } else if (f.on) { f.on = null; f.off = 0; }
+    if (f.off !== undefined) f.off += dt;
   };
   const crack = (b, k) => { // an item box
     b.gone = 1.36; // seconds until it's back
@@ -905,6 +916,10 @@ export const mount = async (section) => {
   const moveItems = (dt) => {
     for (const k of field) {
       k.sauced += dt;
+      if (k.flat > 0 && (k.flat -= dt) <= 0) { // out from under the cleaver, and up it goes
+        k.flat = 0;
+        if (!k.far && k.spin > 0) { k.up = 0.01; k.rise = TOSS_UP.cleaverhit; }
+      }
       for (const timer of ['spin', 'safe', 'bell']) k[timer] = Math.max(0, k[timer] - dt);
       if (k === you && k.roll > 0 && Math.floor(k.roll * 11) !== Math.floor((k.roll - dt) * 11)) hear(k.roll > dt ? 'spin' : 'got', you, 0, { n: Math.floor(k.roll * 11) });
       if (k.far) continue; // (its own device sees to the rest)
@@ -1050,13 +1065,13 @@ export const mount = async (section) => {
     // Sauce on the road: no grip for a moment
     k.slick = Math.max(0, k.slick - dt);
     for (const s of track.slicks || []) if (k.up === 0 && !tough(k) && Math.hypot(k.x - s.x, k.y - s.y) < s.r + 3) { if (k === you && k.slick <= 0) hear('squish'); k.slick = 0.45; k.sauce = s.sauce; }
-    let top = topSpeed * k.skill * (k.pace || 1) * (k.bell > 0 ? 1.16 : wet ? 0.28 : k.onRoad || k.up > 0 ? 1 : track.rough);
+    let top = topSpeed * k.skill * (k.pace || 1) * (k.bell > 0 ? 1.16 : smooth(k) ? 1 : wet ? 0.28 : k.onRoad || k.up > 0 ? 1 : track.rough);
     k.popped = (k.popped ?? 9) + dt;
-    if (k.boost > 0) { k.boost -= dt; top = Math.max(top, topSpeed * (k.onRoad || k.bell > 0 ? 1.22 : 0.9)); }
+    if (k.boost > 0) { k.boost -= dt; top = Math.max(top, topSpeed * (k.onRoad || smooth(k) ? 1.22 : 0.9)); }
 
     if (input.brake) ahead = Math.max(ahead - (ahead > 0 ? 430 : 160) * dt, -70);
     else if (input.gas) ahead += ahead < top ? Math.min(k.pickup * (k.boost > 0 ? 3 : 1) * (1.12 - ahead / top) * dt, top - ahead) : (top - ahead) * 2.6 * dt;
-    else ahead -= ahead * (k.spin > 0 && k.tumble !== null ? 1.7 : 0.8) * dt;
+    else ahead -= ahead * (k.flat > 0 ? 5 : k.spin > 0 && k.tumble !== null ? 1.7 : 0.8) * dt;
 
     // Hop; land with the button still held while steering, and the kart drifts
     if (input.hop && !k.held && k.up === 0) { k.rise = 62; k.up = 0.01; if (k === you) hear('hop'); }
@@ -1075,7 +1090,7 @@ export const mount = async (section) => {
     }
     if (k.drift) {
       const before = k.charge;
-      k.charge += dt * (k.onRoad || k.bell > 0 ? 1 : 0.3);
+      k.charge += dt * (k.onRoad || smooth(k) ? 1 : 0.3);
       if (before <= 0.9 && k.charge > 0.9) { sparks(k, 10); if (k === you) hear('charged'); } // fully charged: a pop of sparks says so
       if (!input.hop || ahead < topSpeed * 0.35) {
         if (!input.hop && k.charge > 0.9) { // a good long drift ends in a burst of speed
@@ -2404,13 +2419,13 @@ export const mount = async (section) => {
     const s = SPRITES[`item-${item}`].sizes[0], [sx, sy] = s.at[0];
     pen.drawImage(sheet, sx, sy, s.w, s.h, Math.round(x - s.w / 2), Math.round(y - s.h / 2), s.w, s.h);
   };
+  const slotPicture = () => (['patties', 'sauces'].includes(you.item) && you.left < 3 ? (you.left > 1 ? `${you.item}2` : PLAINER[you.item]) : you.item); // three of something, then two, then one
   const drawSlot = () => { // what you're holding, top middle. It flickers through the items while choosing
     const x = Math.round(W / 2) - 15, y = 6, item = you.roll > 0 ? ITEM_NAMES[Math.floor(you.roll * 14) % ITEM_NAMES.length] : you.item;
     pen.fillStyle = '#180c1c'; pen.fillRect(x + 1, y, 28, 30); pen.fillRect(x, y + 1, 30, 28);
     pen.fillStyle = you.item ? '#f8d838' : '#f0e8e0'; pen.fillRect(x + 1, y + 1, 28, 28);
     pen.fillStyle = '#5888c8'; pen.fillRect(x + 3, y + 3, 24, 24);
-    if (item) drawIcon(item, x + 15, y + 15);
-    if (you.item && you.roll <= 0 && you.left > 1) write(String(you.left), x + 24, y + 19);
+    if (item) drawIcon(you.roll > 0 ? item : slotPicture(), x + 15, y + 15);
     if (you.golden > 0) { const w = Math.ceil(24 * you.golden / GOLD_TIME); pen.fillStyle = '#180c1c'; pen.fillRect(x + 3, y + 23, 24, 4); pen.fillStyle = you.golden < 2 && Math.floor(you.golden * 8) % 2 ? '#f8f8f8' : '#f8b020'; pen.fillRect(x + 3, y + 24, w, 3); } // running out
   };
   const PUDDLE = [['#a8b8d0', 1], ['#f8f8f8', 0.88]];
@@ -2554,7 +2569,7 @@ export const mount = async (section) => {
     pen.fillStyle = '#d83028';
     const cx = b.x + b.w / 2, cy = b.y + b.h / 2 - 1;
     if (b.id === 'pause' && !online) { pen.fillRect(cx - 4, cy - 4, 3, 8); pen.fillRect(cx + 1, cy - 4, 3, 8); }
-    else if (b.id === 'item') { if (you.item && you.roll <= 0) drawIcon(you.item, cx, cy); else write('ITEM', cx, cy - 4, { color: PLAIN }); }
+    else if (b.id === 'item') { if (you.item && you.roll <= 0) drawIcon(slotPicture(), cx, cy); else write('ITEM', cx, cy - 4, { color: PLAIN }); }
     else if (b.id === 'left' || b.id === 'right') { const m = b.id === 'left' ? -1 : 1; for (let j = 0; j < 12; j++) pen.fillRect(cx + (m > 0 ? j - 6 : 5 - j), cy - 11 + j, 1, 22 - j * 2); }
     else { const lines = b.label === '/' ? ['/'] : b.label.split('/'); lines.forEach((line, k) => write(line, cx, cy - 4 + (k - (lines.length - 1) / 2) * 11, { color: PLAIN })); }
     pen.globalAlpha = 1;
@@ -3031,10 +3046,10 @@ export const mount = async (section) => {
       const [side, far] = see(f.x, f.y);
       if (f.kind === 'bull') { if (far > 16) list.push({ far, side, prop: { name: 'bull', frame: (((Math.round((f.angle - Math.atan2(f.y - camera.y, f.x - camera.x)) / TAU * 16) % 16) + 16) % 16) + 16 * (Math.floor(f.age * 9) % 2), scale: 0.5, lift: Math.abs(Math.sin(f.age * 14)) * 3, shadow: 13 }, on: f }); continue; }
       if (f.kind === 'drone') {
-        const fall = clamp((f.age - COMING - AIMING) / FALLING, 0, 1), up = (f.low ? 26 : HOVER) - 9;
+        const fall = clamp((f.age - COMING - AIMING) / FALLING, 0, 1), up = (f.low ? 26 : HOVER) - HANG;
         if (f.age >= COMING && !f.done && far > 24) list.push({ far: far + 20, side, mark: f, on: f });
         if (far > 16) {
-          if (f.life > 0) list.push({ far: far - 0.5, side, prop: { name: 'cleaver', frame: 0, scale: 0.42, lift: f.done ? 0 : f.age < COMING ? Math.max(0, f.lift - 9) : up * (1 - fall * fall), shadow: 6 }, on: f });
+          if (f.life > 0) list.push({ far: far - (f.age < COMING ? 0.5 : 4), side, real: far, prop: { name: 'cleaver', frame: 0, scale: 0.42, lift: f.on ? 4.5 : f.done ? (f.off === undefined ? 0 : Math.max(0, 4.5 + 60 * f.off - 170 * f.off * f.off)) : f.age < COMING ? Math.max(0, f.lift - HANG) : f.missed ? up * (1 - fall * fall) : up + (13 - up) * fall * fall, shadow: 6 }, on: f });
           if (f.lift < 200) list.push({ far, side, prop: { name: 'drone', frame: calm ? 0 : Math.floor(beat * 30) % 3, scale: 0.45, lift: f.lift + Math.sin(beat * 5) * 1.5, shadow: 9 }, on: f });
         }
         continue;
@@ -3101,7 +3116,7 @@ export const mount = async (section) => {
         const toward = Math.atan2(kart.y - camera.y, kart.x - camera.x);
         const frame = ((Math.round((shownAngle(kart) - toward) / TAU * 32) % 32) + 32) % 32;
         const moving = Math.hypot(kart.vx, kart.vy) > 40 && kart.up === 0;
-        const shake = moving ? (Math.floor(clock * (kart.onRoad || kart.bell > 0 ? 14 : 24) + kart.size * 9) & 1) * Math.max(1, zoom) * (kart.onRoad || kart.bell > 0 ? 0.5 : 1.2) : 0;
+        const shake = moving ? (Math.floor(clock * (kart.onRoad || smooth(kart) ? 14 : 24) + kart.size * 9) & 1) * Math.max(1, zoom) * (kart.onRoad || smooth(kart) ? 0.5 : 1.2) : 0;
         if (kart.fall > 0 && kart.pit && !held) held = intoPit(kart.pit, see);
         if (faint) pen.globalAlpha = faint;
         else if (kart.grab > 0) { if (!kart.shrink) continue; zoom *= kart.shrink; }
@@ -3111,15 +3126,16 @@ export const mount = async (section) => {
         if (kart.safe > 0 && kart.spin <= 0 && kart.herd <= 0 && kart.rescue <= 0 && Math.floor(performance.now() / 60) % 3 === 0) continue;
         if (kart !== you && phasing(kart, you) && Math.hypot(kart.x - you.x, kart.y - you.y) < 30) pen.globalAlpha = 0.45; // see-through, as you go through each other
         const golden = kart.bell > 0 && (kart.bell > 1.5 || Math.floor(kart.bell * 8) % 2); // blinks as it runs out
-        const over = kart.spin > 0 && kart.tumble !== null;
+        const flat = kart.flat > 0, over = kart.spin > 0 && kart.tumble !== null && !flat;
+        if (flat) { pen.save(); pen.translate(0, Math.round(y)); pen.scale(1, 0.36); pen.translate(0, -Math.round(y)); }
         if (over) { // head over heels, or rolling over sideways, whichever way it was knocked
-          const way = kart.tumble - camera.angle, turned = Math.round((1 - (kart.spin / SPIN) ** 1.6) * 32) / 32 * TAU * 2, middle = y - (kart.up * near + 15 * zoom * kart.size);
+          const way = kart.tumble - camera.angle, turned = Math.round((1 - Math.min(1, kart.spin / SPIN) ** 1.6) * 32) / 32 * TAU * 2, middle = y - (kart.up * near + 15 * zoom * kart.size);
           pen.save(); pen.translate(Math.round(x), Math.round(middle));
           if (Math.abs(Math.sin(way)) > 0.5) pen.rotate(turned * Math.sign(Math.sin(way))); else { const c = Math.cos(turned); pen.scale(1, (Math.sign(c) || 1) * Math.max(0.3, Math.abs(c))); }
           pen.translate(-Math.round(x), -Math.round(middle));
         }
         (golden ? drawGolden : drawKart)(kart.cow, kart.kart, frame, x, y, zoom, kart.up * near + shake);
-        if (over) pen.restore();
+        if (over || flat) pen.restore();
         const flames = () => drawFlames(x, y - kart.up * near, zoom, Math.min(1, kart.boost * 4) * (kart.popped < 0.15 ? 1.5 : 1));
         if (kart.boost > 0 && Math.cos(kart.angle - toward) > 0.3) flames();
         pen.globalAlpha = 1;
