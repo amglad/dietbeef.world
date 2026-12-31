@@ -6,11 +6,11 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=96';
-import { createSound } from './sound.js?v=96';
-import { KEYPAD, join, newRoom } from './online.js?v=96';
-import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, paintPads, putBack, randomFrom, turnTo } from './tracks.js?v=96';
-const VERSION = '?v=96'; // raise all seven (here, the four lines above, sound.js and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=97';
+import { createSound } from './sound.js?v=97';
+import { KEYPAD, join, newRoom } from './online.js?v=97';
+import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, paintPads, putBack, randomFrom, turnTo } from './tracks.js?v=97';
+const VERSION = '?v=97'; // raise all seven (here, the four lines above, sound.js and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -1572,12 +1572,12 @@ export const mount = async (section) => {
     const back = { id: 'back', label: 'BACK', x: 8, y: H - 30, w: 52, h: 22, act: () => leave() }, middle = Math.round(W / 2);
     let list;
     if (mode === 'count') { // a long button for each rule, with arrows to go through what it can be
-      const high = tall(), w = high ? W - 12 : Math.min(320, W - 24), h = high ? 46 : 38, x = Math.round((W - w) / 2), y = Math.round((H - 6) / 2 - h * 1.5 - 4), wide = high ? 26 : 32;
+      const high = tall(), w = high ? W - 12 : Math.min(320, W - 24), h = high ? 46 : 38, x = Math.round((W - w) / 2), y = Math.round((H - 6) / 2 - h * 1.5 - 4), room = high ? 86 : 100, wide = Math.min(high ? 28 : 32, Math.floor((w - 72 - room) / 2)); // (room: for the longest word, FRANTIC. The arrows get narrower before the words get smaller)
       list = [['RACES', COUNTS.length, picks.count, (n) => { picks.count = n; }, String(COUNTS[picks.count])], ['CPU', CPUS.length, quick.cpu, (n) => { quick.cpu = n; }, CPUS[quick.cpu].name], ['ITEMS', ITEM_RULES.length, quick.items, (n) => { quick.items = n; }, ITEM_RULES[quick.items]]]
         .flatMap(([label, many, now, set, says], k) => {
           const b = { id: label, label, says, x, y: y + k * (h + 4), w, h }, turn = (by) => () => { choice = k; set((now + by + many) % many); tap('move'); };
           b.act = turn(1); b.turn = turn;
-          b.arrows = [-1, 1].map((way) => ({ id: `${label} ${way}`, way, arrow: true, act: turn(way), x: way < 0 ? x + w - wide * 2 - (high ? 54 : 100) : x + w - wide - 3, y: b.y + 3, w: wide, h: h - 7 }));
+          b.arrows = [-1, 1].map((way) => ({ id: `${label} ${way}`, way, arrow: true, act: turn(way), x: way < 0 ? x + w - wide * 2 - 3 - room : x + w - wide - 3, y: b.y + 3, w: wide, h: h - 7 }));
           return [...b.arrows, b];
         });
       list.push({ id: 'next', label: 'NEXT', x: W - 60, y: H - 30, w: 52, h: 22, act: next });
@@ -2884,7 +2884,7 @@ export const mount = async (section) => {
     const high = tall(), middle = b.y + (b.h - 1) / 2, [less, more] = b.arrows, x = (less.x + less.w + more.x) / 2;
     box(b, b.on);
     pen.drawImage(lettering(b.label, PLAIN, 2), b.x + (high ? 8 : 12), Math.round(middle - 8));
-    write(b.says, x, Math.round(middle - (high && b.says.length > 3 ? 4 : 8)), { size: high && b.says.length > 3 ? 1 : 2, color: RED });
+    write(b.says, x, Math.round(middle - 8), { size: 2, color: RED });
     for (const a of b.arrows) {
       const cx = Math.round(a.x + a.w / 2), cy = Math.round(middle);
       if (a.on) box(a, true);
