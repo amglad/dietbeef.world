@@ -1034,7 +1034,7 @@ const LOCKER = (() => {
   return { y, x1, x2, y1: y - 62, y2: y + 62, high: 120, west: onStreet(112, 0)[0], east: onStreet(322, 0)[0] };
 })();
 const BUTCHER = {
-  id: 'butcher', times: 'butcher-9', short: LOCKER, blackout: true, name: 'NEO BEEF CITY', road: 87, unit: 2.125, rough: 0.75, sheet: true, rain: true, verge: PAVEMENT - 9, skip: 0.04,
+  id: 'butcher', times: 'butcher-10', short: LOCKER, blackout: true, name: 'NEO BEEF CITY', road: 87, unit: 2.125, rough: 0.75, sheet: true, rain: true, verge: PAVEMENT - 9, skip: 0.04,
   route: rounds(CITY.map(([x, y, r]) => [...onStreet(x, y), r * ON_MAP]), onStreet(480, 545)),
   tunnel: { down: onStreet(616, 214), mouth: onStreet(515.5, 265.8), exit: onStreet(196, 430.4), up: onStreet(95.7, 482.1), deep: 112, high: 90 },
   boxRows: [0.13, 0.32, 0.47, 0.6693, 0.87], // (the fourth is halfway through the tunnel, between the belts)
