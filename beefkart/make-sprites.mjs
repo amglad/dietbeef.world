@@ -118,7 +118,7 @@ const hit = (p, o, d) => {
 
 // Draw a model: turned right by "yaw" degrees, seen from "pitch" degrees above.
 // The picture is w x h pixels; "base" = pixels under the model's ground point.
-const draw = (shapes, { w, h, yaw = 0, pitch = 16, zoom = 1, base = 6, fine = 4 }) => {
+const draw = (shapes, { w, h, yaw = 0, pitch = 16, zoom = 1, base = 6, fine = 4, edge = OUTLINE }) => {
   const cy = Math.cos(yaw * D), sy = Math.sin(yaw * D), cp = Math.cos(pitch * D), sp = Math.sin(pitch * D);
   const spin = ([x, y, z]) => [x * cy - y * sy, x * sy + y * cy, z]; // from the camera's directions to the model's
   const d = spin([0, cp, -sp]), up = spin([0, sp, cp]), right = spin([1, 0, 0]);
@@ -166,7 +166,7 @@ const draw = (shapes, { w, h, yaw = 0, pitch = 16, zoom = 1, base = 6, fine = 4 
       // A crease where something sits well in front of this pixel
       const crease = around.some((n) => n && c.depth - n.depth > 5);
       rgb = c.color[crease ? Math.max(0, c.level - 2) : c.level];
-    } else if (around.some(Boolean)) rgb = OUTLINE;
+    } else if (around.some(Boolean)) rgb = edge;
     if (rgb) out.set([...rgb, 255], (y * w + x) * 4);
   }
   return { w, h, data: out };
@@ -643,6 +643,13 @@ const ITEMS = {
   sauces2: three(sauce(), 0.86, [[-5.4, 2, 2], [5.4, -2, 0]]),
   patties: three(patty(), 0.58, [[0, 5, 6], [-5.6, -3, 0], [5.6, -3, 0]]),
   sauces: three(sauce(), 0.74, [[0, 4, 4], [-6.6, -2, 0], [6.6, -2, 0]]),
+  gas: [ // toot: a fat green puff, a smaller one and a tiny one, drifting off
+    ...[[-3.4, 1, 7.4, 6.2], [-8, 0, 4.6, 3.6], [2.2, 0, 4.4, 3.8], [-4, -4, 3.6, 3.4], [5.2, 0, 14.6, 3.6], [8, 0, 13.4, 2.6], [8.4, 0, 20.6, 1.9]].map(([x, y, z, size]) => ball([x, y, z], [size, size, size * 0.88], ramp('#b0c830'))),
+  ],
+  clang: [ // a plain old cowbell: four flat sides, on a leather strap
+    ...[0, 1, 2, 3, 4, 5, 6].map((n) => block([0, 0, 3 + n * 1.8], [7.7 - n * 0.6, 4 - n * 0.3, 0.95], ramp('#a8683c'))), block([0, 0, 2], [8.6, 4.7, 0.9], ramp('#e0a868')), block([0, 0, 15.6], [4.5, 2.5, 0.8], ramp('#e0a868')),
+    ball([0, -1, 0.4], [2.4, 2.4, 2], C.dark), ...[-1, 1].map((m) => block([m * 3.4, 0, 18], [1, 1, 2], ramp('#5c3a24'))), block([0, 0, 20.2], [4.4, 1, 1], ramp('#5c3a24')),
+  ],
   goldsauce: sauce(ramp('#38323e')), // the extra hot one: the same bottle in black (game.js puts flames behind it)
 };
 
@@ -745,11 +752,11 @@ const put = (art, name = onSheet) => {
   return spot;
 };
 const jobs = []; // every picture to draw
-const add = (name, frames, { w, h, base = 6, pitch = 16, zoom = 1, sizes = [1, 0.5, 0.25] }) => { // (zoom: more pixels than the model has units)
+const add = (name, frames, { w, h, base = 6, pitch = 16, zoom = 1, sizes = [1, 0.5, 0.25], edge }) => { // (zoom: more pixels than the model has units)
   const from = onSheet;
   info[name] = { ...(from === 'main' ? {} : { sheet: from }), sizes: sizes.map((z) => {
     const size = { w: Math.round(w * z), h: Math.round(h * z), base: Math.max(1, Math.round(base * z)), at: [] };
-    frames.forEach(({ shapes, yaw }, k) => jobs.push({ keep: (art) => { size.at[k] = put(art, from); }, run: () => draw(shapes, { ...size, yaw, pitch, zoom: z * zoom, fine: z < 0.5 ? 6 : 4 }) }));
+    frames.forEach(({ shapes, yaw }, k) => jobs.push({ keep: (art) => { size.at[k] = put(art, from); }, run: () => draw(shapes, { ...size, yaw, pitch, edge, zoom: z * zoom, fine: z < 0.5 ? 6 : 4 }) }));
     return size;
   }) };
 };
@@ -766,6 +773,7 @@ const stopwatch = () => [
 ];
 add('stopwatch', [{ shapes: stopwatch(), yaw: 0 }], { w: 34, h: 38, base: 2, pitch: 0 });
 for (const [name, shapes] of Object.entries(ITEMS)) add(`item-${name}`, [{ shapes, yaw: ['herd', 'bull'].includes(name) ? 180 : 0 }], { w: 26, h: 26, base: name.startsWith('patt') ? 7 : 3, pitch: name === 'patty' ? 48 : name.startsWith('patties') ? 40 : 10, sizes: ['milk', 'sauce'].includes(name) ? [1, 0.5] : [1] });
+add('puff', [0, 1, 2].map((k) => ({ shapes: [[0, 0, 15, 13], [-11, 2, 11, 9], [11, -2, 11, 9.6], [-5, 4, 21, 8.6], [7, 2, 21, 8]].map(([x, y, z, size]) => ball([x, y, z], [size, size, size * 0.92], ramp('#b0c830'))), yaw: k * 63 })), { w: 56, h: 40, base: 4, pitch: 14, edge: [116, 140, 28], sizes: [1, 0.5, 0.25] }); // one puff of a gas cloud
 add('bull', [...turns(bull(0), 16), ...turns(bull(1), 16)], { w: 80, h: 58, base: 12 });
 add('drone', [false, true].flatMap((open) => [0, 1, 2].map((beat) => ({ shapes: drone(beat, open), yaw: 0 }))), { w: 74, h: 50, base: 15, pitch: 6, sizes: [1, 0.5] });
 add('cleaver', [{ shapes: three(cleaver(), 1, [[5, 0, 0]]), yaw: 0 }], { w: 72, h: 30, base: 4, pitch: 4, sizes: [1, 0.5] });

@@ -1,7 +1,7 @@
 // ==== BEEFKART's sound: every instrument, effect and moo is made here, with no recordings ====
 // Works like a 16-bit console: short waves made up front, played back at different speeds,
 // through one shared echo. The songs themselves are in songs.js.
-import { SONGS, compile } from './songs.js?v=93'; // (raise this along with the others: see the top of game.js)
+import { SONGS, compile } from './songs.js?v=94'; // (raise this along with the others: see the top of game.js)
 
 const RATE = 32000, TAU = Math.PI * 2, LOW = 0.0001;
 const hz = (note) => 440 * 2 ** ((note - 69) / 12);
@@ -271,6 +271,11 @@ const EFFECTS = {
   locked: (p) => { for (const at of [0, 0.09, 0.18]) p.note(at, 'pulse', 100, 0.06, 0.45); p.tone(0.2, { f: 1700, to: 500, time: 0.5, vol: 0.16, wave: 'triangle' }); }, // and the cleaver whistling down
   cleaver: (p) => { p.drum(0, 'k', 1.2); p.noise(0, { f: 5200, to: 1800, time: 0.12, vol: 0.7 }); p.note(0.01, 'bell', 83, 0.5, 0.5); p.note(0.01, 'bell', 90, 0.4, 0.3); }, // shunk
   cleaverhit: (p) => { p.drum(0, 'm', 1.1); p.tone(0.05, { f: 900, to: 180, time: 0.5, vol: 0.24, wave: 'triangle', wave2: 14 }); },
+  gas: (p) => { for (const [at, f, to, time] of [[0, 150, 118, 0.16], [0.15, 126, 104, 0.12], [0.27, 138, 74, 0.5]]) { p.tone(at, { f, to, time, vol: 0.34, wave: 'sawtooth', low: 1000, wave2: 21 }); p.tone(at, { f: f * 2.02, to: to * 2.02, time, vol: 0.12, wave: 'square', low: 1300, wave2: 21 }); } }, // pbbbt
+  stink: (p) => { p.tone(0, { f: 520, to: 250, time: 0.55, vol: 0.24, wave: 'triangle', wave2: 7 }); p.tone(0.05, { f: 390, to: 190, time: 0.55, vol: 0.16, wave: 'triangle', wave2: 8 }); }, // a queasy slide down
+  clang: (p) => { p.drum(0, 'b', 3.4); p.drum(0, 'k', 1); for (const [f, v, time] of [[294, 0.3, 0.4], [440, 0.24, 0.34], [634, 0.16, 0.26]]) p.tone(0.003, { f, to: f * 0.985, time, vol: v, wave: 'triangle' }); }, // KONK
+  clanghit: (p) => { p.drum(0, 'm', 1); p.tone(0.03, { f: 300, to: 760, time: 0.24, vol: 0.24, wave: 'triangle', wave2: 13 }); },
+  clanged: (p) => { p.drum(0, 'k', 1); p.drum(0.02, 'b', 1.4); p.tone(0.02, { f: 760, to: 150, time: 0.35, vol: 0.24, wave: 'triangle' }); }, // whatever was coming at you, knocked out of the air
   // Traffic, and the pads in the tunnel
   honk: (p) => { for (const [at, time] of [[0, 0.12], [0.18, 0.3]]) for (const f of [349, 440]) p.tone(at, { f, time, vol: 0.2, wave: 'sawtooth', low: 1700, a: 0.01 }); },
   carhit: (p) => { p.drum(0, 'k', 1.3); p.drum(0, 'm', 1); p.noise(0, { f: 900, to: 200, time: 0.22, vol: 0.7 }); p.tone(0.04, { f: 330, to: 120, time: 0.35, vol: 0.24, wave: 'triangle' }); },
@@ -306,6 +311,7 @@ const EFFECTS = {
   warp: (p) => { p.tone(0, { f: 300, to: 1500, time: 0.3, vol: 0.14 }); p.note(0.2, 'bell', 91, 0.4, 0.3); },
 };
 const LEVELS = { // evens them out: how loud each one should be in the game
+  gas: 1.5, stink: 1.3, clang: 1.1, clanghit: 0.9, clanged: 1,
   honk: 1.1, carhit: 0.9, pad: 2.1, bog: 1.3, swap: 1.9,
   bull: 0.65, bullhit: 0.8, drone: 1.9, aim: 2.9, locked: 2.2, cleaver: 1.1, cleaverhit: 1.1,
   saucer: 1.9, abduct: 2, spat: 2.2, tick: 6.84, move: 4.57, pick: 1.78, back: 2.88, nope: 1.19, on: 0.7, off: 0.76, erase: 1.05, start: 0.68, pause: 0.62, resume: 0.58, tally: 0.81, pop: 4.62, hop: 2.07, land: 1.58, charged: 1.58, boost: 1.52, bump: 1.62, crash: 1.78, putback: 0.63, box: 0.98, spin: 0.95, got: 1.7, milk: 1.05, milkhit: 1.19, patty: 3.8, pattyhit: 1.86, sauce: 1.84, lasso: 1.4, lassohit: 2.19, cowbell: 0.98, bellhit: 1.3, herd: 0.76, herdhit: 0.58, thunder: 2.09, rumbles: 2.24, powerdown: 0.64, shutter: 0.8, vent: 1.4, launch: 1.64, beef: 1.0, dinner: 0.63, reach: 1.57, served: 1.08, comet: 0.97, impact: 0.88, shower: 0.72, falling: 1.14, rescue: 1.9, warp: 1.23, count: 1.07, green: 1.38, lap: 0.73, final: 0.91, finish: 1.33, wrong: 1.16, record: 0.66, trophy: 0.66, smash: 1.6, squish: 1.6, splash: 1.6,
