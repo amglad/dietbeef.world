@@ -614,12 +614,18 @@ const drone = (beat, open = false) => [
   ...[-1, 1].flatMap((m) => { const o = open ? 5 : 0; return [tube([m * 6, 0, 9], [m * (9 + o * 0.7), 0, 5], 1.7, C.metal), ball([m * (9 + o * 0.7), 0, 5], [2.2, 2.2, 2.2], C.dark), ...[-2.4, 2.4].flatMap((y) => [tube([m * (9 + o * 0.7), y, 5], [m * (9 + o), y * 1.3, 1], 1.6, C.dark), tube([m * (9 + o), y * 1.3, 1], [m * (7 + o), y * 1.1, -1.6], 1.5, C.dark, 0.9)])]; }),
   ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].flatMap(([x, y], k) => { const a = (beat * 60 + k * 25) * D, c = Math.cos(a) * 11, z = Math.sin(a) * 11, at = [x * 23, y * 14, 19]; return [tube([x * 8, y * 6, 14], [at[0], at[1], 15], 2, C.dark), tube([at[0], at[1], 13], [at[0], at[1], 19], 2.6, C.metal), tube([at[0] - c, at[1] - z, 20], [at[0] + c, at[1] + z, 20], 1.3, C.white)]; }),
 ];
-const sauce = (color, label) => [tube([0, 0, 0], [0, 0, 12], 5.4, (p) => (Math.hypot(p[0] + 1.4, (p[2] - 6) * 0.8) < 3 && p[1] < 0 ? label : color)), tube([0, 0, 12], [0, 0, 16], 5.4, color, 2.4), tube([0, 0, 15.6], [0, 0, 20.6], 3, C.green, 1.8)];
+// A hot sauce bottle: a round body with a big label, sloping shoulders, a long neck and a ball for a cap.
+// glass and band = the color at a point on the body and on the neck
+const hotBottle = (glass, band, cap) => [
+  tube([0, 0, 0], [0, 0, 1], 4.7, glass, 5.2), tube([0, 0, 1], [0, 0, 9], 5.2, glass), tube([0, 0, 9], [0, 0, 11], 5.2, glass, 4.2), tube([0, 0, 11], [0, 0, 12.6], 4.2, glass, 2.7),
+  tube([0, 0, 12.6], [0, 0, 16.2], 2.7, band, 2.1), ...cap,
+];
+const sauce = (inside = ramp('#c8401c'), wood = ramp('#d8b080')) => hotBottle((p) => (p[1] < 0 && p[2] > 2.4 && p[2] < 8.6 && Math.abs(p[0]) < 4.4 ? (Math.abs(p[2] - 5.2) < 1.2 && Math.abs(p[0]) < 3 ? C.red : C.yellow) : inside), (p) => (p[2] < 14 ? C.red : C.yellow), [[16.2, 17.6, 2.1, 3.3], [17.6, 19.6, 3.3, 3.3], [19.6, 21, 3.3, 2.2]].map(([from, to, r, r2]) => tube([0, 0, from], [0, 0, to], r, wood, r2)));
 const three = (shapes, s, spots) => spots.flatMap((o) => shapes.map((p) => ({ ...p, at: p.at.map((v, k) => o[k] + v * s), size: p.size.map((v) => v * s), color: typeof p.color === 'function' ? (q, n) => p.color(q.map((v, k) => (v - o[k]) / s), n) : p.color })));
 const ITEMS = {
   milk: [tube([0, 0, 0], [0, 0, 12], 5.6, (p) => (p[2] > 3.4 && p[2] < 9 ? (Math.abs(p[2] - 6.2) < 1.2 ? C.white : C.blue) : C.white)), tube([0, 0, 12], [0, 0, 16], 5.6, C.white, 2.8), tube([0, 0, 16], [0, 0, 18.6], 2.8, C.white), tube([0, 0, 18], [0, 0, 20.4], 3.5, C.red)],
   patty: patty(),
-  sauce: sauce(C.red, C.yellow),
+  sauce: sauce(),
   lasso: [...Array.from({ length: 14 }, (_, k) => { const at = (j) => [Math.cos(j * TAU / 14) * 8, -1, 11 + Math.sin(j * TAU / 14) * 7.4]; return tube(at(k), at(k + 1), 2, k % 2 ? C.tan : C.straw); }), tube([-6, -2, 6], [-9, -2, 0.6], 2, C.tan), ball([5, -2, 16.4], [2.8, 2.8, 2.8], C.trunk)],
   bell: [tube([0, 0, 2.4], [0, 0, 14], 9, C.gold, 5.4), tube([0, 0, 1.4], [0, 0, 3.6], 9.8, C.gold), ball([0, 0, 14], [5.4, 5.4, 2.4], C.gold), ball([0, -1, 1], [2.6, 2.6, 2.4], C.trunk), block([0, 0, 18], [4.4, 1.6, 2.6], (p) => (Math.abs(p[0]) < 2.4 && p[2] < 19 ? C.dark : C.red))],
   herd: [ // three heads, shoulder to shoulder, coming at you through the dust
@@ -634,16 +640,10 @@ const ITEMS = {
   ], 0.54, [[0, 0, 0]]),
   drone: [...three(drone(0), 0.36, [[0, 0, 12.4]]), ...three(cleaver(), 0.44, [[0, 0, 1.4]])],
   patties2: three(patty(), 0.68, [[-3.6, 3, 5], [3.6, -3, 0]]),
-  sauces2: three(sauce(C.red, C.yellow), 0.86, [[-5.4, 2, 2], [5.4, -2, 0]]),
+  sauces2: three(sauce(), 0.86, [[-5.4, 2, 2], [5.4, -2, 0]]),
   patties: three(patty(), 0.58, [[0, 5, 6], [-5.6, -3, 0], [5.6, -3, 0]]),
-  sauces: three(sauce(C.red, C.yellow), 0.74, [[0, 4, 4], [-6.6, -2, 0], [6.6, -2, 0]]),
-  goldsauce: [ // the extra hot one: a black bottle with flames up its sides, and its spout on fire
-    tube([0, 0, 0], [0, 0, 12], 5.6, (p) => { // tongues of fire, yellow at the bottom
-      const up = 5.4 + 3.4 * Math.abs(Math.cos(p[0] * 0.86 + 0.5)) ** 1.5 * (Math.abs(p[0]) < 2.4 ? 1.35 : 1) - p[2];
-      return p[1] > 1 || up < 0 ? C.black : up > 4.6 ? C.yellow : up > 2 ? C.orange : C.red;
-    }), tube([0, 0, 12], [0, 0, 15.4], 5.6, C.black, 2.4), tube([0, 0, 15], [0, 0, 16.4], 3, C.red),
-    ball([0, 0, 18], [3.1, 2.4, 2.4], C.red), tube([0.3, 0, 18.4], [1.2, 0, 21.4], 2.3, C.red, 0.6), ball([0, -2, 17.6], [2, 1.4, 1.7], C.orange), ball([0, -3, 17.2], [1.1, 1, 1.1], C.yellow),
-  ],
+  sauces: three(sauce(), 0.74, [[0, 4, 4], [-6.6, -2, 0], [6.6, -2, 0]]),
+  goldsauce: sauce(ramp('#38323e'), ramp('#4c4450')), // the extra hot one: the same bottle in black (game.js sets it on fire)
 };
 
 // ---- Flat pictures: letters ----
