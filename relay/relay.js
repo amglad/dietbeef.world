@@ -2,13 +2,13 @@
 // passing messages between the players in a room. It never sees names or saves anything
 // about anyone. The game itself is in the beefkart folder.
 //
-//   POST /new        makes a room, and answers with its code: { "code": "MOO7" }
-//   /room/MOOO?key=&cow=&kart=  joins it (a WebSocket). The key is a random id each device
+//   POST /new        makes a room, and answers with its code: { "code": "4071" }
+//   /room/4071?key=&cow=&kart=  joins it (a WebSocket). The key is a random id each device
 //                    makes up, so that one that drops out can come back to its own place
 import { DurableObject } from 'cloudflare:workers';
 
 const SITES = ['https://dietbeef.world', 'https://www.dietbeef.world']; // the only pages that may use it
-const LETTERS = 'BCDFGHJKLMNPQRSTVWXYZ'; // no vowels, so a code never spells anything
+const DIGITS = 4;          // in a room's code. Only numbers, so nobody mistakes it for a name, or a name for it
 const MOST = 8;            // players in a room, and cows to go around
 const KARTS = 6, TRACKS = 4, SPEEDS = 3;
 const LONGEST = 2000;      // characters in a message
@@ -21,19 +21,19 @@ const allowed = (site, env) => SITES.includes(site) || (env.LOCAL && /^http:\/\/
 export default {
   async fetch(request, env) {
     const url = new URL(request.url), site = request.headers.get('Origin');
-    if (url.pathname === '/') return new Response('The BEEFKART relay is running. (6)');
+    if (url.pathname === '/') return new Response('The BEEFKART relay is running. (7)');
     if (!allowed(site, env)) return new Response('Not from here', { status: 403 });
     const headers = { 'Access-Control-Allow-Origin': site, Vary: 'Origin' };
 
     if (url.pathname === '/new' && request.method === 'POST') {
       for (let tries = 0; tries < 8; tries++) {
-        const code = [...crypto.getRandomValues(new Uint8Array(4))].map((n) => LETTERS[n % LETTERS.length]).join('');
+        const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 10 ** DIGITS).padStart(DIGITS, '0');
         if (await env.ROOMS.getByName(code).make()) return Response.json({ code }, { headers });
       }
       return new Response('No room free', { status: 503, headers });
     }
 
-    const [, code] = url.pathname.match(/^\/room\/([A-Z2-9]{4})$/) || [];
+    const [, code] = url.pathname.match(/^\/room\/(\d{4})$/) || [];
     if (code && request.headers.get('Upgrade') === 'websocket') return env.ROOMS.getByName(code).fetch(request);
     return new Response('Nothing here', { status: 404, headers });
   },

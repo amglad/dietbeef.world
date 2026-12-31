@@ -6,11 +6,11 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=89';
-import { createSound } from './sound.js?v=89';
-import { KEYPAD, join, newRoom } from './online.js?v=89';
-import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, paintPads, putBack, randomFrom, turnTo } from './tracks.js?v=89';
-const VERSION = '?v=89'; // raise all seven (here, the four lines above, sound.js and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=90';
+import { createSound } from './sound.js?v=90';
+import { KEYPAD, join, newRoom } from './online.js?v=90';
+import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, paintPads, putBack, randomFrom, turnTo } from './tracks.js?v=90';
+const VERSION = '?v=90'; // raise all seven (here, the four lines above, sound.js and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -1480,6 +1480,11 @@ export const mount = async (section) => {
     if (flip) list.push({ ...flip, ...key(0, 3, 2.5) }, { id: 'key  ', label: 'SPACE', act: () => type(' '), ...key(2.5, 3, high ? 5 : 7.5) });
     return list;
   };
+  const keypad = () => { // for room codes, laid out like a phone's: nothing like the keyboard for names
+    const high = tall(), w = high ? 62 : 58, h = high ? 44 : Math.min(30, Math.floor((H - 96) / 4)), left = Math.round(W / 2 - w * 1.5), top = H - (high ? 42 : 6) - h * 4;
+    const key = (n) => ({ x: left + (n % 3) * w + 1, y: top + Math.floor(n / 3) * h + 1, w: w - 2, h: h - 2 });
+    return [...[...KEYPAD].map((digit, k) => ({ id: `key ${digit}`, label: digit, size: 2, act: () => type1(digit), ...key(k < 9 ? k : 10) })), { id: 'erase', label: 'DELETE', off: !typed, act: erase, ...key(11) }];
+  };
   const pageButtons = () => {
     const back = { id: 'back', label: 'BACK', x: 8, y: H - 30, w: 52, h: 22, act: () => leave() }, middle = Math.round(W / 2);
     let list;
@@ -1489,7 +1494,7 @@ export const mount = async (section) => {
       const w = tall() ? 150 : 140, h = tall() ? 34 : 25, y = tall() ? Math.round(H * 0.56) : H - 12 - 3 * (h + 4);
       list = labels.map(([label, act], k) => ({ id: label, label, act, off: busy, x: middle - w / 2, y: y + k * (h + 4), w, h }));
     } else if (mode === 'code') {
-      list = keyboard(QWERTY, type1, { id: 'erase', label: 'DELETE', off: !typed, act: erase }).map((b) => ({ ...b, off: busy || b.off }));
+      list = keypad().map((b) => ({ ...b, off: busy || b.off }));
     } else if (mode === 'name') {
       const flip = { id: 'flip', label: symbols ? 'ABC' : '123', act: () => { tap('move'); symbols = !symbols; } };
       list = keyboard(symbols ? SYMBOLS : QWERTY, typeName, { id: 'erase', label: 'DELETE', off: !naming, act: eraseName }, flip);
@@ -2717,7 +2722,7 @@ export const mount = async (section) => {
     if (b.id === 'pause' && !online) { pen.fillRect(cx - 4, cy - 4, 3, 8); pen.fillRect(cx + 1, cy - 4, 3, 8); }
     else if (b.id === 'item') { if (you.item && you.roll <= 0) drawIcon(slotPicture(), cx, cy); else write('ITEM', cx, cy - 4, { color: PLAIN }); }
     else if (b.id === 'left' || b.id === 'right') { const m = b.id === 'left' ? -1 : 1; for (let j = 0; j < 12; j++) pen.fillRect(cx + (m > 0 ? j - 6 : 5 - j), cy - 11 + j, 1, 22 - j * 2); }
-    else { const lines = b.label === '/' ? ['/'] : b.label.split('/'); lines.forEach((line, k) => write(line, cx, cy - 4 + (k - (lines.length - 1) / 2) * 11, { color: PLAIN })); }
+    else { const lines = b.label === '/' ? ['/'] : b.label.split('/'); lines.forEach((line, k) => write(line, cx, cy - 4 * (b.size || 1) + (k - (lines.length - 1) / 2) * 11, { color: PLAIN, size: b.size || 1 })); }
     pen.globalAlpha = 1;
   };
 
@@ -3032,7 +3037,8 @@ export const mount = async (section) => {
   };
   const drawName = () => {
     const high = tall(), pad = layOut().find((b) => b.id.startsWith('key')).y, w = LONGEST_NAME * 12 + 20, h = high ? 40 : 28, y = Math.round((26 + pad - h) / 2), blink = clock % 1 < 0.6 && naming.length < LONGEST_NAME ? '_' : ' ';
-    write('YOUR NAME', W / 2, high ? 12 : 6, { size: 2, color: '#f8d838' });
+    write(nameFrom === 'settings' ? 'YOUR NAME' : "WHAT'S YOUR NAME?", W / 2, high ? 12 : 6, { size: 2, color: '#f8d838' });
+    if (nameFrom === 'join') write('THE ROOM CODE COMES NEXT', W / 2, y + h + 5);
     box({ x: Math.round((W - w) / 2), y, w, h }, false, true);
     pen.drawImage(lettering(naming + blink, PLAIN, 2), Math.round((W - w) / 2) + 10, y + (h >> 1) - 9);
   };

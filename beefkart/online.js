@@ -2,7 +2,7 @@
 // The relay only passes messages on. What they mean is up to game.js.
 export const RELAY = ['localhost', '127.0.0.1'].includes(location.hostname) ? 'http://localhost:8790' : 'https://beefkart-relay.amglad.workers.dev'; // (it runs in Mitch's Cloudflare account)
 
-export const KEYPAD = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'; // what can be typed in a room code
+export const KEYPAD = '1234567890'; // what can be typed in a room code, in the order it's laid out
 
 // For trying out a bad connection: ?lag=100 on the page's address makes every message
 // from this device take that many milliseconds longer
