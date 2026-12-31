@@ -6,11 +6,11 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=87';
-import { createSound } from './sound.js?v=87';
-import { KEYPAD, join, newRoom } from './online.js?v=87';
-import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, paintPads, putBack, randomFrom, turnTo } from './tracks.js?v=87';
-const VERSION = '?v=87'; // raise all seven (here, the four lines above, sound.js and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=88';
+import { createSound } from './sound.js?v=88';
+import { KEYPAD, join, newRoom } from './online.js?v=88';
+import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, paintPads, putBack, randomFrom, turnTo } from './tracks.js?v=88';
+const VERSION = '?v=88'; // raise all seven (here, the four lines above, sound.js and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -57,7 +57,7 @@ const POINTS = [10, 8, 6, 5, 4, 3, 2, 1]; // for each place in a grand prix race
 const CUPS = [{ name: 'PRIME CUP', tracks: [0, 1, 2, 3] }]; // each cup's tracks, by their place in TRACKS (add new ones at the end)
 const VENT = 3.6, VENT_ON = 1.3; // steam vents: seconds between blasts, and how long each lasts
 const BELL_TIME = 7, HERD_TIME = 3.2, SAUCE_TIME = 1.7;
-const GOLD_TIME = 7;      // seconds of golden hot sauce, from the first squirt
+const GOLD_TIME = 5.6;      // seconds of golden hot sauce, from the first squirt
 // The butcher's drone, in seconds: flying to whoever's in front, hovering while its target shrinks
 // onto them, then the cleaver's fall, which is when hot sauce gets them out from under it. (EARLY:
 // how long before that still counts.) At most one drone every so often
@@ -468,7 +468,9 @@ export const mount = async (section) => {
       sound.passBy({ vol: near ** 2.2, pan: from(rival, 1000).pan, behind: dx * Math.cos(camera.angle) + dy * Math.sin(camera.angle) < 0, closing: clamp(((you.vx - rival.vx) * dx + (you.vy - rival.vy) * dy) / d / topSpeed * 7, -1.5, 1.5) });
     } else sound.passBy(null);
   };
-  const keep = () => { try { localStorage.setItem('beefkart', JSON.stringify(saved)); } catch { /* private window: they last until it closes */ } };
+  let unsaved = false; // the last save didn't work: what's in memory is all there is
+  const store = (key, what) => { try { localStorage.setItem(key, JSON.stringify(what)); return true; } catch { return false; } }; // (no room, or a private window: they last until it closes)
+  const keep = () => { unsaved = !store('beefkart', saved); };
   const timesFor = (id) => `${TRACKS.find((t) => t.id === id).times || id}-150cc`; // (a track that's been redrawn starts a new list)
   const bestTimes = (id) => saved.times[timesFor(id)] || [];
   // Ghosts: how each of those runs was driven. Every tenth of a second, 7 bytes: x and y
@@ -476,8 +478,40 @@ export const mount = async (section) => {
   // it's boosting (1) or out of sight (2). Kept as text, under the id its row has
   const TICK = 0.1, FRAME = 7, LONGEST = 6000 * FRAME; // (nobody needs the ghost of a ten minute nap)
   const ghosts = (() => { try { return JSON.parse(localStorage.getItem('beefkart-ghosts')) || {}; } catch { return {}; } })();
-  const keepGhosts = () => { try { localStorage.setItem('beefkart-ghosts', JSON.stringify(ghosts)); } catch { /* no room, or a private window */ } };
-  const hasGhost = (row) => Boolean(row && ghosts[row.ghost]);
+  // Every time on a list has its ghost, and every ghost its time: they're saved together (ghosts
+  // first), and deleted together. "tidy" drops whatever doesn't add up: a time without a ghost, a
+  // ghost that's damaged or without a time, and the lists of tracks that have changed since
+  const keepRuns = () => { const kept = store('beefkart-ghosts', ghosts); keep(); unsaved ||= !kept; };
+  const unpack = (row) => { // a row's tape, or null if it can't be raced
+    try {
+      const tape = Uint8Array.from(atob(ghosts[row.ghost]), (c) => c.charCodeAt(0));
+      return tape.length >= FRAME * 2 && tape.length % FRAME === 0 ? tape : null;
+    } catch { return null; }
+  };
+  const tidy = () => {
+    const before = JSON.stringify([saved.times, Object.keys(ghosts)]), times = {}, used = new Set();
+    for (const { id } of TRACKS) {
+      const rows = saved.times[timesFor(id)];
+      if (!Array.isArray(rows)) continue;
+      const good = rows.filter((r) => r && Number.isFinite(r.time) && r.time > 0 && Array.isArray(r.laps) && r.laps.every(Number.isFinite) && RACERS.some((c) => c.file === r.cow) && KARTS.some((k) => k.file === r.kart) && !used.has(r.ghost) && unpack(r) && used.add(r.ghost));
+      if (good.length) times[timesFor(id)] = good.sort((a, b) => a.time - b.time).slice(0, 10);
+    }
+    const listed = new Set(Object.values(times).flat().map((r) => r.ghost));
+    for (const id of Object.keys(ghosts)) if (!listed.has(id)) delete ghosts[id];
+    saved.times = times;
+    if (JSON.stringify([saved.times, Object.keys(ghosts)]) !== before) keepRuns();
+  };
+  const reread = () => { // the game may be open in another tab too, with runs of its own
+    if (unsaved) return;
+    try {
+      const now = JSON.parse(localStorage.getItem('beefkart')), tapes = JSON.parse(localStorage.getItem('beefkart-ghosts'));
+      if (!now?.times || !tapes) return;
+      Object.assign(saved, { times: now.times, cups: now.cups || {}, perfect: now.perfect || {} });
+      for (const id of Object.keys(ghosts)) delete ghosts[id];
+      Object.assign(ghosts, tapes);
+      tidy();
+    } catch { /* unreadable: go with what's in memory */ }
+  };
   const fine = () => (track.size > 4095 ? 8 : 16);
   let tape = []; // the run being driven now
   let ghost = null; // the one being raced: its row, its tape, and the kart it's shown as
@@ -489,8 +523,9 @@ export const mount = async (section) => {
     }
   };
   const raise = (row) => { // gets a row's ghost ready to race
-    const look = { cow: row.cow, kart: row.kart, size: RACERS.find((c) => c.file === row.cow).size };
-    ghost = { row, tape: Uint8Array.from(atob(ghosts[row.ghost]), (c) => c.charCodeAt(0)), kart: { ...look, vx: 0, vy: 0, steer: 0, drift: 0, spin: 0, fall: 0, safe: 0, bell: 0, popped: 9, onRoad: true } };
+    const tape = unpack(row), size = RACERS.find((c) => c.file === row.cow)?.size;
+    ghost = tape && size ? { row, tape, kart: { ...fresh(), cow: row.cow, kart: row.kart, size, onRoad: true } } : null;
+    return Boolean(ghost);
   };
   const haunt = () => { // where the ghost is now, and how solid it looks (0 = gone)
     const { tape, kart } = ghost, last = tape.length / FRAME - 1, now = raceTime / TICK, n = Math.min(Math.floor(now), last - 1), part = now - n;
@@ -728,17 +763,21 @@ export const mount = async (section) => {
   // The first few have the CPU cows racing behind them
   const front = () => ['title', 'home', 'online', 'code', 'name', 'settings', 'reset'].includes(mode); // over the CPU cows' race
   let chosen = 0; // which of the best times is picked
+  // Everything there is to know about a kart that hasn't moved yet. A ghost starts from this too, so
+  // whatever the game looks at on a kart, a ghost has it
+  const fresh = () => ({
+    vx: 0, vy: 0, steer: 0, up: 0, rise: 0, drift: 0, charge: 0, boost: 0, held: false, turned: 0, stuck: 0,
+    done: 0, lap: 1, popped: 9, via: null, asked: 0, bumped: -9,
+    item: null, left: 0, golden: 0, sauced: 9, flat: 0, bogged: 0, belt: 0, padded: '', onBelt: -9, roll: 0, wait: 0, spin: 0, safe: 0, bell: 0, herd: 0, fall: 0, rescue: 0, grab: 0, through: new Map(), tumble: null, whirl: 0, shrink: 1, slick: 0, laps: [],
+  });
   const lineUp = () => {
     // Two by two behind the start line, you at the back so you can see everyone
     const others = field.filter((k) => k !== you).map((k) => [Math.random(), k]).sort((a, b) => a[0] - b[0]).map(([, k]) => k); // (in a new order every race)
     (online ? field : [...others, you]).forEach((k, place) => {
       const p = pathAt(-4 - place * 4), side = field.length < 2 ? 0 : place % 2 ? 22 : -22;
       Object.assign(k, {
-        x: p.x - Math.sin(p.angle) * side, y: p.y + Math.cos(p.angle) * side, angle: p.angle, vx: 0, vy: 0,
-        steer: 0, up: 0, rise: 0, drift: 0, charge: 0, boost: 0, held: false, turned: 0, stuck: 0,
-        at: -4 - place * 4, done: 0, lap: 1, popped: 9,
-        via: null, asked: 0, bumped: -9,
-        item: null, left: 0, golden: 0, sauced: 9, flat: 0, bogged: 0, belt: 0, padded: '', onBelt: -9, roll: 0, wait: 0, spin: 0, safe: 0, bell: 0, herd: 0, fall: 0, rescue: 0, grab: 0, through: new Map(), tumble: null, whirl: 0, shrink: 1, slick: 0, laps: [], lane: side, wander: place * 1.7,
+        ...fresh(), x: p.x - Math.sin(p.angle) * side, y: p.y + Math.cos(p.angle) * side, angle: p.angle,
+        at: -4 - place * 4, lane: side, wander: place * 1.7,
       });
       settle(k, false);
     });
@@ -1409,8 +1448,8 @@ export const mount = async (section) => {
     return { x, y: top, w, h };
   };
   const rowsOnShow = () => { const { x, y, w, h } = table(); return bestTimes(TRACKS[picks.track].id).map((_, k) => ({ pick: k, x, y: y + k * h, w, h })); };
-  const ask = (row) => { tap('pick'); if (row) raise(row); else ghost = null; choice = 0; enter('confirm'); };
-  const forget = () => { tap('erase'); const row = bestTimes(TRACKS[picks.track].id)[chosen]; delete ghosts[row.ghost]; delete row.ghost; keep(); keepGhosts(); choice = 0; enter('records'); };
+  const ask = (row) => { if (row && !raise(row)) { tap('nope'); tidy(); return; } tap('pick'); if (!row) ghost = null; choice = 0; enter('confirm'); };
+  const forget = () => { tap('erase'); const list = bestTimes(TRACKS[picks.track].id), [row] = list.splice(chosen, 1); if (row) delete ghosts[row.ghost]; ghost = null; chosen = Math.max(0, Math.min(chosen, list.length - 1)); keepRuns(); choice = 0; enter('records'); };
   // Settings, from the gear on the first menu
   let adjusting = false; // whether they're open in the pause menu
   const settingRows = () => [['effects', 'SOUND EFFECTS'], ['music', 'MUSIC'], ['map', 'MINIMAP'], ['calm', 'LESS MOTION'], ...(touch ? [['swap', 'SWAP BUTTON SIDES']] : [])];
@@ -1431,7 +1470,7 @@ export const mount = async (section) => {
     Object.assign(saved, { times: {}, cups: {}, perfect: {} });
     for (const id of Object.keys(ghosts)) delete ghosts[id];
     record = ghost = null; chosen = 0;
-    keep(); keepGhosts(); choice = 0; enter('settings');
+    keepRuns(); choice = 0; enter('settings');
   };
   const keyboard = (rows, type, erase, flip) => { // laid out like an iPhone's. (flip: the 123 key, if there is one, and a space bar with it)
     const high = tall(), w = Math.min(30, Math.floor((W - 6) / 10)), h = high ? 36 : 24, left = Math.round(W / 2 - w * 5), top = H - (high ? 46 : 36) - h * 4;
@@ -1478,7 +1517,7 @@ export const mount = async (section) => {
       delete list.at(-1).value;
       list.push({ id: 'wipe', label: 'RESET ALL GAME DATA', x: W - 138, y: H - 30, w: 130, h: 22, off: !hasData(), act: () => { tap('pick'); choice = 0; enter('reset'); } });
     } else {
-      const row = bestTimes(TRACKS[picks.track].id)[chosen], off = !hasGhost(row), t = table(), under = t.y + t.h * 10 + 5, solo = Math.round((W - 16) * 0.4);
+      const row = bestTimes(TRACKS[picks.track].id)[chosen], off = !row, t = table(), under = t.y + t.h * 10 + 5, solo = Math.round((W - 16) * 0.4);
       const at = tall() ? [[6, under, solo, 24], [10 + solo, under, W - 16 - solo, 24], [W - 94, H - 30, 88, 22]] : [[W - 94, H - 92, 86, 24], [W - 94, H - 66, 86, 32], [W - 94, H - 32, 86, 24]];
       list = [['RACE SOLO', () => ask(null)], [tall() ? 'RACE AGAINST GHOST' : 'RACE AGAINST/GHOST', () => ask(row), off], ['DELETE GHOST', () => { tap('pick'); choice = 0; enter('delete'); }, off]]
         .map(([label, act, off = false], k) => ({ id: ['solo', 'ghost', 'forget'][k], label, act, off, x: at[k][0], y: at[k][1], w: at[k][2], h: at[k][3] }));
@@ -1553,6 +1592,7 @@ export const mount = async (section) => {
     }
     // Fetch the pictures this screen, or the next one, is about to need
     if (to === 'track') fetchSheet(TRACKS[picks.track]);
+    if (to === 'records') { reread(); chosen = Math.max(0, Math.min(chosen, bestTimes(TRACKS[picks.track].id).length - 1)); }
     if (to === 'records') for (const row of bestTimes(TRACKS[picks.track].id)) pairing(row.cow, row.kart);
     if (to === 'cow' || to === 'kart') KARTS.forEach((k) => pairing(RACERS[picks.cow].file, k.file));
     show();
@@ -1817,17 +1857,19 @@ export const mount = async (section) => {
   };
 
   // When a kart crossed the line at the end of this many laps, to the split second
+  const cents = (t) => Math.floor(t * 100 + 1e-6); // whole hundredths of a second, so laps add up to the total
   const crossed = (k, laps) => raceTime - Math.max(0, progress(k) - N * laps) * STEP / Math.max(60, speedOf(k));
   // A time trial is done: put it in the list of best times if it belongs there
   const clockIn = () => {
-    const row = { time: Math.round(you.done * 100) / 100, laps: you.laps.map((t, k) => Math.round((t - (you.laps[k - 1] || 0)) * 100) / 100), cow: you.cow, kart: you.kart, ...(saved.name && { name: saved.name }) };
+    reread();
+    const row = { time: cents(you.done) / 100, laps: you.laps.map((t, k) => (cents(t) - cents(you.laps[k - 1] || 0)) / 100), cow: you.cow, kart: you.kart, ...(saved.name && { name: saved.name }) };
     const all = [...bestTimes(track.id), row].sort((a, b) => a.time - b.time), list = all.slice(0, 10);
     record = { row, place: list.indexOf(row), ghost: ghost?.row };
     chosen = Math.max(0, record.place);
-    if (record.place >= 0 && tape.length < LONGEST) { row.ghost = Date.now().toString(36); ghosts[row.ghost] = btoa(tape.reduce((all, byte) => all + String.fromCharCode(byte), '')); }
+    if (record.place >= 0) { row.ghost = Date.now().toString(36) + Math.random().toString(36).slice(2, 5); ghosts[row.ghost] = btoa(tape.reduce((all, byte) => all + String.fromCharCode(byte), '')); }
     for (const gone of all.slice(10)) delete ghosts[gone.ghost];
     saved.times[timesFor(track.id)] = list;
-    keep(); keepGhosts();
+    keepRuns();
   };
 
   // The song for how it went: the better, the grander. The worse, the sadder
@@ -2593,22 +2635,22 @@ export const mount = async (section) => {
     pen.drawImage(lettering(PLACES[place].slice(1), color, 2), 36, 8);
     pen.drawImage(lettering(`LAP ${lapOf(you)}/${LAPS}`, '#f8f8f8', 1), 36, 30);
   };
-  const timeText = (t, digits = 1) => { const all = Math.floor(t * 10 ** digits + 1e-6) / 10 ** digits; return `${Math.floor(all / 60)}:${(all % 60).toFixed(digits).padStart(3 + digits, '0')}`; };
+  const timeText = (t) => { const all = cents(t); return `${Math.floor(all / 6000)}:${(all % 6000 / 100).toFixed(2).padStart(5, '0')}`; }; // minutes, seconds and hundredths
   // Numbers that change all the time, letter by letter (whole words are kept for next time, which would add up)
   const figures = (text, x, y, color, size) => [...text].forEach((ch, k) => pen.drawImage(lettering(ch, color, size), x + k * 6 * size, y));
   const drawClock = () => { // time trials: your time, laps, and the time to beat
-    figures(timeText(you.done || (mode === 'ready' || (mode === 'paused' && resumeTo === 'ready') ? 0 : raceTime), 2), 6, 6, '#f8f8f8', 2);
+    figures(timeText(you.done || (mode === 'ready' || (mode === 'paused' && resumeTo === 'ready') ? 0 : raceTime)), 6, 6, '#f8f8f8', 2);
     pen.drawImage(lettering(`LAP ${lapOf(you)}/${LAPS}`, '#f8f8f8', 1), 6, 27);
     const best = ghost?.row || bestTimes(track.id)[0];
-    if (best) pen.drawImage(lettering(`${ghost ? 'GHOST' : 'BEST'} ${timeText(best.time, 2)}`, '#f8d838', 1), 6, 38);
-    you.laps.forEach((t, k) => pen.drawImage(lettering(`${k + 1} ${timeText(t - (you.laps[k - 1] || 0), 2)}`, '#d0d8e8', 1), 6, (best ? 51 : 40) + k * 10));
+    if (best) pen.drawImage(lettering(`${ghost ? 'GHOST' : 'BEST'} ${timeText(best.time)}`, '#f8d838', 1), 6, 38);
+    you.laps.forEach((t, k) => pen.drawImage(lettering(`${k + 1} ${timeText((cents(t) - cents(you.laps[k - 1] || 0)) / 100)}`, '#d0d8e8', 1), 6, (best ? 51 : 40) + k * 10));
   };
   const drawRecord = () => { // after a time trial
     pen.fillStyle = 'rgb(24 12 28 / 0.6)'; pen.fillRect(0, 0, W, H);
     const { row, place, ghost: rival } = record, high = tall(), middle = W / 2, best = place === 0, color = best ? '#f8d838' : '#f8f8f8';
     write(best ? 'NEW RECORD!' : place > 0 ? `${PLACES[place]} BEST` : 'FINISH!', middle, high ? 26 : 7, { size: 2, color });
-    write(timeText(row.time, 2), middle, high ? 54 : 29, { size: 3, color });
-    write(row.laps.map((t) => timeText(t, 2)).join('  '), middle, high ? 90 : 59, { color: '#d0d8e8' });
+    write(timeText(row.time), middle, high ? 54 : 29, { size: 3, color });
+    write(row.laps.map((t) => timeText(t)).join('  '), middle, high ? 90 : 59, { color: '#d0d8e8' });
     const wide = Math.min(W - 16, 200), left = Math.round((W - wide) / 2), top = high ? 128 : 88, step = high ? 25 : Math.min(19, Math.floor((H - top - 33) / 5));
     if (rival) { const by = rival.time - row.time; write(by > 0 ? `YOU BEAT THE GHOST BY ${by.toFixed(2)}` : by < 0 ? `THE GHOST WON BY ${(-by).toFixed(2)}` : 'A TIE WITH THE GHOST!', middle, top - 14, { color: by > 0 ? '#70d048' : '#f8f8f8' }); }
     else write('BEST TIMES', middle, top - 14, { color: '#f8d838' });
@@ -2619,7 +2661,7 @@ export const mount = async (section) => {
       pen.drawImage(lettering(String(n + 1), mine ? PLAIN : MEDALS[n] || '#f8f8f8', 1), left + (n > 8 ? 2 : 5), line);
       drawFace(r, left + 28, y + step / 2 - 1);
       pen.drawImage(lettering(KARTS.find((k) => k.file === r.kart)?.name || '', mine ? PLAIN : '#f8f8f8', 1), left + 44, line);
-      const time = lettering(timeText(r.time, 2), mine ? PLAIN : '#f8f8f8', 1);
+      const time = lettering(timeText(r.time), mine ? PLAIN : '#f8f8f8', 1);
       pen.drawImage(time, left + wide - time.width - 4, line);
     });
   };
@@ -2633,7 +2675,7 @@ export const mount = async (section) => {
       pen.drawImage(lettering(String(n + 1), mine ? PLAIN : MEDALS[n] || '#f8f8f8', 1), left + 5, line);
       drawFace(k, left + 28, y + row / 2 - 1);
       pen.drawImage(lettering(k.name, color, 1), left + 44, line);
-      const time = lettering(k.done ? timeText(k.done) : '-:--.-', color, 1);
+      const time = lettering(k.done ? timeText(k.done) : '-:--.--', color, 1);
       pen.drawImage(time, left + wide - time.width - 4, line);
     });
   };
@@ -2776,11 +2818,11 @@ export const mount = async (section) => {
       if (high) {
         const lines = name.split(' '), x = s.x + (w + 3 + s.w) / 2, y = s.y + s.h / 2 - 5 * lines.length - (best ? 6 : 0);
         lines.forEach((line, k) => write(line, x, y + k * 10, { color: PLAIN }));
-        if (best) write(timeText(best.time, 2), x, y + lines.length * 10 + 3, { color: RED });
+        if (best) write(timeText(best.time), x, y + lines.length * 10 + 3, { color: RED });
       } else {
         write(name, s.x + s.w / 2, s.y + s.h - 14, { color: PLAIN });
         if (best) { // your best time, on a tag in the corner
-          const time = lettering(timeText(best.time, 2), RED, 1), wide = time.width + 5;
+          const time = lettering(timeText(best.time), RED, 1), wide = time.width + 5;
           pen.fillStyle = '#180c1c'; pen.fillRect(s.x + s.w - 4 - wide, s.y + 3, wide + 1, 13);
           pen.fillStyle = '#f0e8e0'; pen.fillRect(s.x + s.w - 3 - wide, s.y + 3, wide, 12);
           pen.drawImage(time, s.x + s.w - wide, s.y + 9 - (time.height >> 1));
@@ -2898,7 +2940,7 @@ export const mount = async (section) => {
   };
   // ---- Best times, and "ready to race?" ----
   const nameOf = (list, file) => list.find((k) => k.file === file)?.name || '';
-  const lapText = (t) => (t < 100 ? t.toFixed(2) : timeText(t, 1));
+  const lapText = (t) => t.toFixed(2);
   const panel = (x, y, w, h) => { pen.fillStyle = 'rgb(24 12 28 / 0.62)'; pen.fillRect(x, y, w, h); };
   // A kart in the middle of a space, at half size, or a quarter
   const drawKartIn = (cow, kart, x, y, zoom, frame = 13) => { const s = { y: 0, h: 300 }; drawKart(cow, kart, frame, x, y + Math.round((kartFoot(cow, [kart], s) - boxMiddle(s)) * zoom * 2), zoom); };
@@ -2913,7 +2955,7 @@ export const mount = async (section) => {
       const text = (words, x, y, color) => pen.drawImage(lettering(words, color, 1), Math.round(x), y), right = (words, x, y, color) => text(words, x - words.length * 6 - 1, y, color);
       right(String(n + 1), x + 15, y + Math.floor(h / 2) - 5, on ? PLAIN : MEDALS[n] || '#f8f8f8');
       if (!r) continue;
-      const laps = r.laps.map(lapText), total = lettering(timeText(r.time, 2), color, 1, 1);
+      const laps = r.laps.map(lapText), total = lettering(timeText(r.time), color, 1, 1);
       const splits = (from, gap, y) => laps.forEach((lap, k) => { // lap | lap | lap
         const at = from + k * (29 + gap);
         text(lap, at, y, dim);
@@ -2956,7 +2998,7 @@ export const mount = async (section) => {
     drawShadow(mid - (ghost ? 34 : 0), foot - 2, 24 * me.size);
     drawKart(me.file, mine.file, spin % 32, mid - (ghost ? 34 : 0), foot, 1);
     if (ghost) { pen.globalAlpha = 0.55; drawKart(ghost.row.cow, ghost.row.kart, spin % 32, mid + 34, foot, 1); pen.globalAlpha = 1; }
-    if (ghost) { write('YOU', mid - 34, foot + 11, { color: '#f8d838' }); write('GHOST', mid + 34, foot + 11, { color: '#f8d838' }); write(timeText(ghost.row.time, 2), mid + 34, foot + 23); }
+    if (ghost) { write('YOU', mid - 34, foot + 11, { color: '#f8d838' }); write('GHOST', mid + 34, foot + 11, { color: '#f8d838' }); write(timeText(ghost.row.time), mid + 34, foot + 23); }
     else { write(saved.name || me.name, mid, foot + 11, { color: '#f8d838' }); write(mine.name, mid, foot + 23); }
   };
   const drawRoom = () => {
@@ -3002,7 +3044,7 @@ export const mount = async (section) => {
     pen.fillStyle = 'rgb(24 12 28 / 0.6)'; pen.fillRect(0, 0, W, H);
     box({ x: Math.round(W / 2) - 90, y, w: 180, h: 100 }, false);
     const r = asked === 'delete' && bestTimes(TRACKS[picks.track].id)[chosen];
-    const [question, ...lines] = asked === 'leaving' ? ['LEAVE THE ROOM?', 'ARE YOU SURE YOU WANT', 'TO LEAVE THE ROOM?'] : r ? ['DELETE THIS GHOST?', `${(r.name || nameOf(RACERS, r.cow))} ${timeText(r.time, 2)}`, 'THE TIME STAYS ON THE LIST'] : ['RESET ALL GAME DATA?', 'YOUR TIMES, GHOSTS AND', 'TROPHIES WILL BE GONE'];
+    const [question, ...lines] = asked === 'leaving' ? ['LEAVE THE ROOM?', 'ARE YOU SURE YOU WANT', 'TO LEAVE THE ROOM?'] : r ? ['DELETE THIS GHOST?', `${(r.name || nameOf(RACERS, r.cow))} ${timeText(r.time)}`, 'THE TIME WILL BE GONE TOO'] : ['RESET ALL GAME DATA?', 'YOUR TIMES, GHOSTS AND', 'TROPHIES WILL BE GONE'];
     write(question, W / 2, y + 12, { color: RED });
     lines.forEach((line, k) => write(line, W / 2, y + 29 + k * 14, { color: PLAIN }));
   };
@@ -3288,6 +3330,7 @@ export const mount = async (section) => {
   let running = false, last = 0, dirty = true;
   const loop = (now) => {
     if (!running) return;
+    requestAnimationFrame(loop); // (first, so nothing that goes wrong below can stop the game for good)
     const passed = inStep(clamp((now - last) / 1000, 0, 0.1));
     last = now;
     if (calm && front()) clock += passed;
@@ -3297,7 +3340,6 @@ export const mount = async (section) => {
     }
     hum();
     draw();
-    requestAnimationFrame(loop);
   };
   new ResizeObserver(() => { measure(); if (running) draw(); }).observe(section);
   // Behind the first screens: everyone already out on the track, driving themselves
@@ -3308,6 +3350,8 @@ export const mount = async (section) => {
     camera.angle = you.angle + Math.PI;
   };
   const reset = () => { restage(); enter('title'); update(0.001); };
+  tidy();
+  addEventListener('storage', (e) => { if (e.key?.startsWith('beefkart') && mode !== 'delete') { reread(); chosen = Math.max(0, Math.min(chosen, bestTimes(TRACKS[picks.track].id).length - 1)); } });
   useTrack(TRACKS[0].id);
   reset();
   return {

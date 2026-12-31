@@ -637,7 +637,11 @@ const ITEMS = {
   sauces2: three(sauce(C.red, C.yellow), 0.86, [[-5.4, 2, 2], [5.4, -2, 0]]),
   patties: three(patty(), 0.58, [[0, 5, 6], [-5.6, -3, 0], [5.6, -3, 0]]),
   sauces: three(sauce(C.red, C.yellow), 0.74, [[0, 4, 4], [-6.6, -2, 0], [6.6, -2, 0]]),
-  goldsauce: [...sauce(C.gold, C.white).slice(0, 2), tube([0, 0, 15.6], [0, 0, 20.6], 3, C.red, 1.8), ...[[-9, 17], [9, 8]].flatMap(([x, z]) => [tube([x - 2.6, -3, z], [x + 2.6, -3, z], 0.7, C.white), tube([x, -3, z - 2.6], [x, -3, z + 2.6], 0.7, C.white)])],
+  goldsauce: [ // the same bottle, as gaudy as it gets: polished gold, a big ruby on the front and a ruby spout
+    tube([0, 0, 0], [0, 0, 1.8], 6.4, C.gold), tube([0, 0, 1.6], [0, 0, 11.6], 5.5, (p) => (p[1] < 0 && Math.abs(p[0] + 3.6) < 0.7 && p[2] > 3 ? C.white : C.gold)), tube([0, 0, 11.6], [0, 0, 15.6], 5.5, C.gold, 2.3),
+    ball([0.8, -4.6, 6.6], [3.6, 1.8, 4], C.trunk), ball([0.8, -5.8, 6.6], [2.6, 1.6, 3], C.red), ball([0.2, -7.3, 7.8], [0.8, 0.6, 0.8], C.white),
+    tube([0, 0, 15.2], [0, 0, 16.8], 3.5, C.gold), tube([0, 0, 16.6], [0, 0, 17.8], 2.6, C.gold), tube([0, 0, 17], [0, 0, 21], 2.9, C.red, 1.5), ball([-1, -2.6, 18.6], [0.7, 0.6, 1], C.white),
+  ],
 };
 
 // ---- Flat pictures: letters ----
