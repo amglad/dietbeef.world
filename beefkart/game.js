@@ -6,11 +6,11 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=90';
-import { createSound } from './sound.js?v=90';
-import { KEYPAD, join, newRoom } from './online.js?v=90';
-import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, paintPads, putBack, randomFrom, turnTo } from './tracks.js?v=90';
-const VERSION = '?v=90'; // raise all seven (here, the four lines above, sound.js and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=91';
+import { createSound } from './sound.js?v=91';
+import { KEYPAD, join, newRoom } from './online.js?v=91';
+import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, paintPads, putBack, randomFrom, turnTo } from './tracks.js?v=91';
+const VERSION = '?v=91'; // raise all seven (here, the four lines above, sound.js and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -763,6 +763,7 @@ export const mount = async (section) => {
   // The first few have the CPU cows racing behind them
   const front = () => ['title', 'home', 'online', 'code', 'name', 'settings', 'reset'].includes(mode); // over the CPU cows' race
   let chosen = 0; // which of the best times is picked
+  let onTimes = false; // on the keyboard, on the best times page: the arrows are in the list, not on the buttons
   // Everything there is to know about a kart that hasn't moved yet. A ghost starts from this too, so
   // whatever the game looks at on a kart, a ghost has it
   const fresh = () => ({
@@ -1539,6 +1540,21 @@ export const mount = async (section) => {
     }), least = Math.min(...far);
     return least < Infinity ? far.indexOf(least) : -1;
   };
+  // The arrows (or Enter, move = 0) on the best times page. On a wide screen the times are left of the
+  // buttons, with BACK under them. On a tall one they're above all the buttons
+  const browse = (list, move) => {
+    const rows = rowsOnShow().length, find = (id) => list.findIndex((b) => b.id === id), high = tall();
+    const land = (n) => { if (n < 0) return; onTimes = false; choice = n; tap('move'); };
+    if (onTimes) {
+      if (!move || move === 1) land(find('ghost'));
+      else if (move === 2 && chosen === rows - 1) land(find(high ? 'solo' : 'back'));
+      else if (Math.abs(move) === 2 && chosen + Math.sign(move) >= 0) { chosen += Math.sign(move); tap('move'); }
+      return;
+    }
+    const here = list[choice].id, to = beside(list, move);
+    if (rows && (high ? move === -2 && to < 0 : move === -2 ? here === 'back' : move === -1 && to < 0 && here !== 'back')) { onTimes = true; if (move === -2) chosen = rows - 1; tap('move'); }
+    else land(to < 0 && !rows && Math.abs(move) === 1 ? find(here === 'back' ? 'solo' : 'back') : to); // (without any times there's just RACE SOLO and BACK)
+  };
   const reach = (list) => [...list.filter((b) => b.id !== 'back' && !b.off), ...list.filter((b) => b.id === 'back')]; // what the arrows go through, in order
   // On-screen buttons
   const layOut = () => {
@@ -1562,7 +1578,7 @@ export const mount = async (section) => {
   };
   const buttons = () => { // the same, with the yellow one marked
     const list = layOut(), over = !touch && !keyed && mouse && aim(mouse);
-    const hot = keyed ? (MENUS.includes(mode) ? list.find((b) => b.id === focus) : options() || (PAGES.includes(mode) && mode !== 'code' && mode !== 'name') ? reach(list)[choice] : null) : over && list.find((b) => b.id === over.id);
+    const hot = keyed ? (MENUS.includes(mode) ? list.find((b) => b.id === focus) : options() || (PAGES.includes(mode) && mode !== 'code' && mode !== 'name' && !onTimes) ? reach(list)[choice] : null) : over && list.find((b) => b.id === over.id);
     if (hot) hot.on = true;
     return list;
   };
@@ -1597,6 +1613,7 @@ export const mount = async (section) => {
     }
     // Fetch the pictures this screen, or the next one, is about to need
     if (to === 'track') fetchSheet(TRACKS[picks.track]);
+    onTimes = false;
     if (to === 'records') { reread(); chosen = Math.max(0, Math.min(chosen, bestTimes(TRACKS[picks.track].id).length - 1)); }
     if (to === 'records') for (const row of bestTimes(TRACKS[picks.track].id)) pairing(row.cow, row.kart);
     if (to === 'cow' || to === 'kart') KARTS.forEach((k) => pairing(RACERS[picks.cow].file, k.file));
@@ -1826,7 +1843,7 @@ export const mount = async (section) => {
     const shown = takeOver();
     if (mode === 'title') { if (yes) goHome(); }
     else if (mode === 'loading' || (mode !== 'paused' && options() && !resultsUp())) return;
-    else if (!shown && (move || (yes && (MENUS.includes(mode) || reach(layOut()).filter((b) => b.id !== 'back').length !== 1))) && goesOn() && !(mode === 'records' && Math.abs(move) === 2 && rowsOnShow().length)) tap('move'); // nothing was yellow: the first press only shows where you are
+    else if (!shown && (move || (yes && (MENUS.includes(mode) || reach(layOut()).filter((b) => b.id !== 'back').length !== 1))) && goesOn()) tap('move'); // nothing was yellow: the first press only shows where you are
     else if (options()) {
       const count = mode === 'paused' ? buttons().length : options().length;
       if (move && count > 1) { choice = (choice + Math.sign(move) + count) % count; tap('move'); }
@@ -1834,12 +1851,12 @@ export const mount = async (section) => {
       else if (yes) pickOption(options()[choice]);
       else if (mode === 'paused' && (no || event.code === 'KeyP')) pickOption('RESUME');
     } else if (PAGES.includes(mode)) {
-      const list = reach(layOut()), rows = mode === 'records' ? rowsOnShow().length : 0;
-      if (yes) list[choice]?.act();
+      const list = reach(layOut());
+      if (mode === 'records' && (move || (yes && onTimes))) browse(list, move);
+      else if (yes) list[choice]?.act();
       else if (no || event.code === 'Backspace') leave();
-      else if (Math.abs(move) === 2 && rows) { chosen = (chosen + Math.sign(move) + rows) % rows; tap('move'); }
       else if (move && list.length > 1) {
-        const to = mode === 'home' || mode === 'records' ? (choice + Math.sign(move) + list.length) % list.length : beside(list, move); // (those two are one column)
+        const to = mode === 'home' ? (choice + Math.sign(move) + list.length) % list.length : beside(list, move); // (that one's a single column)
         if (to >= 0 && to !== choice) { choice = to; tap('move'); }
       }
     } else if (yes) { if (focus === 'back') back(); else if (!focus && !goesOn() && cursor !== picks[mode]) choose(cursor); else next(); }
@@ -2955,7 +2972,7 @@ export const mount = async (section) => {
     if (!list.length) { panel(x, top, w, h * 10); write('NO TIMES YET', x + w / 2, top + h * 5 - 5); }
     for (let n = 0; n < 10 && list.length; n++) {
       const r = list[n], y = top + n * h, on = n === chosen && r, color = on ? PLAIN : '#f8f8f8', dim = on ? SOFT : '#c0b4cc', line = y + (high ? Math.round(h / 2) - 9 : Math.floor(h / 2) - 5);
-      if (on) { pen.fillStyle = '#f8d838'; pen.fillRect(x, y, w, h - 1); } else panel(x, y, w, h - 1);
+      if (on) { pen.fillStyle = keyed && !onTimes ? '#d8b878' : '#f8d838'; pen.fillRect(x, y, w, h - 1); } else panel(x, y, w, h - 1); // (calmer while the arrows are on a button: only one thing's bright yellow)
       if (r && !on && n === hot) { pen.fillStyle = 'rgb(248 216 56 / 0.3)'; pen.fillRect(x, y, w, h - 1); }
       const text = (words, x, y, color) => pen.drawImage(lettering(words, color, 1), Math.round(x), y), right = (words, x, y, color) => text(words, x - words.length * 6 - 1, y, color);
       right(String(n + 1), x + 15, y + Math.floor(h / 2) - 5, on ? PLAIN : MEDALS[n] || '#f8f8f8');
@@ -3038,7 +3055,6 @@ export const mount = async (section) => {
   const drawName = () => {
     const high = tall(), pad = layOut().find((b) => b.id.startsWith('key')).y, w = LONGEST_NAME * 12 + 20, h = high ? 40 : 28, y = Math.round((26 + pad - h) / 2), blink = clock % 1 < 0.6 && naming.length < LONGEST_NAME ? '_' : ' ';
     write(nameFrom === 'settings' ? 'YOUR NAME' : "WHAT'S YOUR NAME?", W / 2, high ? 12 : 6, { size: 2, color: '#f8d838' });
-    if (nameFrom === 'join') write('THE ROOM CODE COMES NEXT', W / 2, y + h + 5);
     box({ x: Math.round((W - w) / 2), y, w, h }, false, true);
     pen.drawImage(lettering(naming + blink, PLAIN, 2), Math.round((W - w) / 2) + 10, y + (h >> 1) - 9);
   };
@@ -3387,7 +3403,7 @@ export const mount = async (section) => {
       dip, karts, picks, saved, settings, useItem, camera, go, begin, update, draw, offTrack, useTrack, enter, press, buttons, spots, pickOption,
       get track() { return track; }, get N() { return N; }, get boxes() { return boxes; }, get field() { return field; }, get spills() { return spills; }, get flying() { return flying; }, get order() { return order; }, get news() { return news; }, get you() { return you; }, get cup() { return cup; }, get record() { return record; }, get ghost() { return ghost; }, ghosts, haunt, shownAngle, get chosen() { return chosen; }, get size() { return [W, H]; }, get mode() { return mode; }, set mode(m) { mode = m; },
       get party() { return party; }, get crew() { return crew; }, get plan() { return plan; }, get online() { return online; }, get series() { return series; }, layOut, joinParty,
-      get cars() { return cars; }, goodSide, roadTime,
+      get cars() { return cars; }, get onTimes() { return onTimes; }, get choice() { return choice; }, goodSide, roadTime,
       storm, sound, hum, fetchSheet, sheets, stop() { running = false; },
     },
   };
