@@ -10,7 +10,7 @@ import { DurableObject } from 'cloudflare:workers';
 const SITES = ['https://dietbeef.world', 'https://www.dietbeef.world']; // the only pages that may use it
 const DIGITS = 4;          // in a room's code. Only numbers, so nobody mistakes it for a name, or a name for it
 const MOST = 8;            // players in a room, and cows to go around
-const KARTS = 6, TRACKS = 4, SPEEDS = 3;
+const KARTS = 6, TRACKS = 4, SPEEDS = 3, ITEMS = 13;
 const LONGEST = 2000;      // characters in a message
 const FASTEST = 40;        // messages a second from one player, before some are ignored
 const EMPTY = 10 * 60e3;   // how long an empty room is kept
@@ -21,7 +21,7 @@ const allowed = (site, env) => SITES.includes(site) || (env.LOCAL && /^http:\/\/
 export default {
   async fetch(request, env) {
     const url = new URL(request.url), site = request.headers.get('Origin');
-    if (url.pathname === '/') return new Response('The BEEFKART relay is running. (7)');
+    if (url.pathname === '/') return new Response('The BEEFKART relay is running. (8)');
     if (!allowed(site, env)) return new Response('Not from here', { status: 403 });
     const headers = { 'Access-Control-Allow-Origin': site, Vary: 'Origin' };
 
@@ -107,7 +107,7 @@ export class Room extends DurableObject {
       if (this.crew()[0].place !== place) return;
       const p = message.plan, plan = p && {
         count: number(p.count, 17) || 1, level: number(p.level, SPEEDS), race: number(p.race, 16),
-        cup: p.cup >= 0 ? number(p.cup, 20) : -1, ...Object.fromEntries(['points', 'won', 'wins'].map((list) => [list, Array.from({ length: MOST }, (_, n) => number(p[list]?.[n], 1000))])), stage: p.stage === 'scores' ? 'scores' : 'vote',
+        cup: p.cup >= 0 ? number(p.cup, 20) : -1, cpu: number(p.cpu ?? 1, 3), items: number(p.items, 3), set: number(p.set, 2 ** ITEMS), ...Object.fromEntries(['points', 'won', 'wins'].map((list) => [list, Array.from({ length: MOST }, (_, n) => number(p[list]?.[n], 1000))])), stage: p.stage === 'scores' ? 'scores' : 'vote',
       };
       await this.ctx.storage.put('plan', plan || null);
       for (const s of this.sockets()) s.serializeAttachment({ ...s.deserializeAttachment(), vote: -1 });
