@@ -1,7 +1,7 @@
 // ==== BEEFKART's sound: every instrument, effect and moo is made here, with no recordings ====
 // Works like a 16-bit console: short waves made up front, played back at different speeds,
 // through one shared echo. The songs themselves are in songs.js.
-import { SONGS, compile } from './songs.js?v=83'; // (raise this along with the others: see the top of game.js)
+import { SONGS, compile } from './songs.js?v=84'; // (raise this along with the others: see the top of game.js)
 
 const RATE = 32000, TAU = Math.PI * 2, LOW = 0.0001;
 const hz = (note) => 440 * 2 ** ((note - 69) / 12);
@@ -271,6 +271,12 @@ const EFFECTS = {
   locked: (p) => { for (const at of [0, 0.09, 0.18]) p.note(at, 'pulse', 100, 0.06, 0.45); p.tone(0.2, { f: 1700, to: 500, time: 0.5, vol: 0.16, wave: 'triangle' }); }, // and the cleaver whistling down
   cleaver: (p) => { p.drum(0, 'k', 1.2); p.noise(0, { f: 5200, to: 1800, time: 0.12, vol: 0.7 }); p.note(0.01, 'bell', 83, 0.5, 0.5); p.note(0.01, 'bell', 90, 0.4, 0.3); }, // shunk
   cleaverhit: (p) => { p.drum(0, 'm', 1.1); p.tone(0.05, { f: 900, to: 180, time: 0.5, vol: 0.24, wave: 'triangle', wave2: 14 }); },
+  // Traffic, and the pads in the tunnel
+  honk: (p) => { for (const [at, time] of [[0, 0.12], [0.18, 0.3]]) for (const f of [349, 440]) p.tone(at, { f, time, vol: 0.2, wave: 'sawtooth', low: 1700, a: 0.01 }); },
+  carhit: (p) => { p.drum(0, 'k', 1.3); p.drum(0, 'm', 1); p.noise(0, { f: 900, to: 200, time: 0.22, vol: 0.7 }); p.tone(0.04, { f: 330, to: 120, time: 0.35, vol: 0.24, wave: 'triangle' }); },
+  pad: (p) => { run(p, [76, 83, 88], 0.045, 'pulse', 0.34, 0.06); p.noise(0, { f: 700, to: 4200, time: 0.45, vol: 0.45, q: 0.7, a: 0.03 }); },
+  bog: (p) => p.tone(0, { f: 330, to: 90, time: 0.35, vol: 0.26, wave: 'sawtooth', low: 1100, wave2: 12 }),
+  swap: (p) => { p.note(0, 'pulse', 72, 0.05, 0.3); p.note(0.08, 'pulse', 79, 0.08, 0.3); },
   // Things that happen on the tracks
   thunder: (p) => { for (let n = 0; n < 4; n++) p.noise(0.08 + n * 0.3 + Math.random() * 0.1, { type: 'lowpass', f: 620 - n * 80, to: 110, time: 2 - n * 0.2, vol: 1.3 - n * 0.2, q: 0.6, a: 0.14 }); },
   rumbles: (p) => { for (let n = 0; n < 3; n++) p.noise(n * 0.3 + Math.random() * 0.1, { type: 'lowpass', f: 330, to: 100, time: 2, vol: 0.9 - n * 0.2, q: 0.6, a: 0.3 }); }, // far away
@@ -300,6 +306,7 @@ const EFFECTS = {
   warp: (p) => { p.tone(0, { f: 300, to: 1500, time: 0.3, vol: 0.14 }); p.note(0.2, 'bell', 91, 0.4, 0.3); },
 };
 const LEVELS = { // evens them out: how loud each one should be in the game
+  honk: 1.1, carhit: 0.9, pad: 2.1, bog: 1.3, swap: 1.9,
   bull: 0.65, bullhit: 0.8, drone: 1.9, aim: 2.9, locked: 2.2, cleaver: 1.1, cleaverhit: 1.1,
   saucer: 1.9, abduct: 2, spat: 2.2, tick: 6.84, move: 4.57, pick: 1.78, back: 2.88, nope: 1.19, on: 0.7, off: 0.76, erase: 1.05, start: 0.68, pause: 0.62, resume: 0.58, tally: 0.81, pop: 4.62, hop: 2.07, land: 1.58, charged: 1.58, boost: 1.52, bump: 1.62, crash: 1.78, putback: 0.63, box: 0.98, spin: 0.95, got: 1.7, milk: 1.05, milkhit: 1.19, patty: 3.8, pattyhit: 1.86, sauce: 1.84, lasso: 1.4, lassohit: 2.19, cowbell: 0.98, bellhit: 1.3, herd: 0.76, herdhit: 0.58, thunder: 2.09, rumbles: 2.24, powerdown: 0.64, shutter: 0.8, vent: 1.4, launch: 1.64, beef: 1.0, dinner: 0.63, reach: 1.57, served: 1.08, comet: 0.97, impact: 0.88, shower: 0.72, falling: 1.14, rescue: 1.9, warp: 1.23, count: 1.07, green: 1.38, lap: 0.73, final: 0.91, finish: 1.33, wrong: 1.16, record: 0.66, trophy: 0.66, smash: 1.6, squish: 1.6, splash: 1.6,
 };

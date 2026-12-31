@@ -500,6 +500,17 @@ const streetLamp = () => [
   tube([0, 0, 0], [0, 0, 6], 4.6, N8.roof), tube([0, 0, 4], [0, 0, 92], 1.9, N8.kerb), tube([-20, 0, 96], [20, 0, 96], 1.5, N8.kerb),
   ...[-1, 1].flatMap((m) => [ball([m * 20, 0, 93.6], [7, 4.4, 3], N8.kerb), ball([m * 20, 0, 91.4], [5.8, 3.6, 2.6], N8.lamp)]),
 ];
+// Ordinary cars, a good bit bigger than a kart. (Forward is +y, as for the karts)
+const car = (paint, taxi = false) => {
+  const body = (p) => (taxi && p[2] > 11 && p[2] < 14 && Math.abs(p[0]) > 12.6 ? (mod(p[1] + (p[2] > 12.5 ? 3 : 0), 6) < 3 ? C.ink : C.white) : paint);
+  const s = [block([0, 0, 10.5], [13.4, 27, 4.6], body), ball([0, 25, 10.5], [13.2, 4.4, 4.6], paint), ball([0, -25, 10.5], [13.2, 4.4, 4.6], paint), block([0, 13, 14.6], [12, 12, 1.4], paint), block([0, -19, 14.8], [12, 7, 1.4], paint), block([0, 0, 6], [13.8, 27.6, 1.4], C.dark)];
+  s.push(block([0, -3, 19.4], [10.6, 11.6, 4.8], (p, n) => (Math.abs(n[2]) > 0.6 || p[2] > 22.6 || (Math.abs(n[0]) > 0.6 && Math.abs(p[1] + 3) < 1.2) || Math.abs(Math.abs(n[0]) > 0.6 ? Math.abs(p[1] + 3) - 11 : Math.abs(p[0]) - 10) < 0.9 ? paint : C.glass)));
+  for (const x of [-12.4, 12.4]) for (const y of [-16, 16]) s.push(tube([x - 1.6, y, 5.4], [x + 1.6, y, 5.4], 5.4, (p) => (Math.hypot(p[1] - y, p[2] - 5.4) < 2.6 ? C.metal : C.tire)));
+  for (const m of [-1, 1]) s.push(ball([m * 9, 28.4, 11], [2.8, 1.8, 2.4], C.yellow), ball([m * 9, 29.4, 11], [1.7, 1.4, 1.5], C.white), ball([m * 9.4, -28.6, 11.4], [3, 1.5, 1.8], C.red));
+  s.push(block([0, 29, 8], [5, 0.8, 1.6], C.dark), block([0, -29, 8.6], [4, 0.8, 1.8], C.white));
+  if (taxi) s.push(block([0, -3, 26], [5, 2.4, 2], C.white));
+  return s;
+};
 const foodCart = () => [
   block([0, 0, 19], [22, 13, 10], (p, n) => (n[1] > 0.7 && inWord('BUNS', -p[0], 25.4 - p[2], 1.6) ? C.red : p[2] > 27 ? C.metal : C.yellow)), block([0, 0, 30], [24, 15, 1.4], C.metal),
   ...[-1, 1].map((m) => tube([m * 23, -4, 9], [m * 19, -4, 9], 9, (p) => (Math.hypot(p[1] + 4, p[2] - 9) < 4 ? C.red : C.tire))), tube([-16, -13, 24], [-16, -30, 26], 1.6, C.metal), tube([16, -13, 24], [16, -30, 26], 1.6, C.metal),
@@ -597,8 +608,10 @@ const cleaver = () => [
   block([-5, 0, 10], [13, 1.2, 9], (p) => (p[2] < 4.4 ? C.white : Math.hypot(p[0] + 14.4, p[2] - 15.4) < 1.5 ? C.dark : C.metal)), block([-5, 0, 18.6], [13, 1.7, 1], C.metal),
   tube([8, 0, 15.6], [12, 0, 15.6], 1.9, C.metal), tube([11.4, 0, 15.6], [25, 0, 14.8], 2.7, C.wood, 3.1), ball([25, 0, 14.8], [2.6, 3.1, 3.3], C.wood), ...[15, 20.6].map((x) => ball([x, -2.8, 15.3], [0.9, 0.7, 0.9], C.gold)),
 ];
-const drone = (beat) => [
-  ball([0, 0, 13], [13, 11, 7], C.red), tube([0, 0, 12], [0, 0, 14.4], 13.4, C.white), ball([0, -9, 11], [4.4, 4, 4.4], C.ink), ball([-1, -12.4, 12.4], [1.6, 1.2, 1.6], C.red), ...[-1, 1].flatMap((m) => [tube([m * 5, 0, 9], [m * 8.6, 0, 3], 1.3, C.dark), tube([m * 8.6, 0, 3], [m * 7.4, 0, -4], 1.3, C.dark), ball([m * 8.6, 0, 3], [1.9, 1.9, 1.9], C.metal), block([m * 7.4, 0, -4.4], [1.6, 3, 2.4], C.dark)]),
+const drone = (beat, open = false) => [
+  ball([0, 0, 13], [13, 11, 7], C.red), tube([0, 0, 12], [0, 0, 14.4], 13.4, C.white), ball([0, -9, 11], [4.4, 4, 4.4], C.ink), ball([-1, -12.4, 12.4], [1.6, 1.2, 1.6], C.red), 
+  // two claws: around the back of the blade, or let go
+  ...[-1, 1].flatMap((m) => { const o = open ? 5 : 0; return [tube([m * 6, 0, 9], [m * (10 + o), 0, 3], 1.7, C.metal), ball([m * (10 + o), 0, 3], [2.4, 2.4, 2.4], C.dark), ...[-2.4, 2.4].flatMap((y) => [tube([m * (10 + o), y, 3], [m * (9 + o * 1.5), y * 1.3, -4], 1.7, C.dark), tube([m * (9 + o * 1.5), y * 1.3, -4], [m * (6 + o * 1.6), y * 1.1, -7.6], 1.6, C.dark, 0.9)])]; }),
   ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].flatMap(([x, y], k) => { const a = (beat * 60 + k * 25) * D, c = Math.cos(a) * 11, z = Math.sin(a) * 11, at = [x * 23, y * 14, 19]; return [tube([x * 8, y * 6, 14], [at[0], at[1], 15], 2, C.dark), tube([at[0], at[1], 13], [at[0], at[1], 19], 2.6, C.metal), tube([at[0] - c, at[1] - z, 20], [at[0] + c, at[1] + z, 20], 1.3, C.white)]; }),
 ];
 const sauce = (color, label) => [tube([0, 0, 0], [0, 0, 12], 5.4, (p) => (Math.hypot(p[0] + 1.4, (p[2] - 6) * 0.8) < 3 && p[1] < 0 ? label : color)), tube([0, 0, 12], [0, 0, 16], 5.4, color, 2.4), tube([0, 0, 15.6], [0, 0, 20.6], 3, C.green, 1.8)];
@@ -609,13 +622,17 @@ const ITEMS = {
   sauce: sauce(C.red, C.yellow),
   lasso: [...Array.from({ length: 14 }, (_, k) => { const at = (j) => [Math.cos(j * TAU / 14) * 8, -1, 11 + Math.sin(j * TAU / 14) * 7.4]; return tube(at(k), at(k + 1), 2, k % 2 ? C.tan : C.straw); }), tube([-6, -2, 6], [-9, -2, 0.6], 2, C.tan), ball([5, -2, 16.4], [2.8, 2.8, 2.8], C.trunk)],
   bell: [tube([0, 0, 2.4], [0, 0, 14], 9, C.gold, 5.4), tube([0, 0, 1.4], [0, 0, 3.6], 9.8, C.gold), ball([0, 0, 14], [5.4, 5.4, 2.4], C.gold), ball([0, -1, 1], [2.6, 2.6, 2.4], C.trunk), block([0, 0, 18], [4.4, 1.6, 2.6], (p) => (Math.abs(p[0]) < 2.4 && p[2] < 19 ? C.dark : C.red))],
-  herd: scaled(raised([...cowHead({ coat: C.black, snout: C.grey, horns: 'bull', extra: 'ring' }), block([-5, 11, 47.4], [4, 1.2, 1.3], C.black, [0, 24]), block([5, 11, 47.4], [4, 1.2, 1.3], C.black, [0, -24])], -29), 0.6),
+  herd: [ // three heads, shoulder to shoulder, coming at you through the dust
+    ...[[ramp('#8c4426'), ramp('#d89878'), 0.56, [6.4, -9, 8.6]], [ramp('#c8a070'), ramp('#f0d0b0'), 0.56, [-6.4, -9, 8.6]], [ramp('#40384c'), ramp('#a098a8'), 0.7, [0, 5, -0.8]]].flatMap(([coat, snout, size, at]) => three([
+      ball([0, 0, 9], [6.6, 5, 7.4], coat), ball([0, 4, 4.4], [4.6, 4, 4], snout), ...[-1, 1].flatMap((m) => [tube([m * 5, 0, 13], [m * 9, 0, 14], 2.1, C.cream, 1.8), tube([m * 9, 0, 14], [m * 9.8, 0, 19], 1.8, C.cream, 0.6), ball([m * 2.8, 5, 10.6], [1.7, 1, 1.4], C.white), ball([m * 2.4, 5.8, 10.4], [0.9, 0.7, 1], C.ink), ball([m * 1.8, 7.8, 4.8], [0.8, 0.6, 0.9], C.ink)]),
+    ], size, [at])), ...[-1, 1].map((m) => ball([m * 8.6, 8, 2], [2.8, 2, 2], C.white)),
+  ],
   bull: three([ // face on: a heavy brow, wide horns, a gold ring, and steaming
     ball([0, 0, 22], [12, 10, 11], ramp('#a04424')), ball([0, 4, 31], [8, 6, 4], ramp('#5c2014')), ball([0, 9, 12], [8.4, 7, 7], C.pink), tube([-2.6, 16.4, 9], [2.6, 16.4, 9], 1.5, C.gold), tube([-2.6, 16.4, 9], [-2, 16.4, 5.6], 1.3, C.gold), tube([2.6, 16.4, 9], [2, 16.4, 5.6], 1.3, C.gold), tube([-2, 16.4, 5.4], [2, 16.4, 5.4], 1.3, C.gold),
     ...[-1, 1].flatMap((m) => [tube([m * 8, 0, 28], [m * 19, 1, 29], 4, C.cream, 3.4), tube([m * 19, 1, 29], [m * 22, 3, 40], 3.4, C.cream, 0.8), ball([m * 14.4, -1, 21.6], [5.4, 2, 3], ramp('#a04424')),
       ball([m * 5.2, 9, 23], [3.2, 2, 3], C.white), ball([m * 4.4, 10.8, 22.4], [1.5, 1, 1.8], C.ink), block([m * 5.4, 10, 26.4], [4.6, 2, 1.5], C.ink, [0, m * 24]), ball([m * 3.4, 15.4, 13], [1.5, 1, 1.7], C.ink), ball([m * 14, 14, 8], [4, 2, 2.6], C.white), ball([m * 18.6, 14, 6], [2.6, 2, 1.9], C.white)]),
   ], 0.54, [[0, 0, 0]]),
-  drone: [...three(drone(0), 0.36, [[0, 0, 12]]), ...three(cleaver(), 0.44, [[0, 0, 1.4]])],
+  drone: [...three(drone(0), 0.36, [[0, 0, 12.4]]), ...three(cleaver(), 0.44, [[0, 0, 1.4]])],
   patties2: three(patty(), 0.68, [[-3.6, 3, 5], [3.6, -3, 0]]),
   sauces2: three(sauce(C.red, C.yellow), 0.86, [[-5.4, 2, 2], [5.4, -2, 0]]),
   patties: three(patty(), 0.58, [[0, 5, 6], [-5.6, -3, 0], [5.6, -3, 0]]),
@@ -744,7 +761,7 @@ const stopwatch = () => [
 add('stopwatch', [{ shapes: stopwatch(), yaw: 0 }], { w: 34, h: 38, base: 2, pitch: 0 });
 for (const [name, shapes] of Object.entries(ITEMS)) add(`item-${name}`, [{ shapes, yaw: ['herd', 'bull'].includes(name) ? 180 : 0 }], { w: 26, h: 26, base: name.startsWith('patt') ? 7 : 3, pitch: name === 'patty' ? 48 : name.startsWith('patties') ? 40 : 10, sizes: ['milk', 'sauce'].includes(name) ? [1, 0.5] : [1] });
 add('bull', [...turns(bull(0), 16), ...turns(bull(1), 16)], { w: 80, h: 58, base: 12 });
-add('drone', [0, 1, 2].map((beat) => ({ shapes: drone(beat), yaw: 0 })), { w: 74, h: 48, base: 13, pitch: 6, sizes: [1, 0.5] });
+add('drone', [false, true].flatMap((open) => [0, 1, 2].map((beat) => ({ shapes: drone(beat, open), yaw: 0 }))), { w: 74, h: 50, base: 15, pitch: 6, sizes: [1, 0.5] });
 add('cleaver', [{ shapes: three(cleaver(), 1, [[5, 0, 0]]), yaw: 0 }], { w: 72, h: 30, base: 4, pitch: 4, sizes: [1, 0.5] });
 add('flying-patty', turns(patty(), 12), { w: 32, h: 26, base: 6, pitch: 32, sizes: [1, 0.5] }); // spinning like a frisbee
 // Trophies: a cup with horns for handles
@@ -806,6 +823,7 @@ HANDS.forEach((look, k) => add(`hand${k}`, [false, true].map((open) => ({ shapes
 onSheet = 'butcher';
 add('lamp', turns(streetLamp(), 8), { w: 60, h: 106, base: 4 });
 add('cart', turns(foodCart(), 16), { w: 70, h: 92, base: 14 });
+for (const [name, paint, taxi] of [['taxi', ramp('#f0b020'), true], ['car-blue', ramp('#3868c8')], ['car-white', ramp('#d8d4dc')], ['car-red', ramp('#b83038')]]) add(name, turns(car(paint, taxi), 16), { w: 92, h: 62, base: 18, pitch: 16, zoom: 1.4 });
 add('beef', turns(beefSide(), 8), { w: 48, h: 142, base: 4 });
 add('raincow', turns(umbrellaCow(), 16), { w: 72, h: 100, base: 12 });
 onSheet = 'milkyway';
