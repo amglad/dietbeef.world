@@ -627,7 +627,10 @@ const ITEMS = {
   patty: patty(),
   sauce: sauce(),
   lasso: [...Array.from({ length: 14 }, (_, k) => { const at = (j) => [Math.cos(j * TAU / 14) * 8, -1, 11 + Math.sin(j * TAU / 14) * 7.4]; return tube(at(k), at(k + 1), 2, k % 2 ? C.tan : C.straw); }), tube([-6, -2, 6], [-9, -2, 0.6], 2, C.tan), ball([5, -2, 16.4], [2.8, 2.8, 2.8], C.trunk)],
-  bell: [tube([0, 0, 2.4], [0, 0, 14], 9, C.gold, 5.4), tube([0, 0, 1.4], [0, 0, 3.6], 9.8, C.gold), ball([0, 0, 14], [5.4, 5.4, 2.4], C.gold), ball([0, -1, 1], [2.6, 2.6, 2.4], C.trunk), block([0, 0, 18], [4.4, 1.6, 2.6], (p) => (Math.abs(p[0]) < 2.4 && p[2] < 19 ? C.dark : C.red))],
+  bell: (() => { // all gold, polished: a bright streak down one side, a paler rim
+    const gold = ramp('#f8c020'), pale = ramp('#ffe070'), deep = ramp('#c88410'), streak = (p) => { const wide = 9 - (p[2] - 2.4) * 0.31, m = p[0] / wide; return p[1] < 0 && m > -0.62 && m < -0.34 && p[2] > 4.6 ? C.white : gold; };
+    return [tube([0, 0, 2.4], [0, 0, 14], 9, streak, 5.4), tube([0, 0, 1.4], [0, 0, 3.6], 9.8, pale), ball([0, 0, 14], [5.4, 5.4, 2.4], gold), ball([0, -1, 1], [2.6, 2.6, 2.4], deep), block([0, 0, 18], [4.4, 1.6, 2.6], (p) => (Math.abs(p[0]) < 2.4 && p[2] < 19 ? C.dark : pale))];
+  })(),
   herd: [ // three heads, shoulder to shoulder, coming at you through the dust
     ...[[ramp('#8c4426'), ramp('#d89878'), 0.56, [6.4, -9, 8.6]], [ramp('#c8a070'), ramp('#f0d0b0'), 0.56, [-6.4, -9, 8.6]], [ramp('#40384c'), ramp('#a098a8'), 0.7, [0, 5, -0.8]]].flatMap(([coat, snout, size, at]) => three([
       ball([0, 0, 9], [6.6, 5, 7.4], coat), ball([0, 4, 4.4], [4.6, 4, 4], snout), ...[-1, 1].flatMap((m) => [tube([m * 5, 0, 13], [m * 9, 0, 14], 2.1, C.cream, 1.8), tube([m * 9, 0, 14], [m * 9.8, 0, 19], 1.8, C.cream, 0.6), ball([m * 2.8, 5, 10.6], [1.7, 1, 1.4], C.white), ball([m * 2.4, 5.8, 10.4], [0.9, 0.7, 1], C.ink), ball([m * 1.8, 7.8, 4.8], [0.8, 0.6, 0.9], C.ink)]),

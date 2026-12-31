@@ -1,7 +1,7 @@
 // ==== BEEFKART's sound: every instrument, effect and moo is made here, with no recordings ====
 // Works like a 16-bit console: short waves made up front, played back at different speeds,
 // through one shared echo. The songs themselves are in songs.js.
-import { SONGS, compile } from './songs.js?v=94'; // (raise this along with the others: see the top of game.js)
+import { SONGS, compile } from './songs.js?v=95'; // (raise this along with the others: see the top of game.js)
 
 const RATE = 32000, TAU = Math.PI * 2, LOW = 0.0001;
 const hz = (note) => 440 * 2 ** ((note - 69) / 12);
@@ -273,7 +273,7 @@ const EFFECTS = {
   cleaverhit: (p) => { p.drum(0, 'm', 1.1); p.tone(0.05, { f: 900, to: 180, time: 0.5, vol: 0.24, wave: 'triangle', wave2: 14 }); },
   gas: (p) => { for (const [at, f, to, time] of [[0, 150, 118, 0.16], [0.15, 126, 104, 0.12], [0.27, 138, 74, 0.5]]) { p.tone(at, { f, to, time, vol: 0.34, wave: 'sawtooth', low: 1000, wave2: 21 }); p.tone(at, { f: f * 2.02, to: to * 2.02, time, vol: 0.12, wave: 'square', low: 1300, wave2: 21 }); } }, // pbbbt
   stink: (p) => { p.tone(0, { f: 520, to: 250, time: 0.55, vol: 0.24, wave: 'triangle', wave2: 7 }); p.tone(0.05, { f: 390, to: 190, time: 0.55, vol: 0.16, wave: 'triangle', wave2: 8 }); }, // a queasy slide down
-  clang: (p) => { p.drum(0, 'b', 3.4); p.drum(0, 'k', 1); for (const [f, v, time] of [[294, 0.3, 0.4], [440, 0.24, 0.34], [634, 0.16, 0.26]]) p.tone(0.003, { f, to: f * 0.985, time, vol: v, wave: 'triangle' }); }, // KONK
+  clang: (p, n = 0) => { const soft = 0.8 ** n, low = n % 2 ? 0.92 : 1; p.drum(0, 'b', 3.4 * soft); if (!n) p.drum(0, 'k', 1); for (const [f, v, time] of [[294, 0.3, 0.4], [440, 0.24, 0.34], [634, 0.16, 0.26]]) p.tone(0.003, { f: f * low, to: f * low * 0.985, time, vol: v * soft, wave: 'triangle' }); }, // KONK (and konk, konk, softer each swing)
   clanghit: (p) => { p.drum(0, 'm', 1); p.tone(0.03, { f: 300, to: 760, time: 0.24, vol: 0.24, wave: 'triangle', wave2: 13 }); },
   clanged: (p) => { p.drum(0, 'k', 1); p.drum(0.02, 'b', 1.4); p.tone(0.02, { f: 760, to: 150, time: 0.35, vol: 0.24, wave: 'triangle' }); }, // whatever was coming at you, knocked out of the air
   // Traffic, and the pads in the tunnel

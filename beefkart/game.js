@@ -6,11 +6,11 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=94';
-import { createSound } from './sound.js?v=94';
-import { KEYPAD, join, newRoom } from './online.js?v=94';
-import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, paintPads, putBack, randomFrom, turnTo } from './tracks.js?v=94';
-const VERSION = '?v=94'; // raise all seven (here, the four lines above, sound.js and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=95';
+import { createSound } from './sound.js?v=95';
+import { KEYPAD, join, newRoom } from './online.js?v=95';
+import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, paintPads, putBack, randomFrom, turnTo } from './tracks.js?v=95';
+const VERSION = '?v=95'; // raise all seven (here, the four lines above, sound.js and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -71,6 +71,7 @@ const WARNING = 2;         // they flash this long before they swap
 // The gas cloud: how big, how many seconds it hangs there, and how long it troubles whoever drives in
 const GAS = 30, GAS_TIME = 10, WOOZY = 2.2;
 const CLANG = 85, CLANG_TIME = 0.35; // how far a cowbell's ring reaches, and how fast it gets there
+const SWING = 0.4, SWINGS = 4; // it swings from side to side, clanging at each end: seconds between, and how many clangs
 const HANG = 7.7;         // how far below it the cleaver hangs
 const HOVER = 40;          // how high it flies
 const RING = 17;          // how far out a triple item circles your kart
@@ -1012,7 +1013,9 @@ export const mount = async (section) => {
   // or blows away anything coming at them
   const ringOut = (c, dt) => {
     const { by } = c, own = !by.far, clear = (o) => { if (own) shout('clear', karts.indexOf(by), o.id); };
+    const clanged = Math.floor(c.age / SWING);
     c.age += dt; c.x = by.x; c.y = by.y; c.low = by.low; c.z = by.z; c.r = CLANG * Math.min(1, c.age / CLANG_TIME);
+    if (Math.floor(c.age / SWING) > clanged && c.age < SWING * SWINGS) hear('clang', by, 420, { n: Math.floor(c.age / SWING) });
     const caught = (o, more = 0) => Math.hypot(o.x - c.x, o.y - c.y) < c.r + more && level2(o, c);
     for (const k of field) if (k !== by && !k.far && k.up < 30 && caught(k)) spinOut(k, null, 'clanghit', by);
     for (const f of flying) if (f.life > 0 && !f.done && (f.by !== by || f.target === by) && caught(f)) {
@@ -1104,7 +1107,7 @@ export const mount = async (section) => {
     }
     clouds = clouds.filter((c) => c.age < GAS_TIME);
     for (const c of clangs) ringOut(c, dt);
-    clangs = clangs.filter((c) => c.age < 0.6);
+    clangs = clangs.filter((c) => c.age < SWING * SWINGS);
     for (const k of field) if (k.gassed > 0 && k !== you && Math.random() < dt * 14) bits.push({ x: k.x, y: k.y, up: 8 + Math.random() * 8, rise: 25, vx: k.vx * 0.8 + (Math.random() - 0.5) * 20, vy: k.vy * 0.8 + (Math.random() - 0.5) * 20, life: 0.5, size: 2.4, color: HURT.gas[Math.floor(Math.random() * 3)] });
     for (const f of flying) {
       f.life -= dt; f.age = (f.age || 0) + dt;
@@ -2628,9 +2631,9 @@ export const mount = async (section) => {
   };
   // A cowbell's rings, spreading over the ground
   const drawClang = (c, see) => {
-    for (const [behind, color, size] of [[0, '#180c1c', 4], [0, '#f8f8f8', 2.4], [16, '#f8d838', 2.4], [32, '#f8b020', 1.8]]) {
-      const r = CLANG * Math.min(1.15, c.age / CLANG_TIME) - behind;
-      if (r < 6 || c.age > 0.5) continue;
+    for (let n = 0; n < SWINGS; n++) for (const [behind, color, size] of [[0, '#180c1c', 4], [0, '#f8f8f8', 2.4], [16, '#f8d838', 2.4], [32, '#f8b020', 1.8]]) { // one set for each clang
+      const age = c.age - n * SWING, r = CLANG * Math.min(1.15, age / CLANG_TIME) - behind;
+      if (r < 6 || age > 0.42) continue;
       pen.fillStyle = color;
       for (let a = 0; a < TAU; a += 1.6 / r) {
         const [side, far] = see(c.x + Math.cos(a) * r, c.y + Math.sin(a) * r);
@@ -2661,6 +2664,19 @@ export const mount = async (section) => {
     const s = SPRITES[`item-${item}`].sizes[0], [sx, sy] = s.at[0];
     pen.drawImage(sheet, sx, sy, s.w, s.h, Math.round(x - s.w / 2), Math.round(y - s.h / 2), s.w, s.h);
   };
+  // Light sliding across the golden bell every so often
+  const shiny = document.createElement('canvas');
+  const drawShine = (x, y) => {
+    const s = SPRITES['item-bell'].sizes[0], [sx, sy] = s.at[0], at = clock * 40 % 90 - 12;
+    if (calm || at > s.w + 14) return;
+    shiny.width = s.w; shiny.height = s.h;
+    const on = shiny.getContext('2d');
+    on.drawImage(sheet, sx, sy, s.w, s.h, 0, 0, s.w, s.h);
+    on.globalCompositeOperation = 'source-in';
+    on.fillStyle = 'rgb(255 252 220 / 0.75)';
+    on.beginPath(); for (let row = 0; row < s.h; row++) on.rect(Math.round(at - row * 0.5 + 6), row, 4, 1); on.fill();
+    pen.drawImage(shiny, Math.round(x - s.w / 2), Math.round(y - s.h / 2));
+  };
   const slotPicture = () => (['patties', 'sauces'].includes(you.item) && you.left < 3 ? (you.left > 1 ? `${you.item}2` : PLAINER[you.item]) : you.item); // three of something, then two, then one
   // A few small flames behind the extra hot sauce, inside the item box: [middle, half its width, height, its own rhythm]
   const FLAMES = [[3, 3, 10, 0], [7, 2.5, 6, 2], [17, 2.5, 7, 4], [21, 3, 11, 1]];
@@ -2684,6 +2700,7 @@ export const mount = async (section) => {
     pen.fillStyle = '#5888c8'; pen.fillRect(x + 3, y + 3, 24, 24);
     if (item === 'goldsauce' && you.roll <= 0) drawFlicker(x + 3, y + 27);
     if (item) drawIcon(you.roll > 0 ? item : slotPicture(), x + 15, y + 15);
+    if (item === 'bell' && you.roll <= 0) drawShine(x + 15, y + 15);
     if (you.golden > 0) { const w = Math.ceil(24 * you.golden / GOLD_TIME); pen.fillStyle = '#180c1c'; pen.fillRect(x + 3, y + 23, 24, 4); pen.fillStyle = you.golden < 2 && Math.floor(you.golden * 8) % 2 ? '#f8f8f8' : '#f8b020'; pen.fillRect(x + 3, y + 24, w, 3); } // running out
   };
   const PUDDLE = [['#a8b8d0', 1], ['#f8f8f8', 0.88]];
@@ -3326,7 +3343,7 @@ export const mount = async (section) => {
     }
     for (const c of clangs) {
       const [side, far] = see(c.x, c.y);
-      if (far > 14) list.push({ far: far + 30, side, clang: c, on: c }, { far: far - 0.4, side, prop: { name: 'item-clang', frame: 0, scale: 0.6, lift: 27 + (calm ? 0 : Math.sin(c.age * 40) * 2), still: true }, on: c });
+      if (far > 14) list.push({ far: far + 30, side, clang: c, on: c }, { far: far - 0.4, side, prop: { name: 'item-clang', frame: 0, scale: 0.6 * Math.min(1, 0.4 + c.age * 7, (SWING * SWINGS - c.age) * 8), lift: 27 + (c.by.up || 0), still: true, swing: (calm ? 0.25 : 0.7) * Math.cos(c.age / SWING * Math.PI) }, on: c });
     }
     // A herd runs around whoever called it, brown and black-and-white cows in a checkerboard
     for (const k of field) if (k.herd > 0) for (const [front, wide, n] of [[20, -13, 0], [22, 12, 1], [2, -23, 2], [0, 23, 3], [-16, -15, 4], [-14, 17, 5]]) {
@@ -3365,7 +3382,12 @@ export const mount = async (section) => {
         else if (!prop.still && (prop.shadow || prop.lift)) drawShadow(x, y - 1, (prop.shadow || 6) * near);
         const frame = prop.turn === undefined ? prop.frame : ((Math.round(prop.turn / TAU * 16) % 16) + 16) % 16;
         if (prop.clear !== undefined) pen.globalAlpha = Math.max(0, prop.clear);
+        if (prop.swing) { // hanging from its top
+          const s = SPRITES[prop.name].sizes[0], top = y - prop.lift * near - (s.h - s.base - 3) * near * prop.scale;
+          pen.save(); pen.translate(x, top); pen.rotate(prop.swing); pen.translate(-x, -top);
+        }
         drawSprite(prop.name, frame, x, y, near * prop.scale, prop.lift * near);
+        if (prop.swing) pen.restore();
         pen.globalAlpha = 1;
         if (prop.arm) { // the rest of the arm, up and out of sight
           const s = SPRITES[prop.name].sizes[0], [sx, sy] = s.at[frame], z = near * prop.scale, top = Math.round(y - (s.h - s.base) * z - prop.lift * near), w = Math.round(s.w * z);
