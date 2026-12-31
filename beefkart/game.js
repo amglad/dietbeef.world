@@ -6,11 +6,11 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=80';
-import { createSound } from './sound.js?v=80';
-import { KEYPAD, join, newRoom } from './online.js?v=80';
-import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, putBack, randomFrom, turnTo } from './tracks.js?v=80';
-const VERSION = '?v=80'; // raise all seven (here, the four lines above, sound.js and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=81';
+import { createSound } from './sound.js?v=81';
+import { KEYPAD, join, newRoom } from './online.js?v=81';
+import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, putBack, randomFrom, turnTo } from './tracks.js?v=81';
+const VERSION = '?v=81'; // raise all seven (here, the four lines above, sound.js and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -35,25 +35,30 @@ const LAPS = 3;
 const COUNTS = [1, 2, 4, 8, 12, 16]; // how many races a quick race can be
 // Items. Each row is a place in the race, first to last: how likely each item is
 // there. Leaders get things to defend with, the back of the pack gets the big stuff.
-const ITEM_NAMES = ['milk', 'patty', 'sauce', 'lasso', 'bell', 'herd'];
+const ITEM_NAMES = ['milk', 'patty', 'sauce', 'lasso', 'bell', 'herd', 'patties', 'sauces', 'goldsauce'];
+const PLAINER = { patties: 'patty', sauces: 'sauce', goldsauce: 'sauce' }; // what one of these does, each time it's used
 const ODDS = [
-  [75, 25, 0, 0, 0, 0],
-  [45, 40, 15, 0, 0, 0],
-  [25, 35, 25, 15, 0, 0],
-  [10, 25, 35, 30, 0, 0],
-  [0, 15, 40, 35, 10, 0],
-  [0, 5, 35, 30, 25, 5],
-  [0, 0, 25, 20, 35, 20],
-  [0, 0, 15, 10, 40, 35],
+  [75, 25, 0, 0, 0, 0, 0, 0, 0],
+  [45, 35, 15, 0, 0, 0, 5, 0, 0],
+  [25, 25, 20, 15, 0, 0, 12, 3, 0],
+  [10, 15, 20, 25, 0, 0, 18, 12, 0],
+  [0, 8, 20, 25, 10, 0, 17, 17, 3],
+  [0, 3, 12, 22, 20, 5, 10, 20, 8],
+  [0, 0, 5, 13, 28, 18, 3, 18, 15],
+  [0, 0, 0, 5, 32, 30, 0, 13, 20],
 ];
 const SPIN = 1.1;          // seconds a cow spins out for
-const ROPED = 3;           // seconds whoever threw a lasso can drive straight through the cow it caught
+const SHAKEN = 1.4;        // seconds more that nothing can hurt it, while it flickers
+const PASSING = SPIN + SHAKEN; // seconds everyone can drive straight through a cow that's been hit
+const ROPED = 3;           // the same, for whoever threw the lasso that caught it
 // Off the edge in space: seconds spent falling, then being lowered back by a UFO
 const FALL_TIME = 0.8, RESCUE_TIME = 1.3;
 const POINTS = [10, 8, 6, 5, 4, 3, 2, 1]; // for each place in a grand prix race
 const CUPS = [{ name: 'PRIME CUP', tracks: [0, 1, 2, 3] }]; // each cup's tracks, by their place in TRACKS (add new ones at the end)
 const VENT = 3.6, VENT_ON = 1.3; // steam vents: seconds between blasts, and how long each lasts
 const BELL_TIME = 7, HERD_TIME = 3.2, SAUCE_TIME = 1.7;
+const GOLD_TIME = 7;      // seconds of golden hot sauce, from the first squirt
+const RING = 17;          // how far out a triple item circles your kart
 
 // ---- The camera ----
 let EYE = 34;              // height above the ground
@@ -370,7 +375,7 @@ export const mount = async (section) => {
       sound.hold(`engine ${k.cow}`, k.fall || k.grab || k.herd > 0 || vol < 0.05 ? 0 : 0.34 * vol, (mode === 'ready' ? 0.62 : 0.62 + Math.abs(speedOf(k)) / topSpeed * 1.35 + (k.boost > 0 ? 0.3 : 0)) * PURR[k.kart], pan);
     }
     sound.hold('skid', rolling && you.drift ? (you.charge > 0.9 ? 0.46 : 0.4) * Math.min(1, 0.4 + fast) : 0, 0.92 + 0.16 * Math.max(0, 1 - (you.charge || 0) * 5) + Math.min(1, you.charge || 0) * 0.16); // (it bites, settles, then climbs until the boost is ready)
-    sound.hold('dirt', rolling && !you.onRoad && fast > 0.12 ? 0.5 * Math.min(1, fast * 1.6) : 0, 0.7 + fast * 0.7);
+    sound.hold('dirt', rolling && !you.onRoad && !you.bell && fast > 0.12 ? 0.5 * Math.min(1, fast * 1.6) : 0, 0.7 + fast * 0.7);
     sound.hold('rain', track.blackout ? 0.2 * storm.rain * (1 - Math.max(storm.inside, storm.under) * 0.8) : 0);
     sound.hold('freezer', track.blackout ? storm.inside * 0.16 : 0);
     sound.hold('beam', you.rescue > 0 ? 0.2 : 0, 0.7 + 0.8 * you.rescue / RESCUE_TIME); // (sinks as it lowers you)
@@ -398,7 +403,7 @@ export const mount = async (section) => {
   const fine = () => (track.size > 4095 ? 8 : 16);
   let tape = []; // the run being driven now
   let ghost = null; // the one being raced: its row, its tape, and the kart it's shown as
-  const shownAngle = (k) => k.angle + k.steer * 0.2 + k.drift * 0.32 + (k.spin > 0 ? (1 - (1 - k.spin / SPIN) ** 0.6) * TAU * 2 : 0) + (k.whirl || 0); // a kart turns its nose further than it really goes, for show
+  const shownAngle = (k) => k.angle + k.steer * 0.2 + k.drift * 0.32 + (k.spin > 0 && k.tumble === null ? (1 - (1 - k.spin / SPIN) ** 0.6) * TAU * 2 : 0) + (k.whirl || 0); // a kart turns its nose further than it really goes, for show
   const film = () => {
     for (let t; (t = tape.length / FRAME * TICK) <= raceTime && tape.length < LONGEST;) {
       const late = raceTime - t, x = clamp(Math.round((you.x - you.vx * late) * fine()), 0, 65535), y = clamp(Math.round((you.y - you.vy * late) * fine()), 0, 65535);
@@ -558,7 +563,7 @@ export const mount = async (section) => {
     if (raceTime - told < 0.05 || online.drowsy) return;
     told = raceTime;
     const r = (v, to = 10) => Math.round(v * to) / to;
-    const all = field.filter((k) => !k.far).map((k) => [karts.indexOf(k), r(raceTime, 1000), r(k.x), r(k.y), r(k.vx), r(k.vy), r(k.angle, 1000), r(k.turned || 0, 100), r(k.steer, 100), k.drift, r(k.charge || 0), r(k.up), r(k.rise), k.boost > 0 ? 1 : 0, k.at, r(k.done, 1000), r(k.fall, 100), r(k.rescue, 100), r(k.safe), r(k.spin, 100), r(k.bell), r(k.herd), r(k.grab, 100), k.via ?? -1]);
+    const all = field.filter((k) => !k.far).map((k) => [karts.indexOf(k), r(raceTime, 1000), r(k.x), r(k.y), r(k.vx), r(k.vy), r(k.angle, 1000), r(k.turned || 0, 100), r(k.steer, 100), k.drift, r(k.charge || 0), r(k.up), r(k.rise), k.boost > 0 ? 1 : 0, k.at, r(k.done, 1000), r(k.fall, 100), r(k.rescue, 100), r(k.safe), r(k.spin, 100), r(k.bell), r(k.herd), r(k.grab, 100), k.via ?? -1, ringOf(k)]);
     party.send([...all, ...online.news.splice(0, 5)]); // (a few at a time, if there's ever a lot)
   };
   // Things that happen once go along with that: an item used, a hit, a box broken
@@ -568,12 +573,13 @@ export const mount = async (section) => {
     if (!k?.far) return;
     const drop = (id) => { if (!id) return; spills = spills.filter((s) => s.id !== id); flying = flying.filter((f) => f.id !== id); };
     if (what === 'use') { const [item, time, x, y, angle, target, id] = more; launch(k, ITEM_NAMES[item], { x, y, cos: Math.cos(angle), sin: Math.sin(angle), target: karts[target] || null, id, late: clamp(raceTime - time, 0, 0.5) }); }
-    else if (what === 'hit') { const [hit, by, id] = more; drop(id); hurt(k, null, hit, karts[by] || null); }
+    else if (what === 'hit') { const [hit, by, id, toward] = more; drop(id); hurt(k, null, hit, karts[by] || null, toward ?? null); }
     else if (what === 'clear') drop(more[0]);
+    else if (what === 'spent') { const o = karts[more[0]]; if (o && !o.far && o.item === 'patties') spend(o); }
     else if (what === 'box' && boxes[more[0]]) crack(boxes[more[0]], k);
     else if (what === 'knock') { const d = track.drops?.[more[0]]; if (d && !d.gone) knock(d, k); }
   };
-  const listen = ([n, time, x, y, vx, vy, angle, turned, steer, drift, charge, up, rise, boost, at, done, fall, rescue, safe, spin, bell, herd, grab, via]) => { // where someone else's is
+  const listen = ([n, time, x, y, vx, vy, angle, turned, steer, drift, charge, up, rise, boost, at, done, fall, rescue, safe, spin, bell, herd, grab, via, ring = 0]) => { // where someone else's is
     const k = karts[n];
     if (!k || !field.includes(k) || (k.heard && time <= k.heard.time)) return;
     if (k === you) { if (online.drowsy) Object.assign(you, { x, y, vx, vy, angle, at, up, rise, done, via: via < 0 ? null : via }); return; } // (somebody drove yours while you were away)
@@ -583,7 +589,7 @@ export const mount = async (section) => {
     if (fall && !k.fall) { hear('falling', k); speak(k, 'fall'); k.pit = holeAt(x, y); }
     if (grab && !k.grab) { hear('abduct', k, 700); speak(k, 'fall', { delay: 0.1 }); }
     if (!grab) Object.assign(k, { whirl: 0, shrink: 1 });
-    Object.assign(k, { steer, drift, charge, at, boost: boost ? 0.25 : 0, done, fall, rescue, safe, spin, bell, herd, grab, via: via < 0 ? null : via });
+    Object.assign(k, { steer, drift, charge, at, boost: boost ? 0.25 : 0, done, fall, rescue, safe, spin, bell, herd, grab, via: via < 0 ? null : via, ring });
     // It isn't quite where we'd guessed: start from there, and slide over to the right place
     const now = guess(k), gap = Math.hypot(was.x - now.x, was.y - now.y);
     k.off = gap > 120 ? { x: 0, y: 0, angle: 0 } : { x: was.x - now.x, y: was.y - now.y, angle: turnTo(was.angle - now.angle) };
@@ -654,7 +660,7 @@ export const mount = async (section) => {
         steer: 0, up: 0, rise: 0, drift: 0, charge: 0, boost: 0, held: false, turned: 0, stuck: 0,
         at: -4 - place * 4, done: 0, lap: 1, popped: 9,
         via: null, asked: 0, bumped: -9,
-        item: null, roll: 0, wait: 0, spin: 0, safe: 0, bell: 0, herd: 0, fall: 0, rescue: 0, grab: 0, roped: null, whirl: 0, shrink: 1, slick: 0, laps: [], lane: side, wander: place * 1.7,
+        item: null, left: 0, golden: 0, roll: 0, wait: 0, spin: 0, safe: 0, bell: 0, herd: 0, fall: 0, rescue: 0, grab: 0, through: new Map(), tumble: null, whirl: 0, shrink: 1, slick: 0, laps: [], lane: side, wander: place * 1.7,
       });
       settle(k, false);
     });
@@ -742,21 +748,36 @@ export const mount = async (section) => {
   const HURT = { milkhit: ['#f8f8f8', '#d8e8f8'], pattyhit: ['#7c4428', '#b84c3c', '#f8d838'], lassohit: ['#e6bc50', '#cc9458'] };
   const spinOut = (k, colors, hit = 'milkhit', by = null, thing = null) => { // (thing: what hit it, if that was thrown or spilled)
     if (k.far || tough(k) || k.safe > 0 || k.fall > 0 || k.grab > 0) return false; // (only its own device says a kart's been hit)
-    shout('hit', karts.indexOf(k), hit, karts.indexOf(by), thing?.id || 0);
-    hurt(k, colors, hit, by);
+    const toward = thrown(k, hit, by);
+    shout('hit', karts.indexOf(k), hit, karts.indexOf(by), thing?.id || 0, toward === null ? null : Math.round(toward * 100) / 100);
+    hurt(k, colors, hit, by, toward);
     return true;
   };
-  const hurt = (k, colors, hit, by) => {
+  // A patty sends a cow head over heels, the way it was going. A golden bell or a herd knocks it
+  // away from whoever hit it, and off to one side. (Anything else just spins it around: null)
+  const thrown = (k, hit, by) => {
+    if (hit === 'pattyhit') { k.vx *= 1.35; k.vy *= 1.35; return k.angle; } // (it rolls on a bit further, and loses its speed on the way: see drive)
+    if (!by || !['bellhit', 'herdhit'].includes(hit)) return null;
+    const cos = Math.cos(by.angle), sin = Math.sin(by.angle), dx = k.x - by.x, dy = k.y - by.y, d = Math.hypot(dx, dy) || 1;
+    const ahead = (dx * cos + dy * sin) / d, across = (dy * cos - dx * sin) / d;
+    const side = Math.abs(across) > 0.12 ? Math.sign(across) : -Math.sign(offTrack(k.x, k.y)) || 1; // (hit dead on: towards the middle of the road)
+    const push = (much) => { const a = ahead * 110, b = side * Math.max(80, Math.abs(across) * 190) * much; return [cos * a - sin * b, sin * a + cos * b]; };
+    const [x, y] = [1, 0.5, 0, -0.5].map(push).find(([x, y]) => stays(k, x * 0.6, y * 0.6)) || push(0); // (never over the edge, into space)
+    k.vx += x; k.vy += y;
+    return Math.atan2(y, x);
+  };
+  const stays = (k, dx, dy) => !track.fall || k.low || track.onRoad(k.x + k.vx * 0.27 + dx, k.y + k.vy * 0.27 + dy, -4);
+  const hurt = (k, colors, hit, by, tumble = null) => {
     colors ||= HURT[hit] || FIRE;
     hear(hit, k); speak(k, 'hurt', { delay: 0.08 });
     if (by && by !== k) speak(by, 'taunt', { delay: 0.55, least: k === you ? 0.6 : 0 }); // it enjoyed that
-    Object.assign(k, { spin: SPIN, safe: SPIN + 1.4, drift: 0, boost: 0, up: 0.01, rise: 50, vx: k.vx * 0.45, vy: k.vy * 0.45 });
+    Object.assign(k, { spin: SPIN, safe: PASSING, tumble, drift: 0, boost: 0, up: 0.01, rise: tumble === null ? 50 : 95, vx: k.vx * 0.45, vy: k.vy * 0.45 });
+    for (const o of field) if (o !== k) k.through.set(o, o === by && hit === 'lassohit' ? ROPED : PASSING); // nobody's held up by it
     for (let n = 0; n < 22; n++) {
       const a = Math.random() * TAU, fast = 20 + Math.random() * 60;
       bits.push({ x: k.x, y: k.y, up: 3, rise: 30 + Math.random() * 50, vx: k.vx * 0.6 + Math.cos(a) * fast, vy: k.vy * 0.6 + Math.sin(a) * fast, life: 0.4 + Math.random() * 0.4, size: 1.5 + Math.random() * 1.5, color: colors[n % colors.length] });
     }
     if (hit === 'lassohit' && by) { // the cow in front is yanked back, and the thrower pulled forward
-      k.roped = { by, time: ROPED };
       if (!by.far) { by.boost = 1.3; by.popped = 0; }
       sparks(by, 20);
     }
@@ -766,20 +787,34 @@ export const mount = async (section) => {
     let n = Math.random() * odds.reduce((a, b) => a + b);
     return ITEM_NAMES[odds.findIndex((chance) => (n -= chance) < 0)] || 'sauce';
   };
+  const hold = (k, item) => { k.item = item; k.left = ['patties', 'sauces'].includes(item) ? 3 : 1; k.golden = 0; };
+  const spend = (k) => { if (--k.left <= 0) { k.item = null; k.left = 0; } };
+  // Three of something circle the kart that has them: which, and how many are left. (Other people's
+  // devices send it as one number: 1 to 3 patties, 11 to 13 sauces)
+  const ringOf = (k) => (k.far ? k.ring || 0 : k.item === 'patties' ? k.left : k.item === 'sauces' ? 10 + k.left : 0);
+  const circling = (k) => {
+    const ring = ringOf(k), n = ring % 10;
+    return Array.from({ length: n }, (_, j) => { const a = beat * 3.6 + j * TAU / n, out = RING * k.size; return { x: k.x + Math.cos(a) * out, y: k.y + Math.sin(a) * out, name: ring > 10 ? 'sauce' : 'patty', on: k }; });
+  };
   const useItem = (k) => {
     if (!k.item || k.roll > 0 || k.spin > 0 || k.herd > 0 || k.fall > 0 || k.rescue > 0 || k.grab > 0) return;
     const { item } = k, cos = Math.cos(k.angle), sin = Math.sin(k.angle);
-    k.item = null;
+    if (item === 'goldsauce') { // as many squirts as you like, until it runs out
+      if (k.golden > 0 && k.boost > 0.85) return; // (not quite so fast)
+      k.golden ||= GOLD_TIME;
+    } else spend(k);
     const target = item === 'lasso' ? order[order.indexOf(k) - 1] || null : null, id = online ? ++online.made * 8 + party.place : 0;
     launch(k, item, { x: k.x, y: k.y, cos, sin, target, id });
     shout('use', karts.indexOf(k), ITEM_NAMES.indexOf(item), Math.round(raceTime * 1000) / 1000, Math.round(k.x), Math.round(k.y), Math.round(k.angle * 1000) / 1000, karts.indexOf(target), id);
   };
   const launch = (k, item, { x, y, cos, sin, target, id, late = 0 }) => { // (late: how long ago it really was, if someone else's device did it)
+    const squirt = item === 'goldsauce';
+    item = PLAINER[item] || item;
     hear(item === 'bell' ? 'cowbell' : item, k);
-    if (k === you && ['sauce', 'bell', 'herd'].includes(item)) speak(k, 'boost', { delay: 0.12 });
+    if (k === you && !squirt && ['sauce', 'bell', 'herd'].includes(item)) speak(k, 'boost', { delay: 0.12 });
     if (item === 'milk') spills.push({ id, x: x - cos * 20, y: y - sin * 20, r: 16, age: late, by: k, seed: Math.random() * 9, low: k.low, z: k.z });
     else if (item === 'patty') flying.push({ id, kind: 'patty', x: x + cos * (14 + topSpeed * 1.75 * late), y: y + sin * (14 + topSpeed * 1.75 * late), vx: cos * topSpeed * 1.75, vy: sin * topSpeed * 1.75, by: k, age: late, life: 2.6 - late, low: k.low, z: k.z });
-    else if (item === 'sauce') { k.boost = SAUCE_TIME; k.popped = 0; sparks(k, 26); }
+    else if (item === 'sauce') { k.boost = squirt ? 1 : SAUCE_TIME; k.popped = 0; sparks(k, 26); }
     else if (item === 'lasso') flying.push({ id, kind: 'lasso', x: k.x + cos * 10, y: k.y + sin * 10, by: k, target, vx: cos * 500, vy: sin * 500, life: 3, low: k.low, z: k.z });
     else if (item === 'bell') { k.bell = BELL_TIME; sparks(k, 20); }
     else if (item === 'herd') { k.herd = HERD_TIME; k.late = 0; k.drift = 0; k.boost = 0; sparks(k, 20); }
@@ -794,7 +829,12 @@ export const mount = async (section) => {
       for (const timer of ['spin', 'safe', 'bell']) k[timer] = Math.max(0, k[timer] - dt);
       if (k === you && k.roll > 0 && Math.floor(k.roll * 11) !== Math.floor((k.roll - dt) * 11)) hear(k.roll > dt ? 'spin' : 'got', you, 0, { n: Math.floor(k.roll * 11) });
       if (k.far) continue; // (its own device sees to the rest)
-      if (k.roll > 0 && (k.roll -= dt) <= 0) { k.item = deal(k); k.wait = (0.6 + Math.random() * 2.5) / level.engine; }
+      if (k.golden > 0 && (k.golden -= dt) <= 0) Object.assign(k, { item: null, left: 0, golden: 0 });
+      // Brushing against someone's circling patties hits you with one of them
+      for (const o of field) if (o !== k && ringOf(o) > 0 && ringOf(o) < 10 && Math.hypot(o.x - k.x, o.y - k.y) < 50 && level2(o, k) && k.up < 12 && circling(o).some((c) => Math.hypot(c.x - k.x, c.y - k.y) < 8 * k.size) && !phasing(o, k) && spinOut(k, null, 'pattyhit', o)) {
+        if (o.far) { o.ring--; shout('spent', karts.indexOf(k), karts.indexOf(o)); } else spend(o);
+      }
+      if (k.roll > 0 && (k.roll -= dt) <= 0) { hold(k, deal(k)); k.wait = (0.6 + Math.random() * 2.5) / level.engine; }
       for (const b of boxes) if (b.gone <= 0 && Math.hypot(b.x - k.x, b.y - k.y) < 9 + 7 * k.size && level2(b, k)) {
         crack(b, k);
         shout('box', karts.indexOf(k), boxes.indexOf(b));
@@ -838,6 +878,7 @@ export const mount = async (section) => {
   const plot = (k, dt) => {
     if (!k.item || k.roll > 0 || k.done) return;
     k.wait -= dt;
+    const kind = PLAINER[k.item] || k.item;
     if (k.wait > 0) return;
     const cos = Math.cos(k.angle), sin = Math.sin(k.angle), place = order.indexOf(k);
     const near = (from, to, wide) => field.some((o) => { // is anyone this far ahead (or behind, if minus), in line?
@@ -845,8 +886,8 @@ export const mount = async (section) => {
       return o !== k && front > from && front < to && Math.abs(dy * cos - dx * sin) < wide;
     });
     const straight = [4, 12, 20, 28].every((j) => Math.abs(lineAt(k, j).bend) < 0.003), bored = k.wait < -9;
-    const ready = { milk: near(-150, -15, 30), patty: near(25, 260, 9), sauce: straight, lasso: place > 0 && (order[place - 1].at - k.at) * STEP < 700, bell: true, herd: true }[k.item];
-    if (ready || bored) useItem(k);
+    const ready = { milk: near(-150, -15, 30), patty: near(25, 260, 9), sauce: straight, lasso: place > 0 && (order[place - 1].at - k.at) * STEP < 700, bell: true, herd: true }[kind];
+    if (ready || bored) { useItem(k); if (k.item) k.wait = kind === 'patty' ? 0.7 : k.golden ? 0.8 : SAUCE_TIME; } // (a moment before the next, if there are more)
   };
   // Running with the herd: carried along the middle of the track
   const stampede = (k, dt) => {
@@ -929,11 +970,11 @@ export const mount = async (section) => {
     for (const s of track.slicks || []) if (k.up === 0 && !tough(k) && Math.hypot(k.x - s.x, k.y - s.y) < s.r + 3) { if (k === you && k.slick <= 0) hear('squish'); k.slick = 0.45; k.sauce = s.sauce; }
     let top = topSpeed * k.skill * (k.pace || 1) * (k.bell > 0 ? 1.16 : wet ? 0.28 : k.onRoad || k.up > 0 ? 1 : track.rough);
     k.popped = (k.popped ?? 9) + dt;
-    if (k.boost > 0) { k.boost -= dt; top = Math.max(top, topSpeed * (k.onRoad ? 1.22 : 0.9)); }
+    if (k.boost > 0) { k.boost -= dt; top = Math.max(top, topSpeed * (k.onRoad || k.bell > 0 ? 1.22 : 0.9)); }
 
     if (input.brake) ahead = Math.max(ahead - (ahead > 0 ? 430 : 160) * dt, -70);
     else if (input.gas) ahead += ahead < top ? Math.min(k.pickup * (k.boost > 0 ? 3 : 1) * (1.12 - ahead / top) * dt, top - ahead) : (top - ahead) * 2.6 * dt;
-    else ahead -= ahead * 0.8 * dt;
+    else ahead -= ahead * (k.spin > 0 && k.tumble !== null ? 1.7 : 0.8) * dt;
 
     // Hop; land with the button still held while steering, and the kart drifts
     if (input.hop && !k.held && k.up === 0) { k.rise = 62; k.up = 0.01; if (k === you) hear('hop'); }
@@ -943,12 +984,16 @@ export const mount = async (section) => {
       if (k.up <= 0) {
         if (k === you && k.rise < -90) hear('land'); // (from higher than a hop)
         k.up = 0;
+        if (k.spin > 0.45 && k.tumble !== null && k.onRoad) { // still tumbling: it bounces
+          k.up = 0.01; k.rise = 48; hear('land', k);
+          for (let n = 0; n < 10; n++) bits.push({ x: k.x, y: k.y, up: 1, rise: 20 + Math.random() * 30, vx: k.vx * 0.5 + (Math.random() - 0.5) * 80, vy: k.vy * 0.5 + (Math.random() - 0.5) * 80, life: 0.35 + Math.random() * 0.3, size: 1.6 + Math.random() * 2, color: track.dust[n % 3] });
+        }
         if (input.hop && Math.abs(input.steer) > 0.3 && ahead > topSpeed * 0.45) { k.drift = Math.sign(input.steer); k.charge = 0; }
       }
     }
     if (k.drift) {
       const before = k.charge;
-      k.charge += dt * (k.onRoad ? 1 : 0.3);
+      k.charge += dt * (k.onRoad || k.bell > 0 ? 1 : 0.3);
       if (before <= 0.9 && k.charge > 0.9) { sparks(k, 10); if (k === you) hear('charged'); } // fully charged: a pop of sparks says so
       if (!input.hop || ahead < topSpeed * 0.35) {
         if (!input.hop && k.charge > 0.9) { // a good long drift ends in a burst of speed
@@ -996,14 +1041,14 @@ export const mount = async (section) => {
       if (past > 0) bounce(k, 0, -Math.sign(k.y - track.short.y), Math.min(past, over));
     } else if (over > 0) bounce(k, Math.sign(off) * Math.sin(p.angle), -Math.sign(off) * Math.cos(p.angle), over);
   };
-  // A cow caught by a lasso comes back at whoever threw it, who goes straight through it instead
-  // of pushing it along: until they're past it, or for a while, and never ending inside each other
-  const phasing = (a, b) => a.roped?.by === b || b.roped?.by === a;
-  const unrope = (dt) => {
-    for (const k of field) if (k.roped) {
-      const { by } = k.roped, dx = by.x - k.x, dy = by.y - k.y, apart = Math.hypot(dx, dy) > 7.4 * (k.size + by.size) + 4;
-      k.roped.time -= dt;
-      if (apart && (k.roped.time <= 0 || dx * Math.cos(by.angle) + dy * Math.sin(by.angle) > 30)) k.roped = null;
+  // A cow that's been hit slows down right in front of whoever hit it. So everyone goes straight
+  // through it instead of pushing it along: until they're past it, or for a while, and never
+  // ending inside each other. ("through" is who can, and for how much longer)
+  const phasing = (a, b) => a.through.has(b) || b.through.has(a);
+  const letBy = (dt) => {
+    for (const k of field) for (const [by, time] of k.through) {
+      const dx = by.x - k.x, dy = by.y - k.y, apart = Math.hypot(dx, dy) > 7.4 * (k.size + by.size) + 4;
+      if (apart && (time <= dt || (k.spin <= 0 && dx * Math.cos(by.angle) + dy * Math.sin(by.angle) > 30))) k.through.delete(by); else k.through.set(by, time - dt);
     }
   };
   const collide = () => {
@@ -1030,18 +1075,29 @@ export const mount = async (section) => {
     for (let i = 0; i < field.length; i++) for (let j = i + 1; j < field.length; j++) {
       const a = field[i], b = field[j], dx = b.x - a.x, dy = b.y - a.y, room = 7.4 * (a.size + b.size), d = Math.hypot(dx, dy) || 1;
       if (d >= room || Math.abs(a.up - b.up) > 9 || a.fall || b.fall || a.rescue || b.rescue || a.grab || b.grab || phasing(a, b) || !level2(a, b)) continue;
-      if (tough(a) !== tough(b)) { const [by, k] = tough(a) ? [a, b] : [b, a]; spinOut(k, FIRE, by.herd > 0 ? 'herdhit' : 'bellhit', by); } // a golden bell or a herd bowls others over
+      if (tough(a) !== tough(b) || a.herd > 0 || b.herd > 0) { // a golden bell or a herd bowls others over, and carries on through
+        const [by, k] = tough(a) && !(tough(b) && b.herd > 0) ? [a, b] : [b, a];
+        if (!spinOut(k, FIRE, by.herd > 0 ? 'herdhit' : 'bellhit', by) && !k.far) k.through.set(by, 0.3); // (even if it can't be hurt just now)
+        continue;
+      }
       // Heavy cows shove light ones
-      const nx = dx / d, ny = dy / d, heavy = tough(a) === tough(b) ? a.weight / (a.weight + b.weight) : tough(a) ? 0.95 : 0.05, over = room - d;
+      const nx = dx / d, ny = dy / d, heavy = a.weight / (a.weight + b.weight), over = room - d;
       // (someone else's kart isn't ours to move: their own device does their half)
       if (!a.far) { a.x -= nx * over * (1 - heavy); a.y -= ny * over * (1 - heavy); }
       if (!b.far) { b.x += nx * over * heavy; b.y += ny * over * heavy; }
       const closing = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
       if (closing <= 0) continue;
       if (closing > 14) hear('bump', a === you || b === you ? you : a, 260);
-      const hit = closing * 1.5 + 12;
-      if (!a.far) { a.vx -= nx * hit * (1 - heavy); a.vy -= ny * hit * (1 - heavy); }
-      if (!b.far) { b.vx += nx * hit * heavy; b.vy += ny * hit * heavy; }
+      // Running into the back of someone knocks the two of you apart sideways, so you can get past
+      // instead of pushing them along in front of you
+      const [back, front] = a.vx * nx + a.vy * ny > -b.vx * nx - b.vy * ny ? [a, b] : [b, a], cos = Math.cos(back.angle), sin = Math.sin(back.angle);
+      const fx = front.x - back.x, fy = front.y - back.y, behind = Math.cos(front.angle - back.angle) > 0.5 && speedOf(back) > 60 ? clamp(((fx * cos + fy * sin) / d - 0.5) * 2, 0, 1) : 0;
+      const side = Math.sign(fy * cos - fx * sin) || 1, slip = behind * (30 + closing * 0.7) * side;
+      const hit = (closing * 1.5 + 12) * (1 - behind * 0.35);
+      for (const [k, part, way] of [[a, 1 - heavy, -1], [b, heavy, 1]]) if (!k.far) {
+        const m = slip * part * (k === front ? 1 : -1), give = !m || stays(k, -sin * m * 0.2, cos * m * 0.2) ? m : 0;
+        k.vx += nx * hit * part * way - sin * give; k.vy += ny * hit * part * way + cos * give;
+      }
     }
   };
 
@@ -1612,7 +1668,7 @@ export const mount = async (section) => {
     if (mode !== 'ready') {
       for (const k of field) if (k.far) follow(k, dt); else if (k.player && mode === 'race') { steerYou(); k.pace = 1; } else think(k, dt);
       for (const k of field) if (!k.far) drive(k, dt);
-      collide(); unrope(dt);
+      collide(); letBy(dt);
       moveItems(dt);
       abduct();
       // A blast of steam throws karts into the air
@@ -2250,11 +2306,13 @@ export const mount = async (section) => {
     pen.drawImage(sheet, sx, sy, s.w, s.h, Math.round(x - s.w / 2), Math.round(y - s.h / 2), s.w, s.h);
   };
   const drawSlot = () => { // what you're holding, top middle. It flickers through the items while choosing
-    const x = Math.round(W / 2) - 15, y = 6, item = you.roll > 0 ? ITEM_NAMES[Math.floor(you.roll * 14) % 6] : you.item;
+    const x = Math.round(W / 2) - 15, y = 6, item = you.roll > 0 ? ITEM_NAMES[Math.floor(you.roll * 14) % ITEM_NAMES.length] : you.item;
     pen.fillStyle = '#180c1c'; pen.fillRect(x + 1, y, 28, 30); pen.fillRect(x, y + 1, 30, 28);
     pen.fillStyle = you.item ? '#f8d838' : '#f0e8e0'; pen.fillRect(x + 1, y + 1, 28, 28);
     pen.fillStyle = '#5888c8'; pen.fillRect(x + 3, y + 3, 24, 24);
     if (item) drawIcon(item, x + 15, y + 15);
+    if (you.item && you.roll <= 0 && you.left > 1) write(String(you.left), x + 24, y + 19);
+    if (you.golden > 0) { const w = Math.ceil(24 * you.golden / GOLD_TIME); pen.fillStyle = '#180c1c'; pen.fillRect(x + 3, y + 23, 24, 4); pen.fillStyle = you.golden < 2 && Math.floor(you.golden * 8) % 2 ? '#f8f8f8' : '#f8b020'; pen.fillRect(x + 3, y + 24, w, 3); } // running out
   };
   const PUDDLE = [['#a8b8d0', 1], ['#f8f8f8', 0.88]];
   const drawSpill = (s, far, side, layers = PUDDLE) => { // milk on the ground, row by row like the ground itself
@@ -2871,6 +2929,7 @@ export const mount = async (section) => {
     const spinning = performance.now() / 1000;
     for (const b of boxes) if (b.gone <= 0) { const [side, far] = see(b.x, b.y); if (far > 24 && far < 1300) list.push({ far, side, prop: { name: 'box', frame: calm ? 2 : Math.floor(spinning * 14) % 16, scale: 0.52 / 1.7, lift: 3 + Math.sin(spinning * 4 + b.x) * 1.5 }, on: b }); }
     for (const f of flying) { const [side, far] = see(f.x, f.y); if (far > 16) list.push(f.kind === 'patty' ? { far, side, prop: { name: 'flying-patty', frame: Math.floor((f.age || 0) * 34) % 12, scale: 0.66, lift: 5 + Math.sin((f.age || 0) * 5), shadow: 8 }, on: f } : { far, side, rope: f, on: f }); }
+    for (const k of field) if (!k.fall && !k.grab && !k.rescue) for (const c of circling(k)) { const [side, far] = see(c.x, c.y); if (far > 16 && far < 900) list.push({ far, side, prop: { name: c.name === 'patty' ? 'flying-patty' : 'item-sauce', frame: c.name === 'patty' ? Math.floor(beat * 16) % 12 : 0, scale: c.name === 'patty' ? 0.5 : 0.42, lift: 5 + k.up }, on: k }); }
     for (const s of spills) { const [side, far] = see(s.x, s.y); if (far > 24 && far < 900) list.push({ far, side, prop: { name: 'item-milk', frame: 0, scale: 0.42, lift: 0 }, on: s }); }
     // A herd runs around whoever called it, brown and black-and-white cows in a checkerboard
     for (const k of field) if (k.herd > 0) for (const [front, wide, n] of [[20, -13, 0], [22, 12, 1], [2, -23, 2], [0, 23, 3], [-16, -15, 4], [-14, 17, 5]]) {
@@ -2929,7 +2988,7 @@ export const mount = async (section) => {
         const toward = Math.atan2(kart.y - camera.y, kart.x - camera.x);
         const frame = ((Math.round((shownAngle(kart) - toward) / TAU * 32) % 32) + 32) % 32;
         const moving = Math.hypot(kart.vx, kart.vy) > 40 && kart.up === 0;
-        const shake = moving ? (Math.floor(clock * (kart.onRoad ? 14 : 24) + kart.size * 9) & 1) * Math.max(1, zoom) * (kart.onRoad ? 0.5 : 1.2) : 0;
+        const shake = moving ? (Math.floor(clock * (kart.onRoad || kart.bell > 0 ? 14 : 24) + kart.size * 9) & 1) * Math.max(1, zoom) * (kart.onRoad || kart.bell > 0 ? 0.5 : 1.2) : 0;
         if (kart.fall > 0 && kart.pit && !held) held = intoPit(kart.pit, see);
         if (faint) pen.globalAlpha = faint;
         else if (kart.grab > 0) { if (!kart.shrink) continue; zoom *= kart.shrink; }
@@ -2937,9 +2996,17 @@ export const mount = async (section) => {
         else if (kart.up === 0 || !track.fall || track.onRoad(kart.x, kart.y)) drawShadow(x, y - 2 * zoom, 24 * zoom * kart.size);
         // Flickers for a moment after a spin-out, while nothing can hit it
         if (kart.safe > 0 && kart.spin <= 0 && kart.herd <= 0 && kart.rescue <= 0 && Math.floor(performance.now() / 60) % 3 === 0) continue;
-        if (kart !== you && phasing(kart, you) && Math.hypot(kart.x - you.x, kart.y - you.y) < 60) pen.globalAlpha = 0.45; // see-through, as you go through each other
+        if (kart !== you && phasing(kart, you) && Math.hypot(kart.x - you.x, kart.y - you.y) < 30) pen.globalAlpha = 0.45; // see-through, as you go through each other
         const golden = kart.bell > 0 && (kart.bell > 1.5 || Math.floor(kart.bell * 8) % 2); // blinks as it runs out
+        const over = kart.spin > 0 && kart.tumble !== null;
+        if (over) { // head over heels, or rolling over sideways, whichever way it was knocked
+          const way = kart.tumble - camera.angle, turned = Math.round((1 - (kart.spin / SPIN) ** 1.6) * 32) / 32 * TAU * 2, middle = y - (kart.up * near + 15 * zoom * kart.size);
+          pen.save(); pen.translate(Math.round(x), Math.round(middle));
+          if (Math.abs(Math.sin(way)) > 0.5) pen.rotate(turned * Math.sign(Math.sin(way))); else { const c = Math.cos(turned); pen.scale(1, (Math.sign(c) || 1) * Math.max(0.3, Math.abs(c))); }
+          pen.translate(-Math.round(x), -Math.round(middle));
+        }
         (golden ? drawGolden : drawKart)(kart.cow, kart.kart, frame, x, y, zoom, kart.up * near + shake);
+        if (over) pen.restore();
         const flames = () => drawFlames(x, y - kart.up * near, zoom, Math.min(1, kart.boost * 4) * (kart.popped < 0.15 ? 1.5 : 1));
         if (kart.boost > 0 && Math.cos(kart.angle - toward) > 0.3) flames();
         pen.globalAlpha = 1;
