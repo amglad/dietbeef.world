@@ -1,7 +1,7 @@
 // ==== BEEFKART's sound: every instrument, effect and moo is made here, with no recordings ====
 // Works like a 16-bit console: short waves made up front, played back at different speeds,
 // through one shared echo. The songs themselves are in songs.js.
-import { SONGS, compile } from './songs.js?v=81'; // (raise this along with the others: see the top of game.js)
+import { SONGS, compile } from './songs.js?v=82'; // (raise this along with the others: see the top of game.js)
 
 const RATE = 32000, TAU = Math.PI * 2, LOW = 0.0001;
 const hz = (note) => 440 * 2 ** ((note - 69) / 12);
@@ -195,6 +195,7 @@ const LOOPS = {
   }, 1, 2600],
   rain: [() => { const r = smooth(rumble(3, 0.55)); for (let n = 0; n < 260; n++) { const at = Math.floor(Math.random() * (r.length - 300)), much = Math.random() * 0.8; for (let k = 0; k < 200; k++) r[at + k] += much * Math.sin(k * (0.35 + much * 0.4)) * Math.exp(-k / 40); } return r; }, 1, 6500],
   hooves: [() => beats(1.2, Array.from({ length: 22 }, (_, n) => [(n / 22) * 1.2 + Math.random() * 0.03, thump(130 + Math.random() * 60, 55, 0.11), 0.5 + Math.random() * 0.5])), 1, 700],
+  buzz: [() => looped(1, (t) => ((t * 118) % 1 - 0.5) + 0.7 * ((t * 123) % 1 - 0.5) + 0.3 * Math.sin(TAU * 236 * t)), 1, 1500], // the drone's propellers
   beam: [() => looped(1, (t) => Math.sin(TAU * 520 * t + 20 * Math.sin(TAU * 7 * t)) + 0.4 * Math.sin(TAU * 783 * t + 30 * Math.sin(TAU * 7 * t))), 1, 3000],
   freezer: [() => looped(1, (t) => Math.sin(TAU * 60 * t) + 0.6 * Math.sin(TAU * 120 * t) + 0.25 * Math.sin(TAU * 240 * t) + 0.35 * Math.sin(TAU * 361 * t) * (0.6 + 0.4 * Math.sin(TAU * 3 * t))), 1, 1200],
 };
@@ -259,6 +260,13 @@ const EFFECTS = {
   bellhit: (p) => { p.drum(0, 'b', 1.8); p.drum(0, 'k', 1); p.note(0, 'bell', 88, 0.4, 0.5); },
   herd: (p) => { run(p, [67, 67, 67, 72, 0, 67, 72], 0.09, 'brass', 0.5, 0.09); p.note(0.63, 'brass', 76, 0.4, 0.5); p.drum(0, 'm', 1); p.drum(0.27, 'm', 1); p.drum(0.63, 'm', 1); }, // the charge
   herdhit: (p) => { for (let n = 0; n < 5; n++) p.drum(n * 0.05, 'm', 1 - n * 0.12); p.noise(0, { f: 500, to: 180, time: 0.35, vol: 0.8 }); },
+  bull: (p) => { p.noise(0, { f: 900, to: 300, time: 0.3, vol: 0.6, q: 1.2 }); p.tone(0.05, { f: 210, to: 95, time: 0.6, vol: 0.34, wave: 'sawtooth', low: 900, wave2: 9 }); for (let n = 0; n < 4; n++) p.drum(0.3 + n * 0.09, 'm', 0.6 + n * 0.1); }, // a snort, a bellow, and off it goes
+  bullhit: (p) => { p.drum(0, 'm', 1.2); p.drum(0, 'k', 1); p.noise(0, { f: 600, to: 170, time: 0.25, vol: 0.8 }); p.tone(0.05, { f: 240, to: 1300, time: 0.5, vol: 0.2, wave: 'triangle', wave2: 12 }); }, // thud, and up you go
+  drone: (p) => { p.tone(0, { f: 90, to: 330, time: 0.8, vol: 0.2, wave: 'sawtooth', low: 1600, a: 0.1 }); for (const at of [0, 0.12, 0.24]) p.note(at, 'pulse', 88, 0.05, 0.3); },
+  aim: (p) => p.note(0, 'pulse', 93, 0.05, 0.36),
+  locked: (p) => { for (const at of [0, 0.09, 0.18]) p.note(at, 'pulse', 100, 0.06, 0.45); p.tone(0.2, { f: 1700, to: 500, time: 0.5, vol: 0.16, wave: 'triangle' }); }, // and the cleaver whistling down
+  cleaver: (p) => { p.drum(0, 'k', 1.2); p.noise(0, { f: 5200, to: 1800, time: 0.12, vol: 0.7 }); p.note(0.01, 'bell', 83, 0.5, 0.5); p.note(0.01, 'bell', 90, 0.4, 0.3); }, // shunk
+  cleaverhit: (p) => { p.drum(0, 'm', 1.1); p.tone(0.05, { f: 900, to: 180, time: 0.5, vol: 0.24, wave: 'triangle', wave2: 14 }); },
   // Things that happen on the tracks
   thunder: (p) => { for (let n = 0; n < 4; n++) p.noise(0.08 + n * 0.3 + Math.random() * 0.1, { type: 'lowpass', f: 620 - n * 80, to: 110, time: 2 - n * 0.2, vol: 1.3 - n * 0.2, q: 0.6, a: 0.14 }); },
   rumbles: (p) => { for (let n = 0; n < 3; n++) p.noise(n * 0.3 + Math.random() * 0.1, { type: 'lowpass', f: 330, to: 100, time: 2, vol: 0.9 - n * 0.2, q: 0.6, a: 0.3 }); }, // far away
@@ -288,6 +296,7 @@ const EFFECTS = {
   warp: (p) => { p.tone(0, { f: 300, to: 1500, time: 0.3, vol: 0.14 }); p.note(0.2, 'bell', 91, 0.4, 0.3); },
 };
 const LEVELS = { // evens them out: how loud each one should be in the game
+  bull: 0.65, bullhit: 0.8, drone: 1.9, aim: 2.9, locked: 2.2, cleaver: 1.1, cleaverhit: 1.1,
   saucer: 1.9, abduct: 2, spat: 2.2, tick: 6.84, move: 4.57, pick: 1.78, back: 2.88, nope: 1.19, on: 0.7, off: 0.76, erase: 1.05, start: 0.68, pause: 0.62, resume: 0.58, tally: 0.81, pop: 4.62, hop: 2.07, land: 1.58, charged: 1.58, boost: 1.52, bump: 1.62, crash: 1.78, putback: 0.63, box: 0.98, spin: 0.95, got: 1.7, milk: 1.05, milkhit: 1.19, patty: 3.8, pattyhit: 1.86, sauce: 1.84, lasso: 1.4, lassohit: 2.19, cowbell: 0.98, bellhit: 1.36, herd: 0.76, herdhit: 0.58, thunder: 2.09, rumbles: 2.24, powerdown: 0.64, shutter: 0.8, vent: 1.4, launch: 1.64, beef: 1.0, dinner: 0.63, reach: 1.57, served: 1.08, comet: 0.97, impact: 0.88, shower: 0.72, falling: 1.14, rescue: 1.9, warp: 1.23, count: 1.07, green: 1.38, lap: 0.73, final: 0.91, finish: 1.33, wrong: 1.16, record: 0.66, trophy: 0.66, smash: 1.6, squish: 1.6, splash: 1.6,
 };
 const HEAD_START = 0.03; // an effect begins this long after it's asked for (seconds), so a phone has time to get it ready
