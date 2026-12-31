@@ -6,11 +6,11 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=85';
-import { createSound } from './sound.js?v=85';
-import { KEYPAD, join, newRoom } from './online.js?v=85';
-import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, paintPads, putBack, randomFrom, turnTo } from './tracks.js?v=85';
-const VERSION = '?v=85'; // raise all seven (here, the four lines above, sound.js and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=86';
+import { createSound } from './sound.js?v=86';
+import { KEYPAD, join, newRoom } from './online.js?v=86';
+import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, paintPads, putBack, randomFrom, turnTo } from './tracks.js?v=86';
+const VERSION = '?v=86'; // raise all seven (here, the four lines above, sound.js and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -329,20 +329,20 @@ export const mount = async (section) => {
   const showPads = () => {
     if (!track.pads || (!camera.low && Math.hypot(camera.x - track.pads.spots[0].x, camera.y - track.pads.spots[0].y) > 2600)) return;
     const { swap } = track.pads, time = roadTime() + 30, since = time % swap, left = swap - since;
-    // The arrows run along, flash for the last two seconds (faster and faster), and swap with a blaze
-    const flash = left < WARNING && (calm ? left * 1.5 : (WARNING - left) * (2.5 + (WARNING - left) * 1.2)) % 1 < 0.5;
-    const show = flash ? 'off' : since < 0.16 && !calm ? 'full' : 'on', moved = calm ? 0 : Math.floor(time * 8) % 3, now = [goodSide(), show === 'on' ? moved : 0, show].join();
+    // The arrows run along, flash for the last two seconds (faster and faster, all of them), and swap with a blaze
+    const flash = left < WARNING, dark = flash && (calm ? left * 1.5 : (WARNING - left) * (2.5 + (WARNING - left) * 1.2)) % 1 < 0.5;
+    const show = dark ? 'off' : flash || (since < 0.16 && !calm) ? 'full' : 'on', moved = calm ? 0 : Math.floor(time * 5) % 3, now = [goodSide(), show === 'on' ? moved : 0, show].join();
     if (now !== padsShown) { padsShown = now; paintPads(track, goodSide(), moved, show); }
   };
   const onPads = () => {
     if (!track.pads) return;
-    const { from, to, swap } = track.pads, { mouth, exit } = track.tunnel, turn = Math.floor((roadTime() + 30) / swap);
+    const { from, to, swap, panels } = track.pads, turn = Math.floor((roadTime() + 30) / swap);
     if (turn !== track.pads.was) { track.pads.was = turn; if (you.low) hear('swap'); }
     for (const k of field) {
       if (k.far) k.belt = 0; // (nothing here counts it down for them)
       if (!k.low || k.up > 0 || k.fall || k.herd > 0 || k.spin > 0) continue;
       const at = track.lowAt(k.x, k.y);
-      if (at < mouth || at >= exit) continue;
+      if (!panels.some(([a, b]) => at >= a && at < b)) continue;
       const off = track.across(at, k.x, k.y), side = Math.sign(off), good = side === goodSide();
       if (Math.abs(off) < from - 3 || Math.abs(off) > to + 4 || (!good && smooth(k))) continue;
       if (good) { k.belt = 0.12; k.bogged = 0; } else if (!k.far) { k.bogged = 0.12; k.belt = 0; k.boost = 0; }
@@ -1329,7 +1329,7 @@ export const mount = async (section) => {
       const { mouth, exit } = track.tunnel, lap = k.at - k.at % N;
       if (k.keen?.lap !== lap) k.keen = { lap, on: Math.random() < 0.75 };
       // (the sharp ones cross over while it's still flashing, the rest once they're being slowed)
-      if (now > mouth - 42 && now < exit) lane = skirt(k, k.at + Math.round(reach), goodSide(roadTime() + Math.max(0, mouth - now) * STEP / Math.max(120, going) + (k.keen.on ? 0.4 : -0.6)) * 46);
+      if (now > mouth - 42 && now < exit) lane = skirt(k, k.at + Math.round(reach), goodSide(roadTime() + Math.max(0, mouth - now) * STEP / Math.max(120, going) + (k.keen.on ? 0.4 : -0.6)) * (Math.abs(now + 6 - track.pads.middle) < 24 ? (karts.indexOf(k) % 2 ? 31 : 63) : 46)); // (toward an item box, halfway)
     }
     if (k.via === null) for (const c of cars) { // around cars, on whichever side is nearer: between the lanes, or past the outside
       const ahead = ((c.at - now) % N + N) % N, soon = (going - c.way * track.traffic.speed) * 1.7 / STEP;
