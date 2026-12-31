@@ -6,11 +6,11 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=92';
-import { createSound } from './sound.js?v=92';
-import { KEYPAD, join, newRoom } from './online.js?v=92';
-import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, paintPads, putBack, randomFrom, turnTo } from './tracks.js?v=92';
-const VERSION = '?v=92'; // raise all seven (here, the four lines above, sound.js and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=93';
+import { createSound } from './sound.js?v=93';
+import { KEYPAD, join, newRoom } from './online.js?v=93';
+import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, paintPads, putBack, randomFrom, turnTo } from './tracks.js?v=93';
+const VERSION = '?v=93'; // raise all seven (here, the four lines above, sound.js and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -2588,26 +2588,27 @@ export const mount = async (section) => {
     pen.drawImage(sheet, sx, sy, s.w, s.h, Math.round(x - s.w / 2), Math.round(y - s.h / 2), s.w, s.h);
   };
   const slotPicture = () => (['patties', 'sauces'].includes(you.item) && you.left < 3 ? (you.left > 1 ? `${you.item}2` : PLAINER[you.item]) : you.item); // three of something, then two, then one
-  // The extra hot sauce sets the item box on fire: flames behind the bottle, and licking out around the box
-  const BLAZE = [['#d83018', 1], ['#f88820', 0.68], ['#f8d838', 0.36]];
-  const drawBlaze = (left, foot, wide, height) => { // height(k) = how high the fire is at each column
-    const time = calm ? 0 : Math.floor(clock * 14);
-    for (const [color, share] of BLAZE) {
+  // A few small flames behind the extra hot sauce, inside the item box: [middle, half its width, height, its own rhythm]
+  const FLAMES = [[3, 3, 10, 0], [7, 2.5, 6, 2], [17, 2.5, 7, 4], [21, 3, 11, 1]];
+  const drawFlicker = (left, foot) => {
+    const time = calm ? 0 : Math.floor(clock * 8);
+    for (const [color, share] of [['#d83018', 1], ['#f88820', 0.6]]) {
       pen.fillStyle = color;
-      for (let k = 0; k < wide; k++) {
-        const lick = 0.62 + 0.24 * Math.sin(k * 1.25 + time * 0.9) + 0.2 * Math.sin(k * 0.55 - time * 0.63 + 2) + (k + time) % 3 * 0.05, h = Math.round(height(k) * lick * share);
-        if (h > 0) pen.fillRect(left + k, foot - h, 1, h);
+      for (const [middle, half, tall, beat] of FLAMES) {
+        const h = Math.round((tall + 1.6 * Math.sin(time * 0.8 + beat * 1.7)) * share);
+        for (let up = 0; up < h; up++) { // a row at a time: narrower going up, the tip swaying
+          const r = half * share * (1 - (up / h) ** 1.6), sway = up / h * 1.3 * Math.sin(time * 0.55 + beat), from = Math.max(0, Math.round(middle + sway - r)), to = Math.min(24, Math.round(middle + sway + r));
+          pen.fillRect(left + from, foot - up - 1, Math.max(1, to - from), 1);
+        }
       }
     }
   };
   const drawSlot = () => { // what you're holding, top middle. It flickers through the items while choosing
     const x = Math.round(W / 2) - 15, y = 6, item = you.roll > 0 ? ITEM_NAMES[Math.floor(you.roll * 14) % ITEM_NAMES.length] : you.item;
-    const hot = item === 'goldsauce' && you.roll <= 0;
-    if (hot) { drawBlaze(x - 5, y + 30, 40, (k) => (k < 5 || k > 34 ? 12 + 5 * Math.min(k, 39 - k) : 0)); drawBlaze(x, y + 2, 30, () => 9); }
     pen.fillStyle = '#180c1c'; pen.fillRect(x + 1, y, 28, 30); pen.fillRect(x, y + 1, 30, 28);
     pen.fillStyle = you.item ? '#f8d838' : '#f0e8e0'; pen.fillRect(x + 1, y + 1, 28, 28);
     pen.fillStyle = '#5888c8'; pen.fillRect(x + 3, y + 3, 24, 24);
-    if (hot) { pen.fillStyle = '#48202c'; pen.fillRect(x + 3, y + 3, 24, 24); drawBlaze(x + 3, y + 27, 24, (k) => 15 + Math.abs(k - 11.5) * 0.9); }
+    if (item === 'goldsauce' && you.roll <= 0) drawFlicker(x + 3, y + 27);
     if (item) drawIcon(you.roll > 0 ? item : slotPicture(), x + 15, y + 15);
     if (you.golden > 0) { const w = Math.ceil(24 * you.golden / GOLD_TIME); pen.fillStyle = '#180c1c'; pen.fillRect(x + 3, y + 23, 24, 4); pen.fillStyle = you.golden < 2 && Math.floor(you.golden * 8) % 2 ? '#f8f8f8' : '#f8b020'; pen.fillRect(x + 3, y + 24, w, 3); } // running out
   };

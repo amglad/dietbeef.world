@@ -620,7 +620,7 @@ const hotBottle = (glass, band, cap) => [
   tube([0, 0, 0], [0, 0, 1], 4.7, glass, 5.2), tube([0, 0, 1], [0, 0, 9], 5.2, glass), tube([0, 0, 9], [0, 0, 11], 5.2, glass, 4.2), tube([0, 0, 11], [0, 0, 12.6], 4.2, glass, 2.7),
   tube([0, 0, 12.6], [0, 0, 16.2], 2.7, band, 2.1), ...cap,
 ];
-const sauce = (inside = ramp('#c8401c'), wood = ramp('#d8b080')) => hotBottle((p) => (p[1] < 0 && p[2] > 2.4 && p[2] < 8.6 && Math.abs(p[0]) < 4.4 ? (Math.abs(p[2] - 5.2) < 1.2 && Math.abs(p[0]) < 3 ? C.red : C.yellow) : inside), (p) => (p[2] < 14 ? C.red : C.yellow), [[16.2, 17.6, 2.1, 3.3], [17.6, 19.6, 3.3, 3.3], [19.6, 21, 3.3, 2.2]].map(([from, to, r, r2]) => tube([0, 0, from], [0, 0, to], r, wood, r2)));
+const sauce = (inside = ramp('#c8401c')) => hotBottle((p) => (p[1] < 0 && p[2] > 2.4 && p[2] < 8.6 && Math.abs(p[0]) < 4.4 ? (Math.abs(p[2] - 5.2) < 1.2 && Math.abs(p[0]) < 3 ? C.red : C.yellow) : inside), (p) => (p[2] < 14 ? C.red : C.yellow), [[16.2, 17.6, 2.1, 3.3], [17.6, 19.6, 3.3, 3.3], [19.6, 21, 3.3, 2.2]].map(([from, to, r, r2]) => tube([0, 0, from], [0, 0, to], r, ramp('#d8b080'), r2)));
 const three = (shapes, s, spots) => spots.flatMap((o) => shapes.map((p) => ({ ...p, at: p.at.map((v, k) => o[k] + v * s), size: p.size.map((v) => v * s), color: typeof p.color === 'function' ? (q, n) => p.color(q.map((v, k) => (v - o[k]) / s), n) : p.color })));
 const ITEMS = {
   milk: [tube([0, 0, 0], [0, 0, 12], 5.6, (p) => (p[2] > 3.4 && p[2] < 9 ? (Math.abs(p[2] - 6.2) < 1.2 ? C.white : C.blue) : C.white)), tube([0, 0, 12], [0, 0, 16], 5.6, C.white, 2.8), tube([0, 0, 16], [0, 0, 18.6], 2.8, C.white), tube([0, 0, 18], [0, 0, 20.4], 3.5, C.red)],
@@ -643,7 +643,7 @@ const ITEMS = {
   sauces2: three(sauce(), 0.86, [[-5.4, 2, 2], [5.4, -2, 0]]),
   patties: three(patty(), 0.58, [[0, 5, 6], [-5.6, -3, 0], [5.6, -3, 0]]),
   sauces: three(sauce(), 0.74, [[0, 4, 4], [-6.6, -2, 0], [6.6, -2, 0]]),
-  goldsauce: sauce(ramp('#38323e'), ramp('#4c4450')), // the extra hot one: the same bottle in black (game.js sets it on fire)
+  goldsauce: sauce(ramp('#38323e')), // the extra hot one: the same bottle in black (game.js puts flames behind it)
 };
 
 // ---- Flat pictures: letters ----
