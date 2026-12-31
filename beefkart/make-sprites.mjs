@@ -611,7 +611,7 @@ const cleaver = () => [
 const drone = (beat, open = false) => [
   ball([0, 0, 13], [13, 11, 7], C.red), tube([0, 0, 12], [0, 0, 14.4], 13.4, C.white), ball([0, -9, 11], [4.4, 4, 4.4], C.ink), ball([-1, -12.4, 12.4], [1.6, 1.2, 1.6], C.red), 
   // two claws: around the back of the blade, or let go
-  ...[-1, 1].flatMap((m) => { const o = open ? 5 : 0; return [tube([m * 6, 0, 9], [m * (10 + o), 0, 3], 1.7, C.metal), ball([m * (10 + o), 0, 3], [2.4, 2.4, 2.4], C.dark), ...[-2.4, 2.4].flatMap((y) => [tube([m * (10 + o), y, 3], [m * (9 + o * 1.5), y * 1.3, -4], 1.7, C.dark), tube([m * (9 + o * 1.5), y * 1.3, -4], [m * (6 + o * 1.6), y * 1.1, -7.6], 1.6, C.dark, 0.9)])]; }),
+  ...[-1, 1].flatMap((m) => { const o = open ? 5 : 0; return [tube([m * 6, 0, 9], [m * (9 + o * 0.7), 0, 5], 1.7, C.metal), ball([m * (9 + o * 0.7), 0, 5], [2.2, 2.2, 2.2], C.dark), ...[-2.4, 2.4].flatMap((y) => [tube([m * (9 + o * 0.7), y, 5], [m * (9 + o), y * 1.3, 1], 1.6, C.dark), tube([m * (9 + o), y * 1.3, 1], [m * (7 + o), y * 1.1, -1.6], 1.5, C.dark, 0.9)])]; }),
   ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].flatMap(([x, y], k) => { const a = (beat * 60 + k * 25) * D, c = Math.cos(a) * 11, z = Math.sin(a) * 11, at = [x * 23, y * 14, 19]; return [tube([x * 8, y * 6, 14], [at[0], at[1], 15], 2, C.dark), tube([at[0], at[1], 13], [at[0], at[1], 19], 2.6, C.metal), tube([at[0] - c, at[1] - z, 20], [at[0] + c, at[1] + z, 20], 1.3, C.white)]; }),
 ];
 const sauce = (color, label) => [tube([0, 0, 0], [0, 0, 12], 5.4, (p) => (Math.hypot(p[0] + 1.4, (p[2] - 6) * 0.8) < 3 && p[1] < 0 ? label : color)), tube([0, 0, 12], [0, 0, 16], 5.4, color, 2.4), tube([0, 0, 15.6], [0, 0, 20.6], 3, C.green, 1.8)];

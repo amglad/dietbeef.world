@@ -238,8 +238,8 @@ const layOut = (plan) => {
   });
   const t = { ...plan, short, tunnel, roofed, sink, isLow, depthAt, lowAt, across, unit, size, cells, path, N, pathAt, nearest, offTrack, onRoad, beside, pastEdge, islands, things, solids, fences, pens, gate, boxes, craters: [] }; // (craters: holes that open during the race)
   if (plan.pads) {
-    t.pads = { ...plan.pads, rows: plan.pads.rows.map((part) => Math.round(tunnel.mouth + (tunnel.exit - tunnel.mouth) * part)) };
-    t.pads.spots = t.pads.rows.flatMap((at) => [-1, 1].map((side) => ({ at, side, ...beside(at, side * (plan.pads.from + plan.pads.to) / 2), low: true, z: sink(at) })));
+    t.pads = { ...plan.pads };
+    t.pads.spots = Array.from({ length: Math.floor((tunnel.exit - tunnel.mouth) / 12) }, (_, k) => tunnel.mouth + 6 + k * 12).flatMap((at) => [-1, 1].map((side) => ({ at, side, ...beside(at, side * (plan.pads.from + plan.pads.to) / 2), low: true, z: sink(at) })));
   }
   plan.furnish(t, { place, fence, outerFence, pen, outsides, clear, road });
   return t;
@@ -335,20 +335,33 @@ const paintTunnel = (t) => {
   tunnel.ribs = Array.from({ length: (tunnel.up - tunnel.down) / PIECE + 1 }, (_, k) => { const at = tunnel.down + k * PIECE, a = t.beside(at, -wall), b = t.beside(at, wall); return { ax: a.x, ay: a.y, bx: b.x, by: b.y, z: sink(at), roofed: at >= tunnel.mouth && at < tunnel.exit }; });
 };
 
-// The pads change all the time, so they're painted onto the tunnel's road again and again:
-// arrows running forward on the green side (-1 = left), and backward on the red one
-const PAD = { good: ['#0c5c34', '#18a050', '#a0f8a8'], bad: ['#701820', '#c02c30', '#f8b0a0'], frame: ink('#e8e0d0'), dark: ink('#101018') };
-for (const kind of ['good', 'bad']) PAD[kind] = PAD[kind].map(ink);
-export const paintPads = (t, green, moved, blink) => {
-  const { tunnel, pads } = t, middle = (pads.from + pads.to) / 2;
-  tunnel.art.floor.forEach(({ map, w, h }, n) => {
-    const grain = GRAIN << n;
-    for (const { at, side } of pads.spots) {
-      const good = side === green, [low, flat, bright] = good ? PAD.good : PAD.bad, start = (at - tunnel.down) * STEP - pads.long / 2, edge = tunnel.wall + (side < 0 ? -pads.to : pads.from);
-      for (let j = Math.ceil(edge / grain); j < (edge + pads.to - pads.from) / grain && j < h; j++) for (let i = Math.ceil(start / grain); i < (start + pads.long) / grain && i < w; i++) {
-        const a = i * grain - start, v = Math.abs((j + 0.5) * grain - tunnel.wall - side * middle), rim = Math.min(a, pads.long - a, (pads.to - pads.from) / 2 - v);
-        const arrow = (((good ? a + v * 1.3 - moved : a - v * 1.3 + moved) % 52) + 156) % 52 < 22 && v < 27 && rim > 7;
-        map[j * w + i] = rim < 2 ? PAD.dark : rim < 4.5 ? (blink ? PAD.frame : bright) : arrow ? PAD.frame : rim < 8 ? low : flat;
+// The belts change all the time, so they're painted onto the tunnel's road again and again: long
+// dark boards of neon chevrons like the city's corner signs, lit in turn (each fades after its go), running forward on the
+// green side (-1 = left) and backward on the red one. show = 'on', 'off' (flashing, about to
+// swap) or 'full' (just swapped)
+const NEON = { good: ['#e0ffe8', '#30f078', '#0c5830', '#18a050', '#143c2a'].map(ink), bad: ['#ffe8e0', '#ff3c38', '#681418', '#b02428', '#44161c'].map(ink), board: ink('#0e0c18'), rail: ink('#5c6274'), rail2: ink('#343848'), warn: ink('#f8b830') };
+const APART = 84; // from one chevron to the next
+export const paintPads = (t, green, moved, show) => {
+  const { tunnel, pads } = t, wide = pads.to - pads.from, start = (tunnel.mouth - tunnel.down) * STEP, long = (tunnel.exit - tunnel.mouth) * STEP;
+  tunnel.art.floor.forEach(({ map, w }, n) => {
+    const grain = GRAIN << n, x0 = Math.ceil(start / grain), x1 = Math.floor((start + long) / grain);
+    for (const side of [-1, 1]) {
+      const way = side === green ? 1 : -1, [core, glow, halo, fading, off] = NEON[way > 0 ? 'good' : 'bad'], edge = tunnel.wall + side * (pads.from + pads.to) / 2 - wide / 2;
+      for (let j = Math.ceil(edge / grain); (j + 0.5) * grain < edge + wide; j++) {
+        const v = (j + 0.5) * grain - edge, rim = Math.min(v, wide - v), out = Math.abs(v - wide / 2);
+        for (let i = x0; i < x1; i++) {
+          const a = i * grain - start;
+          let c = NEON.board;
+          if (rim < 3 || a < 4 || a > long - 6) c = show === 'off' ? NEON.warn : a % 32 < 16 ? NEON.rail : NEON.rail2;
+          else if (out < 27) {
+            const u = (way > 0 ? a : long - a) + out * 1.8, k = Math.floor(u / APART), d = Math.abs(u - (k + 0.5) * APART);
+            const turn = show === 'full' ? 0 : show === 'on' ? (moved - k + 300) % 3 : 2; // lit, fading or out
+            if (turn === 0) c = d < 7 ? core : d < 19 ? glow : d < 27 ? halo : c;
+            else if (turn === 1) c = d < 11 ? fading : d < 17 ? halo : c;
+            else if (d < 6) c = off;
+          }
+          map[j * w + i] = c;
+        }
       }
     }
   });
@@ -1014,7 +1027,7 @@ const LOCKER = (() => {
   return { y, x1, x2, y1: y - 62, y2: y + 62, high: 120, west: onStreet(112, 0)[0], east: onStreet(322, 0)[0] };
 })();
 const BUTCHER = {
-  id: 'butcher', times: 'butcher-7', short: LOCKER, blackout: true, name: 'NEO BEEF CITY', road: 87, unit: 2.125, rough: 0.75, sheet: true, rain: true, verge: PAVEMENT - 9, skip: 0.04,
+  id: 'butcher', times: 'butcher-8', short: LOCKER, blackout: true, name: 'NEO BEEF CITY', road: 87, unit: 2.125, rough: 0.75, sheet: true, rain: true, verge: PAVEMENT - 9, skip: 0.04,
   route: rounds(CITY.map(([x, y, r]) => [...onStreet(x, y), r * ON_MAP]), onStreet(480, 545)),
   tunnel: { down: onStreet(616, 214), mouth: onStreet(515.5, 265.8), exit: onStreet(196, 430.4), up: onStreet(95.7, 482.1), deep: 112, high: 90 },
   boxRows: [0.13, 0.32, 0.47, 0.67, 0.87],
@@ -1205,9 +1218,9 @@ const BUTCHER = {
   // Traffic: cars that keep driving around the city, both ways, on the right. Each is so far
   // around the lap when the race starts, and nothing ever stops them
   traffic: { lane: 44, speed: 88, each: 5, looks: ['taxi', 'car-blue', 'car-white', 'car-red'] },
-  // Pads in the tunnel's road, in pairs. One side speeds you up, the other slows you down, and
-  // they swap every few seconds. rows = where, from the way in (0) to the way out (1)
-  pads: { rows: [0.09, 0.25, 0.41, 0.62, 0.78, 0.94], swap: 2.8, long: 104, from: 12, to: 84 },
+  // Two conveyor belts, all the way through the tunnel. One side speeds you up, the other slows
+  // you down, and they swap every so many seconds: 2 more than it takes to drive through at 150cc
+  pads: { swap: 6.5, from: 12, to: 84 },
   // The tunnel's own look: warm lamps and cream tiles down there, and wet concrete on the ramps
   paintTunnel({ mouth, exit, sinkAt, wall, deep }) {
     const tar = ink('#12141f'), tar2 = ink('#1a1c2a'), dash = ink('#988048'), kerb = ink('#4c5268'), gutter = ink('#0a0c14'), wet = ink('#1a2236'), amber = ink('#f0a848'), black = ink('#080a14');
