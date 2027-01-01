@@ -7,13 +7,13 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=114';
-import { createSound } from './sound.js?v=114';
-import { KEYPAD, join, newRoom } from './online.js?v=114';
-import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, paintPads, putBack, randomFrom, turnTo } from './tracks.js?v=114';
-import { drape } from './world.js?v=114';
-import { FIREWORKS, FUSE } from './rodeo.js?v=114'; // (and it adds its track to TRACKS)
-const VERSION = '?v=114'; // raise them all (here, the six lines above, sound.js, world.js, rodeo.js and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=115';
+import { createSound } from './sound.js?v=115';
+import { KEYPAD, join, newRoom } from './online.js?v=115';
+import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, paintPads, putBack, randomFrom, turnTo } from './tracks.js?v=115';
+import { drape } from './world.js?v=115';
+import { FIREWORKS, FUSE } from './rodeo.js?v=115'; // (and it adds its track to TRACKS)
+const VERSION = '?v=115'; // raise them all (here, the six lines above, sound.js, world.js, rodeo.js and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -77,7 +77,7 @@ const ROPED = 3;           // the same, for whoever threw the lasso that caught 
 // Off the edge in space: seconds spent falling, then being lowered back by a UFO
 const FALL_TIME = 0.8, RESCUE_TIME = 1.3;
 const POINTS = [10, 8, 6, 5, 4, 3, 2, 1]; // for each place in a grand prix race
-const CUPS = [{ name: 'PRIME CUP', tracks: [0, 1, 2, 3] }, { name: 'CHOICE CUP', tracks: [null, null, null, 4] }]; // each cup's tracks, by their place in TRACKS (add new ones at the end; null = not made yet, so there's no grand prix there)
+const CUPS = [{ name: 'HOOF CUP', art: 'cup-hoof', tracks: [0, 1, 2, 3] }, { name: 'HORN CUP', art: 'cup-horn', tracks: [null, null, null, 4] }]; // each cup's tracks, by their place in TRACKS (add new ones at the end; null = not made yet, so there's no grand prix there)
 const VENT = 3.6, VENT_ON = 1.3; // steam vents: seconds between blasts, and how long each lasts
 const BELL_TIME = 7, HERD_TIME = 3.2, SAUCE_TIME = 1.7;
 const GOLD_TIME = 5.6;      // seconds of golden hot sauce, from the first squirt
@@ -3256,10 +3256,11 @@ export const mount = async (section) => {
   const drawCups = () => { // (for a grand prix, or to pick one track out of)
     const hot = litBox(), across = tall() ? 2 : 4;
     for (const s of cupSpots()) {
-      const { name, tracks } = CUPS[s.pick], on = s.pick === hot, rows = Math.ceil(tracks.length / across), w = Math.floor((s.w - 10 - (across - 1) * 4) / across), h = Math.min(40, Math.floor((s.h - 43) / rows) - 4), top = s.y + s.h - (h + 4) * rows - 2;
+      const { name, art, tracks } = CUPS[s.pick], on = s.pick === hot, rows = Math.ceil(tracks.length / across), w = Math.floor((s.w - 10 - (across - 1) * 4) / across), h = Math.min(40, Math.floor((s.h - 43) / rows) - 4), top = s.y + s.h - (h + 4) * rows - 2;
       box(s, on);
       if (s.off) pen.globalAlpha = 0.45;
-      pen.drawImage(lettering(name, PLAIN, 2), s.x + 9, Math.round((s.y + top) / 2) - 8);
+      drawSprite(art, 0, s.x + 22, Math.round((s.y + top) / 2) + 16, 0.5);
+      pen.drawImage(lettering(name, PLAIN, 2), s.x + 46, Math.round((s.y + top) / 2) - 8);
       if (s.off) { const soon = lettering('SOON', PLAIN, 1); pen.drawImage(soon, s.x + s.w - soon.width - 9, Math.round((s.y + top - soon.height) / 2)); pen.globalAlpha = 1; } else if (mode === 'cup') drawCupSpot({ ...s, h: top - s.y }, on, picks.level);
       tracks.forEach((n, k) => { const x = s.x + 5 + (k % across) * (w + 4), y = top + Math.floor(k / across) * (h + 4); if (n === null) drawUnknown({ x, y, w, h }, 2); else drawPeek(n, x, y, w, h); });
       if (mode === 'pack') crew.filter((p) => p.vote >= 0 && tracks.includes(p.vote)).forEach((p, k) => drawVote(p, s.x + s.w - 14 - k * 17, Math.round((s.y + top) / 2)));
@@ -3386,20 +3387,37 @@ export const mount = async (section) => {
       write(nameOf(KARTS, r.kart), mid, H - 106);
     }
   };
+  const drawLineup = () => { // before a grand prix: its four tracks, then the cup and you
+    const { name, art, tracks } = CUPS[picks.cup], high = tall(), c = CLASSES[picks.level], me = RACERS[picks.cow], spin = calm ? 13 : 13 + Math.floor(clock * 12);
+    write('READY TO RACE?', W / 2, high ? 12 : 8, { size: 2, color: '#f8d838' });
+    // The pictures get all the room that's left after the kart (under them on a tall screen, beside them on a wide one)
+    const start = high ? 40 : 30, end = H - (high ? 78 : 40), w = Math.min(132, Math.floor((W - (high ? 18 : 122)) / 2)), h = Math.min(w >> 1, Math.floor((end - start - (high ? 104 : 7)) / 2) - 15);
+    const wide = w * 2 + 10, deep = h * 2 + 37, x = Math.round((W - wide - (high ? 0 : 102)) / 2), y = high ? start : Math.round((start + end - deep) / 2);
+    box({ x, y, w: wide, h: deep + 1 }, false);
+    tracks.forEach((n, k) => {
+      const left = x + 3 + (k % 2) * (w + 4), top = y + 3 + (k >> 1) * (h + 16), words = lettering(TRACKS[n].name, PLAIN, 1);
+      drawPeek(n, left, top, w, h); pen.drawImage(words, Math.round(left + (w - words.width) / 2), top + h + 3);
+    });
+    const middle = Math.round((y + deep + end) / 2), side = high ? Math.round(W / 2) - 104 : x + wide + 8, line = high ? middle - 16 : y + 1;
+    drawSprite(art, 0, side + 17, line + 32, 0.5);
+    [name, c.name, c.cut].forEach((words, k) => pen.drawImage(lettering(words, k ? '#f8f8f8' : '#f8d838', 1), side + 36, line + k * 11));
+    const mid = high ? Math.round(W / 2) + 52 : side + 46, foot = high ? middle + 15 : y + deep - 31;
+    drawShadow(mid, foot - 2, 24 * me.size);
+    drawKart(me.file, KARTS[picks.kart].file, spin % 32, mid, foot, 1);
+    write(saved.name || me.name, mid, foot + 11, { color: '#f8d838' }); write(KARTS[picks.kart].name, mid, foot + 23);
+  };
   const drawConfirm = () => {
-    const { name } = TRACKS[picks.track], high = tall(), middle = W / 2, spin = calm ? 13 : 13 + Math.floor(clock * 12), prix = type() === 'cup';
-    // One track's picture, or a list of all four with their names, in the order you'll race them
-    const row = high ? clamp(Math.floor((H - 267) / 4), 17, 24) : 24, PW = prix ? 156 : previews.width, PH = prix ? row * 4 : previews.height / TRACKS.length;
+    if (type() === 'cup') return drawLineup();
+    const { name } = TRACKS[picks.track], high = tall(), middle = W / 2, spin = calm ? 13 : 13 + Math.floor(clock * 12), PW = previews.width, PH = previews.height / TRACKS.length;
     write('READY TO RACE?', middle, high ? 12 : 8, { size: 2, color: '#f8d838' });
-    const room = H - (high ? 80 : 40), x = Math.round(high ? middle - PW / 2 : prix ? middle - 122 : middle - PW - 6), y = high ? 40 : Math.round(30 + (room - 30 - PH - 40) / 2);
+    const room = H - (high ? 80 : 40), x = Math.round(high ? middle - PW / 2 : middle - PW - 6), y = high ? 40 : Math.round(30 + (room - 30 - PH - 40) / 2);
     box({ x: x - 3, y: y - 3, w: PW + 6, h: PH + 7 }, false);
-    if (prix) CUPS[picks.cup].tracks.forEach((n, k) => { const top = y + k * row; drawPeek(n, x + 1, top + 1, 40, row - 3); pen.drawImage(lettering(TRACKS[n].name, PLAIN, 1), x + 48, Math.round(top + row / 2) - 5); });
-    else pen.drawImage(previews, 0, picks.track * PH, PW, PH, x, y, PW, PH);
-    write(prix ? CUPS[picks.cup].name : name, x + PW / 2, y + PH + 9, { color: '#f8d838' });
+    pen.drawImage(previews, 0, picks.track * PH, PW, PH, x, y, PW, PH);
+    write(name, x + PW / 2, y + PH + 9, { color: '#f8d838' });
     const trial = type() === 'trial', c = CLASSES[trial ? 2 : picks.level];
     write(trial ? `${c.name} - ${LAPS} ${TRACKS[picks.track].course ? 'LEGS' : 'LAPS'}` : `${c.name} - ${c.cut}`, x + PW / 2, y + PH + 21);
     // You, and the ghost if there is one
-    const mid = high ? middle : prix ? x + PW + 52 : middle + 6 + PW / 2, foot = high ? Math.round((y + PH + 36 + room) / 2) + 24 : y + PH - (prix ? 14 : 2), me = RACERS[picks.cow], mine = KARTS[picks.kart];
+    const mid = high ? middle : middle + 6 + PW / 2, foot = high ? Math.round((y + PH + 36 + room) / 2) + 24 : y + PH - 2, me = RACERS[picks.cow], mine = KARTS[picks.kart];
     drawShadow(mid - (ghost ? 34 : 0), foot - 2, 24 * me.size);
     drawKart(me.file, mine.file, spin % 32, mid - (ghost ? 34 : 0), foot, 1);
     if (ghost) { pen.globalAlpha = 0.55; drawKart(ghost.row.cow, ghost.row.kart, spin % 32, mid + 34, foot, 1); pen.globalAlpha = 1; }
