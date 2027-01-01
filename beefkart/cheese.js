@@ -7,9 +7,9 @@
 // goes the way the cheese does: 1 fresh wheels, 2 pressed and sliced into blocks, 3 the heat tunnel, 4 into boxes,
 // 5 a belt that runs sideways and drops the boxes into bigger ones (the other way each lap, see CROSS). On
 // the last lap the alarm goes, and the whole factory speeds up, belts and all.
-import { AROUND, STEP, TRACKS, clamp, newCanvas, randomFrom, ink, rough } from './tracks.js?v=122';
-import { easel, fan, grit, inks, layCourse, lerp, skinOf, soft } from './rodeo.js?v=122';
-import { ball, block, builder, createView, facing, skin, tube, wedge } from './world.js?v=122';
+import { AROUND, STEP, TRACKS, clamp, newCanvas, randomFrom, ink, rough } from './tracks.js?v=123';
+import { easel, fan, grit, inks, layCourse, lerp, skinOf, soft } from './rodeo.js?v=123';
+import { ball, block, builder, createView, facing, skin, tube, wedge } from './world.js?v=123';
 
 const TAU = Math.PI * 2;
 const HALF = 124, RAIL = 138, DEEP = 46; // from the middle of a belt to its edge, to the outside of its rails, and how thick it is
@@ -115,12 +115,12 @@ const LINES = () => { const { at } = course; return [
   { from: at.low + 2, to: at.low + 58, m: -70, late: 0.8, kind: 'open' }, { from: at.low + 70, to: at.low + 122, m: 70, late: 2.9, kind: 'box' },
 ]; };
 const PRESSES = () => [0, 1, 2].map((n) => ({ at: course.at.press + 18 + n * 29, m: n % 2 ? -64 : 64, late: n * 0.5 + (n > 1 ? 0.22 : 0) }));
-// The slicers: round blades that go from the cheese on a little belt alongside, across the road and back
-const SLICERS = () => [0, 1].map((n) => ({ at: course.at.press + 107 + n * 26, late: n * 0.5 }));
-const SLICE = { every: 4.4, r: 50, up: 46, from: -205, to: 74 }, ASIDE = 202;
+// The slicer: a round blade that goes from the cheese on a little belt alongside, across the road and back
+const SLICERS = () => [{ at: course.at.press + 120, late: 0 }];
+const SLICE = { every: 6.6, hurry: 1.15, r: 50, up: 46, from: -205, to: 74 }, ASIDE = 202;
 // The belt that runs sideways: from and to, how hard it pushes (next to how fast a kart's going, so it's as hard at any speed), and the boxes that come down
 // on it: where, how far apart in time, how fast they ride. It has no rails: off its end is a big shipping box
-const CROSS = () => ({ from: course.at.ship + 10, to: course.at.ship + 68 }), PUSH = 0.34;
+const CROSS = () => ({ from: course.at.ship + 10, to: course.at.ship + 68 }), PUSH = 0.22;
 const DROPS = { at: [16, 43], every: 3.7, fall: 0.5, speed: 100, side: 102, edge: 150 };
 const OCTOPUS = { x: 4420, y: 2020, z: 470 }, VATS = [[1500, 1350], [2420, 1350]], TOWER = { x: 1450, y: 3500 };
 // The other belts, just for cheese: from, to, and how fast
@@ -334,8 +334,8 @@ const stageFactory = (t) => {
   const point = t.pathAt, { N } = t, presses = PRESSES(), gone = new Set();
   const lapped = (k) => ((k % N) + N) % N;
   const where = (k, m, up = 0) => { const n = Math.floor(k), f = k - n, a = point(n), b = point(n + 1); return { x: lerp(a.x, b.x, f) - Math.sin(a.angle) * m, y: lerp(a.y, b.y, f) + Math.cos(a.angle) * m, z: lerp(a.z, b.z, f) + up, angle: a.angle }; };
-  let clock = 0, scale = 0, blocks = [], plates = [], phase = [];
-  const clockAt = (time) => time + (live.rush === null ? 0 : Math.max(0, time - live.rush) * (HURRY - 1));
+  let clock = 0, slice = 0, scale = 0, blocks = [], plates = [], phase = [];
+  const clockAt = (time, hurry = HURRY) => time + (live.rush === null ? 0 : Math.max(0, time - live.rush) * (hurry - 1));
 
   // A press: how high its plate is (0 = down), and whether it's about to come down
   const pressAt = (o, c) => { const u = (((c / PRESS.every + o.late) % 1) + 1) % 1 * PRESS.every; return { u, high: u < PRESS.fall ? 1 : u < PRESS.down ? 1 - ((u - PRESS.fall) / (PRESS.down - PRESS.fall)) ** 2 : u < PRESS.lift ? 0 : soft((u - PRESS.lift) / (PRESS.every - PRESS.lift)), warn: u > PRESS.warn && u < PRESS.down }; };
@@ -434,7 +434,7 @@ const stageFactory = (t) => {
     // The alarm goes off when whoever's first starts the last lap
     if (live.rush === null && mode === 'race' && field.some((k) => lapOf(k) >= 3)) { live.rush = time; hear('alarm', you); }
     live.hurry = live.rush === null ? 1 : 1 + QUICK * soft((time - live.rush) / 1.5);
-    clock = clockAt(time);
+    clock = clockAt(time); slice = clockAt(time, SLICE.hurry); // (the slicer hardly speeds up on the last lap)
     blocks = t.lines.flatMap((l) => onLine(l, clock));
     plates = presses.map((o, n) => {
       const now = pressAt(o, clock), p = where(o.at, o.m), before = phase[n];
@@ -445,7 +445,7 @@ const stageFactory = (t) => {
       }
       return { ...o, ...now, ...p, n };
     });
-    blades = slicers.map((o, n) => { const m = sliceAt(o, clock), p = where(o.at, m), was = blades[n]; if (was && was.m < 0 && m >= 0) hear('slice', p, 700); return { ...o, ...p, m, n, going: was ? Math.sign(m - was.m) : 0 }; });
+    blades = slicers.map((o, n) => { const m = sliceAt(o, slice), p = where(o.at, m), was = blades[n]; if (was && was.m < 0 && m >= 0) hear('slice', p, 700); return { ...o, ...p, m, n, going: was ? Math.sign(m - was.m) : 0 }; });
     boats = { 1: shipping(1, clock), [-1]: shipping(-1, clock) }; turned = wayOf(lapOf(you));
     for (const b of blocks) if (b.held === 'down' && b.soon > 0.97 && !b.l.thud) { b.l.thud = true; hear('thud', b, 520); } else if (b.held === 'down' && b.soon < 0.5) b.l.thud = false;
     if (scale > 0) scale -= dt;
@@ -503,7 +503,7 @@ const stageFactory = (t) => {
     for (const b of blocks) { const far = room(b.at); if (far !== null && b.held !== 'up' && !(b.held && b.soon < 0.1) && sees(b.l.n)) list.push([b.m, BLOCK[1] + 24]); }
     for (const o of plates) { const far = room(o.at); if (far === null || far < -7 || !sees(o.n + 9)) continue; const u = (o.u + Math.max(0, far) * STEP / speed * (live.rush === null ? 1 : HURRY)) % PRESS.every; if (u > PRESS.fall - 0.4 && u < PRESS.lift + 0.45) list.push([o.m, 76]); }
     const quick = live.rush === null ? 1 : HURRY, way = wayOf(clamp(Math.floor(k.at / N) + 1, 1, 3));
-    for (const o of slicers) { const far = room(o.at); if (far !== null && far > -3 && sees(o.n || 3)) { const m = sliceAt(o, clock + Math.max(0, far) * STEP / speed * quick); list.push([m, SLICE.r + 18]); } }
+    for (const o of slicers) { const far = room(o.at); if (far !== null && far > -3 && sees(o.n || 3)) { const m = sliceAt(o, slice + Math.max(0, far) * STEP / speed * (live.rush === null ? 1 : SLICE.hurry)); list.push([m, SLICE.r + 18]); } }
     if (lap > cross.from - 60 && lap < cross.to) { // the sideways belt: keep to the side it comes from, and out of the boxes' way
       lane = clamp(lane, -40, 40) - way * 42;
       for (const d of DROPS.at) { const far = cross.from + d - lap; if (far > -4) for (const b of shipping(way, clock + Math.max(0, far) * STEP / speed * quick)) if (b.at === cross.from + d && !b.over) list.push([b.m, BLOCK[1] + 22]); } // (where they'll be by then)
@@ -511,7 +511,7 @@ const stageFactory = (t) => {
     if (!list.length) return lane;
     let best = lane, cost = 1e9;
     for (let m = -96; m <= 96; m += 12) { let c = Math.abs(m - lane) * 0.5; for (const [side, wide] of list) c += Math.max(0, wide - Math.abs(m - side)) * 3; if (c < cost) { cost = c; best = m; } }
-    return lap > cross.from - 2 && lap < cross.to ? clamp(best - way * 54, -84, 84) : best; // (leaning into it, or they'd be carried along)
+    return lap > cross.from - 2 && lap < cross.to ? clamp(best - way * 38, -84, 84) : best; // (leaning into it, or they'd be carried along)
   };
 
   const beacons = [60, 150, 236, course.at.landing + 30, course.at.press - 6, course.at.press + 150, course.at.drop - 30, course.at.under + 50, course.at.low - 6, course.at.low + 66, course.at.spiral - 12, course.at.spiral + 90, course.at.spiral + 200, course.at.spiral + 300, course.at.top + 50];
@@ -526,7 +526,7 @@ const stageFactory = (t) => {
     }
     for (const [n, k] of beacons.entries()) for (const m of [-1, 1]) { const p = where(k, m * (RAIL + 8)); if (near(p.x, p.y, 1900)) list.push(tube([p.x, p.y, p.z - 20], [p.x, p.y, p.z + 52], 4, skinOf(DARK)), ball([p.x, p.y, p.z + 62], rush && blink(n * 0.5) ? [17, 17, 19] : [12, 12, 14], skinOf(!rush ? '#f0a030' : blink(n * 0.5) ? '#ff2814' : '#781410'))); }
     for (const o of blades) if (near(o.x, o.y, 2600)) { // a round blade, spinning, with teeth you can see
-      const spin = clock * 9, [f, s] = facing(o.angle), spot = (a, m, up) => [o.x + f[0] * a + s[0] * m, o.y + f[1] * a + s[1] * m, o.z + up], face = (a) => spot(a, 0, SLICE.up);
+      const spin = slice * 6, [f, s] = facing(o.angle), spot = (a, m, up) => [o.x + f[0] * a + s[0] * m, o.y + f[1] * a + s[1] * m, o.z + up], face = (a) => spot(a, 0, SLICE.up);
       list.push(tube(face(-3), face(3), SLICE.r, skinOf('#dce4ec')), tube(face(-5), face(5), SLICE.r * 0.62, skinOf('#a8b4c0')), tube(face(-9), face(9), 13, skinOf('#d83028')), block(spot(0, 0, SLICE.up + 140), [7, 9, 128], skinOf('#f8c820'), o.angle), block(spot(0, 0, 304), [20, 30, 17], skinOf('#d83028'), o.angle));
       for (let n = 0; n < 8; n++) { const a = spin + n / 8 * TAU; list.push(ball(spot(0, Math.cos(a) * SLICE.r, SLICE.up + Math.sin(a) * SLICE.r), [3, 8, 8], skinOf('#f0f4f8'), o.angle)); }
     }
