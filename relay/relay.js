@@ -10,7 +10,7 @@ import { DurableObject } from 'cloudflare:workers';
 const SITES = ['https://dietbeef.world', 'https://www.dietbeef.world']; // the only pages that may use it
 const DIGITS = 4;          // in a room's code. Only numbers, so nobody mistakes it for a name, or a name for it
 const MOST = 8;            // players in a room, and cows to go around
-const KARTS = 6, TRACKS = 4, SPEEDS = 3, ITEMS = 13;
+const KARTS = 6, TRACKS = 5, SPEEDS = 3, ITEMS = 13;
 const LONGEST = 2000;      // characters in a message
 const FASTEST = 40;        // messages a second from one player, before some are ignored
 const EMPTY = 10 * 60e3;   // how long an empty room is kept
@@ -21,7 +21,7 @@ const allowed = (site, env) => SITES.includes(site) || (env.LOCAL && /^http:\/\/
 export default {
   async fetch(request, env) {
     const url = new URL(request.url), site = request.headers.get('Origin');
-    if (url.pathname === '/') return new Response('The BEEFKART relay is running. (8)');
+    if (url.pathname === '/') return new Response('The BEEFKART relay is running. (9)');
     if (!allowed(site, env)) return new Response('Not from here', { status: 403 });
     const headers = { 'Access-Control-Allow-Origin': site, Vary: 'Origin' };
 

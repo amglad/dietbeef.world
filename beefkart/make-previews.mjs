@@ -1,4 +1,4 @@
-// Takes the four pictures on the track select screen (previews.png), straight from the
+// Takes the pictures on the track select screen (previews.png), straight from the
 // game. Run it after changing how a track looks, with the site running locally:
 //   python3 -m http.server 8123 &   then   node beefkart/make-previews.mjs
 // It needs Playwright (npm install -g playwright), which drives a hidden Chrome.
@@ -15,6 +15,7 @@ const SCENES = {
   cookout: { at: 430, turn: 0, cast: [{ cow: 'patty', kart: 'burger', far: 140, across: -4, face: -0.5 }, { cow: 'slider', kart: 'grill', far: 280, across: -48, face: -0.4 }] },
   butcher: { at: 1257, cast: [{ cow: 'sirloin', kart: 'classic', far: 140, across: 32, face: 0.5 }, { cow: 'brisket', kart: 'grill', far: 280, across: -46, face: 0.4 }] },
   milkyway: { at: 371, comet: [499, 57, 1.3], cast: [{ cow: 'slider', kart: 'milk', far: 140, across: -12, face: -0.5 }, { cow: 'tbone', kart: 'classic', far: 280, across: 26, face: -0.4 }] },
+  rodeo: { at: 3520, side: -20, turn: -0.03, sky: 38, eye: 18, cast: [{ cow: 'dietbeef', kart: 'classic', far: 140, across: -8, face: -0.5 }, { cow: 'tbone', kart: 'hay', far: 280, across: 66, face: 0.4 }] },
 };
 const browser = await chromium.launch(), page = await browser.newPage({ viewport: { width: 1000, height: 760 } });
 await page.goto('http://localhost:8123/site.webmanifest'); // any page at this address will do
@@ -24,14 +25,14 @@ const url = await page.evaluate(async (scenes) => {
   open(); debug.stop();
   const wait = async (ready) => { while (!ready()) await new Promise((r) => setTimeout(r, 20)); };
   const w = 132, h = 66, sheet = document.createElement('canvas'), pen = sheet.getContext('2d');
-  sheet.width = w; sheet.height = h * 4;
+  sheet.width = w; sheet.height = h * Object.keys(scenes).length;
   let k = 0;
   for (const [id, { comet, ...scene }] of Object.entries(scenes)) {
-    if (id !== 'farm') { debug.fetchSheet({ id, sheet: true }); await wait(() => debug.sheets[id]); }
+    if (id !== 'farm' && id !== 'rodeo') { debug.fetchSheet({ id, sheet: true }); await wait(() => debug.sheets[id]); }
     for (const { cow, kart } of scene.cast) await wait(() => debug.pairing(cow, kart));
     debug.useTrack(id);
     const set = comet && (({ shower, spot }) => shower.push({ ...spot(comet[0], comet[1]), time: comet[2], scale: 0.8 }));
-    pen.putImageData(debug.picture({ ...scene, w, h, sky: 35, eye: 18, set }), 0, h * k++);
+    pen.putImageData(debug.picture({ sky: 35, eye: 18, ...scene, w, h, set }), 0, h * k++);
   }
   return sheet.toDataURL();
 }, SCENES);

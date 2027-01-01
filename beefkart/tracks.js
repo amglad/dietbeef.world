@@ -1,4 +1,4 @@
-// The four BEEFKART tracks: where each one goes, what stands around it, and how its
+// Four of the BEEFKART tracks (the bull riding one has its own file, rodeo.js): where each one goes, what stands around it, and how its
 // ground and horizon are painted. game.js calls buildTrack('farm') and so on.
 //
 // To add a track: write another entry like the ones below, put it in TRACKS, draw its
@@ -29,16 +29,16 @@ export const newCanvas = (w, h) => {
   canvas.width = w; canvas.height = h;
   return [canvas, canvas.getContext('2d')];
 };
-const ink = (h) => { // "#rrggbb" to the number a canvas stores, in 16-bit-console colors
+export const ink = (h) => { // "#rrggbb" to the number a canvas stores, in 16-bit-console colors
   const [r, g, b] = [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16) & 0xf8);
   return (255 << 24 | b << 16 | g << 8 | r) >>> 0;
 };
-const blend = (a, b, t) => { // a mix of two such numbers
+export const blend = (a, b, t) => { // a mix of two such numbers
   const part = (shift) => ((a >>> shift & 255) + ((b >>> shift & 255) - (a >>> shift & 255)) * t) & 0xf8;
   return (255 << 24 | part(16) << 16 | part(8) << 8 | part(0)) >>> 0;
 };
 const noise = Float32Array.from({ length: 256 * 256 }, randomFrom(3));
-const rough = (x, y, s) => { // soft random bumps, 0 to 1, about s wide
+export const rough = (x, y, s) => { // soft random bumps, 0 to 1, about s wide
   const fx = x / s, fy = y / s, ix = Math.floor(fx), iy = Math.floor(fy), tx = fx - ix, ty = fy - iy;
   const at = (a, b) => noise[((iy + b) & 255) << 8 | ((ix + a) & 255)];
   return (at(0, 0) * (1 - tx) + at(1, 0) * tx) * (1 - ty) + (at(0, 1) * (1 - tx) + at(1, 1) * tx) * ty;
@@ -100,7 +100,7 @@ const evenly = (fine) => {
 };
 
 const layOut = (plan) => {
-  const path = evenly(plan.route), N = path.length, { road, unit = 1 } = plan, size = SIZE * unit, cells = size / 4;
+  const path = plan.course ? plan.course.path() : evenly(plan.route), N = path.length, { road, unit = 1 } = plan, size = SIZE * unit, cells = size / 4;
   const pathAt = (k) => path[((Math.round(k) % N) + N) % N];
   // A road can have wide and narrow parts, and a hole in the middle to go around. split = how
   // far a point is into going around one (0 to 1), and lane = the middle of the way past it
@@ -150,6 +150,14 @@ const layOut = (plan) => {
   const across = (k, x, y) => { const p = path[k]; return -(x - p.x) * Math.sin(p.angle) + (y - p.y) * Math.cos(p.angle); };
   const isLow = (x, y, was = false) => { const k = lowAt(x, y); return k > tunnel?.down && k < tunnel.up && Math.abs(across(k, x, y)) < tunnel.wall + 6 && (!roofed(k) || was); };
   const depthAt = (x, y) => { const k = lowAt(x, y); if (k < 0) return 0; const p = path[k]; return sink(k + ((x - p.x) * Math.cos(p.angle) + (y - p.y) * Math.sin(p.angle)) / STEP); };
+  // On a track with hills: how high the ground is here (0 on all the others)
+  const heightAt = (x, y, near = -1) => {
+    if (!plan.course) return 0;
+    const k = near >= 0 ? near : x >= 0 && y >= 0 && x < size && y < size ? nearest[(y >> 2) * cells + (x >> 2)] : -1;
+    if (k < 0) return 0;
+    const p = path[k], along = clamp(((x - p.x) * Math.cos(p.angle) + (y - p.y) * Math.sin(p.angle)) / STEP, -1, 1), next = path[(k + (along > 0 ? 1 : -1) + N) % N];
+    return p.z + ((Math.hypot(next.x - p.x, next.y - p.y) < STEP * 2 ? next.z : p.z) - p.z) * Math.abs(along);
+  };
   // How far a spot is from the middle of the track: plus = right of it
   const offTrack = (x, y) => {
     if (x < 0 || y < 0 || x >= size || y >= size) return 999;
@@ -215,7 +223,7 @@ const layOut = (plan) => {
   };
   // Where buildings line the road: how far a kart can go to the left and right of its middle.
   // (Two roads side by side meet halfway)
-  if (plan.verge) path.forEach((p, k) => {
+  if (plan.verge && !plan.course) path.forEach((p, k) => {
     p.room = [-1, 1].map((m) => {
       let d = p.half;
       for (; d < p.half + plan.verge; d += 2) { const { x, y } = beside(k, m * (d + 6)), at = nearest[(y >> 2) * cells + (x >> 2)]; if (at >= 0 && Math.min(Math.abs(at - k), N - Math.abs(at - k)) > 60 && !roofed(k)) break; }
@@ -229,14 +237,14 @@ const layOut = (plan) => {
     return d > 14 && gate.every((g) => Math.hypot(g.x - x, g.y - y) > room + 30) && (!plan.pond || Math.hypot(x - plan.pond.x, y - plan.pond.y) > plan.pond.r + room) && things.every((t) => Math.hypot(t.x - x, t.y - y) > room + 16);
   };
   // The finish line's banner hangs between two posts, either side of path[0]
-  const gate = [-1, 1].map((m) => beside(0, m * (path[0].half + 9)));
+  const gate = plan.course ? [] : [-1, 1].map((m) => beside(0, m * (path[0].half + 9)));
   for (const g of gate) solids.push({ ...g, r: 4 });
   const boxes = plan.boxRows.flatMap((part) => {
     const k = Math.round(part * N), { half, hole } = pathAt(k), middle = (hole + half) / 2, apart = (half - hole) / 4;
     const spread = hole ? [-middle - apart, -middle + apart, middle - apart, middle + apart] : BOX_LANES.map((side) => side * half); // (two in the middle of each way around a hole)
-    return spread.map((side) => ({ ...beside(k, side), gone: 0, low: sink(k) < 0 }));
+    return spread.map((side) => ({ ...beside(k, side), gone: 0, low: sink(k) < 0, z: path[k].z || 0 }));
   });
-  const t = { ...plan, short, tunnel, roofed, sink, isLow, depthAt, lowAt, across, unit, size, cells, path, N, pathAt, nearest, offTrack, onRoad, beside, pastEdge, islands, things, solids, fences, pens, gate, boxes, craters: [] }; // (craters: holes that open during the race)
+  const t = { ...plan, short, tunnel, roofed, sink, isLow, depthAt, heightAt, lowAt, across, unit, size, cells, path, N, pathAt, nearest, offTrack, onRoad, beside, pastEdge, islands, things, solids, fences, pens, gate, boxes, craters: [] }; // (craters: holes that open during the race)
   if (plan.pads) {
     const middle = (tunnel.mouth + tunnel.exit) / 2, { gap } = plan.pads;
     t.pads = { ...plan.pads, middle, panels: [[tunnel.mouth, middle - gap / 2], [middle + gap / 2, tunnel.exit]] };
@@ -1394,10 +1402,11 @@ export const breakOff = (t, c) => {
 };
 export const putBack = (t, was) => was.forEach((pixels, level) => { const { map } = t.ground[level]; for (let k = pixels.length - 2; k >= 0; k -= 2) map[pixels[k]] = pixels[k + 1]; });
 
-export const TRACKS = [FARM, COOKOUT, BUTCHER, MILKYWAY]; // in order for the grand prix
+export const TRACKS = [FARM, COOKOUT, BUTCHER, MILKYWAY]; // in order for the grand prix. (rodeo.js adds its own at the end)
 export const buildTrack = (id) => {
   const t = layOut(TRACKS.find((plan) => plan.id === id));
-  t.ground = paintGround(t);
+  if (t.course) t.build(t); // (made of triangles instead: see world.js)
+  else t.ground = paintGround(t);
   if (t.tunnel) paintTunnel(t);
   if (t.space) t.space = t.space();
   else { t.hills = t.hills(); t.clouds = t.clouds(); }

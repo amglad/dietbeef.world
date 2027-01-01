@@ -1,7 +1,7 @@
 // ==== BEEFKART's sound: every instrument, effect and moo is made here, with no recordings ====
 // Works like a 16-bit console: short waves made up front, played back at different speeds,
 // through one shared echo. The songs themselves are in songs.js.
-import { SONGS, compile } from './songs.js?v=97'; // (raise this along with the others: see the top of game.js)
+import { SONGS, compile } from './songs.js?v=98'; // (raise this along with the others: see the top of game.js)
 
 const RATE = 32000, TAU = Math.PI * 2, LOW = 0.0001;
 const hz = (note) => 440 * 2 ** ((note - 69) / 12);
@@ -294,6 +294,15 @@ const EFFECTS = {
     p.noise(1.2, { f: 1800, to: 700, time: 1.3, vol: 0.4, q: 0.5, a: 0.35 });
   },
   vent: (p) => { p.noise(0, { f: 2800, to: 5200, time: 0.7, vol: 0.5, q: 0.5, a: 0.03 }); },
+  // The rodeo: hooves coming down, the chute's gate, boots, and the crowd as the rider comes off
+  stomp: (p) => { p.drum(0, 'm', 1.5); p.drum(0.015, 'k', 1.1); p.tone(0, { f: 74, to: 34, time: 0.5, vol: 0.5 }); p.noise(0.02, { type: 'lowpass', f: 420, to: 110, time: 0.4, vol: 0.9, q: 0.6 }); },
+  stomphit: (p) => { p.drum(0, 'm', 1.3); p.noise(0, { f: 420, to: 160, time: 0.22, vol: 0.7 }); p.tone(0.05, { f: 700, to: 140, time: 0.5, vol: 0.24, wave: 'triangle', wave2: 14 }); },
+  hornhit: (p) => { p.drum(0, 'm', 1.2); p.drum(0, 'k', 1); p.tone(0.05, { f: 220, to: 1400, time: 0.55, vol: 0.22, wave: 'triangle', wave2: 12 }); },
+  cuphit: (p) => { p.drum(0, 'z', 1.1); p.tone(0.02, { f: 300, to: 620, time: 0.2, vol: 0.22, wave: 'triangle' }); p.noise(0.05, { f: 1100, to: 420, time: 0.35, vol: 0.5, q: 0.8 }); },
+  boothit: (p) => { p.drum(0, 'z', 1.3); p.drum(0, 'k', 0.9); p.tone(0.04, { f: 520, to: 190, time: 0.35, vol: 0.24, wave: 'triangle', wave2: 12 }); },
+  boot: (p) => { p.drum(0, 'z', 0.8); p.drum(0, 'k', 0.5); p.note(0.03, 'bell', 91, 0.08, 0.07); }, // (with a little jingle)
+  chute: (p) => { p.drum(0, 'm', 0.9); p.note(0, 'bell', 62, 0.4, 0.3); p.tone(0.05, { f: 210, to: 340, time: 0.5, vol: 0.1, wave: 'sawtooth', low: 900, a: 0.1 }); p.drum(0.58, 'k', 1); p.note(0.58, 'bell', 57, 0.4, 0.3); },
+  thrown: (p) => { p.tone(0, { f: 95, to: 62, time: 0.9, vol: 0.34, wave: 'sawtooth', low: 620, wave2: 9, a: 0.08 }); p.noise(0.15, { f: 620, to: 1000, time: 1.9, vol: 1, q: 0.5, a: 0.45 }); p.tone(0.1, { f: 420, to: 1150, time: 0.7, vol: 0.12, wave: 'triangle', a: 0.05 }); }, // a bellow, a yelp, and the whole crowd
   launch: (p) => { p.tone(0, { f: 200, to: 1300, time: 0.35, vol: 0.18 }); p.noise(0, { f: 900, to: 5000, time: 0.5, vol: 0.5, q: 0.7 }); },
   beef: (p) => { p.drum(0, 'm', 0.9); p.noise(0, { f: 420, to: 170, time: 0.2, vol: 0.8 }); p.note(0.03, 'bell', 71, 0.2, 0.2); }, // a swinging side of beef, on a chain
   dinner: (p) => { for (let n = 0; n < 9; n++) p.note(n * 0.085, 'bell', n % 2 ? 88 : 84, 0.4, 0.62); }, // the dinner triangle
@@ -311,6 +320,7 @@ const EFFECTS = {
   warp: (p) => { p.tone(0, { f: 300, to: 1500, time: 0.3, vol: 0.14 }); p.note(0.2, 'bell', 91, 0.4, 0.3); },
 };
 const LEVELS = { // evens them out: how loud each one should be in the game
+  stomp: 0.6, stomphit: 0.95, hornhit: 0.8, cuphit: 2, boothit: 1.4, boot: 1, chute: 0.9, thrown: 1.5,
   gas: 1.5, stink: 1.3, clang: 1.1, clanghit: 0.9, clanged: 1,
   honk: 1.1, carhit: 0.9, pad: 2.1, bog: 1.3, swap: 1.9,
   bull: 0.65, bullhit: 0.8, drone: 1.9, aim: 2.9, locked: 2.2, cleaver: 1.1, cleaverhit: 1.1,
