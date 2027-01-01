@@ -5,7 +5,7 @@
 // matter what order things are drawn in, and a floor or a wall can never show what's behind it.
 //
 // The karts and items are still flat pictures. "hide" says which part of one is behind something.
-import { LENS, SQUARE, clamp } from './tracks.js?v=106';
+import { LENS, SQUARE, clamp } from './tracks.js?v=107';
 
 const NEAR = 3;      // nothing closer to the camera than this is drawn
 const CELL = 640;    // the world is cut into squares this size, and only those in sight are drawn

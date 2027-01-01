@@ -23,8 +23,8 @@
 // layer: the part only plays when the game asks for at least that much. The menus add one
 //   on every screen, and the winning and losing songs grow with how well or badly it went.
 // places: the same song, played differently in each part of a track. as: other instruments (and how
-//   much louder, and how many half steps up; null = silent). hits: other drums. tone: everything above
-//   this pitch is duller. room: how much you hear the walls. echo: more or less of it than usual. vol.
+//   much louder, and how many half steps up). tone: everything above
+//   this pitch is duller. room: how much you hear the walls. echo: more or less of it than usual.
 
 export const SONGS = {
   // The home screen: an easygoing shuffle for a brass section
@@ -203,9 +203,9 @@ export const SONGS = {
       lead: { on: 'whistle', vol: 0.62, echo: 0.45 }, sing: { on: 'ooh', vol: 0.3, pan: -0.2, play: 'copy', echo: 0.35 }, guitar: { on: 'twang', vol: 0.62, pan: 0.3, echo: 0.3 }, horns: { on: 'brass', vol: 0.46, pan: -0.15, echo: 0.25 }, low: { on: 'trombone', vol: 0.34, pan: -0.4, play: 'harmony' },
       pad: { on: 'strings', vol: 0.3, pan: -0.3, play: 'chord', voices: 3 }, strum: { on: 'uke', vol: 0.42, pan: 0.45, play: 'chord', voices: 3 }, bass: { on: 'finger', vol: 0.56, play: 'bass' }, drums: { vol: 0.5, play: 'drums' },
     },
-    places: { // the cowboy band out in the parking lot, the ballpark's organ down a concrete hall, and a marching band up in the stands
-      hall: { as: { lead: ['organ', 1.15], horns: ['organ', 1.35], low: ['organ', 1], guitar: ['marimba', 1.5], strum: null, bass: ['upright', 1] }, hits: { g: 'c' }, tone: 5500, room: 0.5, echo: 1.3, vol: 1 },
-      stands: { as: { lead: ['brass', 0.75], sing: ['choir', 1.5, -12], bass: ['tuba', 1.3] }, hits: { z: 's' }, tone: 18000, room: 0.12, echo: 1.6, vol: 1 },
+    places: { // the same band all the way: a little roomier and softer in the hall, then out in the open with a crowd humming along
+      hall: { tone: 7000, room: 0.2, echo: 1.15 },
+      stands: { as: { sing: ['choir', 1.1, -12] }, room: 0.06, echo: 1.3 },
     },
     patterns: { bass: 'R..R8.R.R..R5.l.', strum: 'x.xxx.xxx.xxx.xx', drums: { k: 'x.....x.x.......', g: '....x.......x...', z: 'o.oo..oo..oo..oo', w: '..............o.' } },
     I: { louder: 1.45, chords: 'Dm | Dm | Bb | A7', lead: '', strum: '................',
