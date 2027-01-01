@@ -5,8 +5,8 @@
 //
 // COURSE is where it goes and how high. "build" makes everything along it, and "stage" is what
 // moves: dropped drinks, the cowboys who dropped them, and the bull.
-import { LETTERS, STEP, TRACKS, clamp, ink, newCanvas, randomFrom, rough, turnTo, AROUND } from './tracks.js?v=118';
-import { ball, block, builder, createView, facing, shades, skin, tube } from './world.js?v=118';
+import { LETTERS, STEP, TRACKS, clamp, ink, newCanvas, randomFrom, rough, turnTo, AROUND } from './tracks.js?v=119';
+import { ball, block, builder, createView, facing, shades, skin, tube } from './world.js?v=119';
 
 const TAU = Math.PI * 2;
 const HALF = 105, SIDE = 150;   // from the middle of the road to its edge, and to the wall or fence beyond
@@ -521,7 +521,7 @@ const stageRodeo = (t) => {
       const age = time - then, k = line - time * CUPS.speed / STEP, { r, wide } = DRINKS[kind];
       if (k < CUPS.to) continue;
       const m = lerp(hand.m, lane, Math.min(1, age / TOSS)), p = where(k, m), fell = age < TOSS ? 130 * (1 - (age / TOSS) ** 2) : Math.abs(Math.sin((age - TOSS) * 3)) * (6 + 26 * Math.exp(-(age - TOSS) * 2));
-      live.cups.push({ ...p, at: k, m, r, wide, kind, turn: -age * CUPS.speed / r, hop: fell, n, small: Math.min(1, (k - CUPS.to) / 6), vx: -Math.cos(p.angle) * CUPS.speed, vy: -Math.sin(p.angle) * CUPS.speed });
+      live.cups.push({ ...p, at: k, m, r, wide, kind, turn: age * CUPS.speed / r, hop: fell, n, small: Math.min(1, (k - CUPS.to) / 6), vx: -Math.cos(p.angle) * CUPS.speed, vy: -Math.sin(p.angle) * CUPS.speed });
     }
   };
   const drawCup = (c, list) => {
