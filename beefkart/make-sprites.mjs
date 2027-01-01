@@ -65,11 +65,18 @@ const tube = (a, b, r, color, r2 = r) => { // from point a to point b
   const x = unit(cross(Math.abs(z[2]) > 0.9 ? [0, 1, 0] : [0, 0, 1], z));
   return { kind: 'tube', at: a.map((v, k) => (v + b[k]) / 2), size: [r, r, Math.hypot(...sub(b, a)) / 2], taper: r2 / r, color, ax: [x, cross(z, x), z] };
 };
+// A flat cutout facing the viewer: corners are [x, z], y is how far back it is
+const cutout = (corners, y, color) => ({ kind: 'cutout', at: [0, y, 32], size: [40, 1, 40], corners, color });
 // Resize a set of shapes about the ground, or about a point
 const scaled = (shapes, s, o = [0, 0, 0]) => shapes.map((p) => ({ ...p, at: p.at.map((v, k) => o[k] + (v - o[k]) * s), size: p.size.map((v) => v * s) }));
 
 // Where a line (from o along d) first enters a shape: [distance, normal]
 const hit = (p, o, d) => {
+  if (p.kind === 'cutout') {
+    const t = (p.at[1] - o[1]) / d[1], x = o[0] + d[0] * t, z = o[2] + d[2] * t;
+    const inside = p.corners.reduce((odd, [ax, az], k) => { const [bx, bz] = p.corners.at(k - 1); return (az > z) !== (bz > z) && x < (bx - ax) * (z - az) / (bz - az) + ax ? !odd : odd; }, false);
+    return inside ? [t, unit([0, -0.9, 0.4])] : null;
+  }
   const rel = sub(o, p.at);
   const oo = p.ax.map((a, k) => dot(rel, a) / p.size[k]);
   const dd = p.ax.map((a, k) => dot(d, a) / p.size[k]);
@@ -796,12 +803,20 @@ const twice = (spots, color) => [-1, 1].flatMap((m) => chain(spots.map(([x, ...r
 const rays = (light, dark, z) => (p) => (Math.floor((Math.atan2(p[2] - z, p[0]) / TAU + 1) * 16 + 0.5) % 2 ? light : dark);
 const RIM = [ramp('#ffd848'), C.gold, ramp('#c88818')], rim = (p) => RIM[p[2] - p[0] > 52 ? 0 : p[2] - p[0] < 12 ? 2 : 1];
 const shield = (r, y, color) => ({ ...block([0, y, 32], [r, 2, r], color), cuts: [[16, 0.99], [30, 0.97], [45, 0.98], [60, 1.01], [76, 1.03]].flatMap(([a, far]) => [-1, 1].map((m) => [[m * Math.sin(a * D), 0, -Math.cos(a * D)], far])) });
+// A cow's foot, traced from a photo (Mitch's): corners are in the photo's pixels
+const foot = () => {
+  const X = (x) => (x - 350) * 0.07, Z = (y) => 32 - (y - 285) * 0.07, trace = (list, y, color) => cutout(list.map(([a, b]) => [X(a), Z(b)]), y, (p) => color(p[0] / 0.07 + 350, (32 - p[2]) / 0.07 + 285));
+  const [shine, horn, heel, fur, shade] = ['#e0a088', '#a85c44', '#5c3434', '#f4f0e8', '#ccc0b8'].map(ramp);
+  return [
+    trace([[540, 215], [596, 165], [626, 220], [618, 252], [580, 248]], -12, () => heel),
+    trace([[186, 262], [150, 350], [105, 435], [84, 488], [96, 508], [130, 518], [152, 506], [205, 415], [246, 330], [250, 280]], -12, (x, y) => (x + y * 0.5 < 352 ? shine : horn)),
+    trace([[274, 290], [255, 380], [212, 452], [172, 500], [170, 520], [186, 534], [240, 545], [340, 545], [430, 524], [490, 482], [515, 430], [547, 350], [548, 290]], -24, (x, y) => { const u = x + Math.max(0, y - 340) * 0.62; return u < 335 ? shine : u < 470 + (y - 400) * 0.35 ? horn : heel; }),
+    trace([[300, -80], [295, 5], [275, 80], [235, 170], [190, 245], [182, 280], [215, 300], [248, 312], [262, 268], [282, 318], [340, 330], [420, 334], [500, 330], [550, 312], [538, 235], [560, 200], [598, 165], [595, 80], [586, -80]].map(([x, y]) => { const a = X(x), b = Z(y) - 32, r = Math.hypot(a, b); return b > 0 && r > 24.5 ? [350 + a / r * 24.5 / 0.07, 285 - b / r * 24.5 / 0.07] : [x, y]; }), -36, (x, y) => (x > 500 - Math.max(0, y - 200) * 0.25 || (y > 185 && Math.abs(x - 278 + (y - 215) * 0.2) < 14) ? shade : fur)),
+  ];
+};
 const hoofCup = () => [
   tube([0, 0, 32], [0, 4, 32], 30, rim), tube([0, -1, 32], [0, 0, 32], 25, rays(C.green, ramp('#58c058'), 32)),
-  // The foot from the front: a spotted leg, a little fur at the ankle and two dark toes
-  tube([0, -12, 36], [0, -12, 54], 8, (p) => (p[0] + Math.sin(p[2] * 0.5) * 1.5 > 1 && p[2] > 40.5 ? C.black : C.white), 7.4),
-  ...[-1, 1].flatMap((m) => [tube([m * 7.8, -14, 13], [m * 8.8, -14, 20], 6, ramp('#7c5848'), 7.4), ball([m * 8.8, -14, 20], [7.4, 7.4, 7.4], ramp('#7c5848')), tube([m * 8.8, -14, 20], [m * 5.6, -14, 32], 7.3, ramp('#7c5848'), 4.6)]),
-  ...[[-6, 34.6, 4.8], [6, 34.6, 4.8], [0, 33.6, 5], [0, 37, 7.8]].map(([x, z, r]) => ball([x, -18, z], [r, r, r], C.white)),
+  ...foot(),
 ];
 const hornCup = () => [
   shield(30, 2, rim), shield(24, -1, rays(C.blue, ramp('#4c8cf0'), 32)),
