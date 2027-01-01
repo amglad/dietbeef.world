@@ -5,8 +5,8 @@
 //
 // COURSE is where it goes and how high. "build" makes everything along it, and "stage" is what
 // moves: dropped drinks, the cowboys who dropped them, and the bull.
-import { LETTERS, STEP, TRACKS, blend, clamp, ink, newCanvas, randomFrom, rough, turnTo, AROUND } from './tracks.js?v=100';
-import { ball, block, builder, createView, facing, shades, skin, tube } from './world.js?v=100';
+import { LETTERS, STEP, TRACKS, blend, clamp, ink, newCanvas, randomFrom, rough, turnTo, AROUND } from './tracks.js?v=101';
+import { ball, block, builder, createView, facing, shades, skin, tube } from './world.js?v=101';
 
 const TAU = Math.PI * 2;
 const HALF = 105, SIDE = 150;   // from the middle of the road to its edge, and to the wall or fence beyond
@@ -413,7 +413,7 @@ const buildRodeo = (t) => {
     w.shape([block([(a.x + e.x) / 2, (a.y + e.y) / 2, (z + 24) / 2 - 3], [half - 1.5, 13, (z + 24) / 2 + 3], k % 21 === 0 ? RED : STRAW, yaw)]);
   }
   // A filled-in circle of item boxes in the middle of it, which looks the same from all three ways in
-  for (const n of [0, 1, 2, 3]) for (let k = 0; k < Math.max(1, n * 6); k++) { const a = Math.PI / 6 + k / (n * 6 || 1) * TAU; t.boxes.push({ x: PIT.x + Math.cos(a) * n * 80, y: PIT.y + Math.sin(a) * n * 80, gone: 0, low: false, z: 0 }); }
+  for (const n of [0, 1, 2]) for (let k = 0; k < Math.max(1, n * 6); k++) { const a = Math.PI / 6 + k / (n * 6 || 1) * TAU; t.boxes.push({ x: PIT.x + Math.cos(a) * n * 80, y: PIT.y + Math.sin(a) * n * 80, gone: 0, low: false, z: 0 }); }
   // The bull's ring: steel panels, open where the road goes through
   for (let k = 0; k < 64; k++) {
     const a = k / 64 * TAU, b = (k + 1) / 64 * TAU, m = (a + b) / 2, gap = Math.min(...t.doors.map((d) => Math.abs(turnTo(m - d))));
@@ -424,18 +424,18 @@ const buildRodeo = (t) => {
   for (const [x, y] of [[4900, 3560], [5180, 3700], [4980, 4640], [5200, 4500], [6360, 3800], [6440, 4560], [6620, 4700], [6300, 4740], [6860, 4640], [5000, 3820]]) if (roadside(x, y, SIDE + 60) && !inPit(x, y, 60)) w.shape(barrel(x, y, 0, random() < 0.5 ? RED : ORANGE));
 
   // ---- The start, the checkpoints and the finish ----
-  const over = (k, banner, high = 130, reach = HALF + 28) => {
+  const over = (k, banner, high = 130, reach = SIDE - 5) => {
     const p = point(k), a = t.beside(k, -reach), b = t.beside(k, reach), z = p.z;
     w.wall([a.x, a.y], [b.x, b.y], z + high - 34, z + high, banner, { wide: 256, high: 31.9 });
     w.wall([b.x, b.y], [a.x, a.y], z + high - 34, z + high, banner, { wide: 256, high: 31.9 });
     for (const q of [a, b]) { const c = Math.cos(p.angle) * 5, s = Math.sin(p.angle) * 5; for (const [e, f] of [[[q.x - s, q.y + c], [q.x + s, q.y - c]], [[q.x + s, q.y - c], [q.x - s, q.y + c]]]) w.wall(e, f, z - 4, z + high + 4, art.pole, { wide: 16, high: 128 }); t.solids.push({ x: q.x, y: q.y, r: 5 }); }
   };
-  const line = (k, picture) => { const p = point(k), c = Math.cos(p.angle) * 15, s = Math.sin(p.angle) * 15, a = t.beside(k, -HALF + 6), b = t.beside(k, HALF - 6), z = p.z + 0.8; w.quad([a.x + c, a.y + s, z], [b.x + c, b.y + s, z], [b.x - c, b.y - s, z], [a.x - c, a.y - s, z], picture, [[0, 0], [255, 0], [255, 31.9], [0, 31.9]]); };
+  const line = (k, picture) => { const p = point(k), c = Math.cos(p.angle) * 15, s = Math.sin(p.angle) * 15, a = t.beside(k, -SIDE + 1), b = t.beside(k, SIDE - 1), z = p.z + 0.8; w.quad([a.x + c, a.y + s, z], [b.x + c, b.y + s, z], [b.x - c, b.y - s, z], [a.x - c, a.y - s, z], picture, [[0, 0], [255, 0], [255, 31.9], [0, 31.9]]); };
   over(0, art.banners.start, 190); line(0, art.hide);
   over(at.gate + 3, art.banners.check); line(at.gate + 3, art.line);
-  over(at.chute - 34, art.banners.check); line(at.chute - 34, art.line);
+  over(at.aisle + 1, art.banners.check); line(at.aisle + 1, art.line); // (where the road turns to wood)
   over(at.finish, art.banners.finish); line(at.finish, art.hide);
-  t.marks = [at.gate + 3, at.chute - 34, at.finish];
+  t.marks = [at.gate + 3, at.aisle + 1, at.finish];
 
   // Is this triangle's part of the crowd cheering? Its three pictures take turns (see "stage")
   t.scene = w.finish();
@@ -483,17 +483,30 @@ const stageRodeo = (t) => {
   const CUPS = { to: at.gate + 150, speed: 165, every: 11.5 };
   const DRINKS = { bottle: { r: 17, wide: 46 }, can: { r: 19, wide: 30 }, beer: { r: 23, wide: 32 }, soda: { r: 25, wide: 34 } };
   const ORDER = ['can', 'beer', 'can', 'can', 'bottle', 'can', 'beer', 'can', 'soda', 'can', 'bottle', 'can', 'beer'];
+  // When each one is dropped, by whom, worked out ahead for a whole race. They all roll equally fast, so two that come down level
+  // with each other stay side by side: nobody drops one unless there's this much hall (in points) in front of it and behind it
+  const APART = 50;
+  const drops = () => {
+    const list = [], last = WALKERS.map((_, w) => -75 + w * 2.3);
+    for (let then = -70; then < 1200; then += 0.25) WALKERS.forEach((o, w) => {
+      if (then - last[w] < CUPS.every * 0.9) return;
+      const hand = stroll(o, w, then), line = hand.k + then * CUPS.speed / STEP;
+      for (let k = list.length - 1; k >= 0 && list[k].then > then - 60; k--) if (Math.abs(list[k].line - line) < APART) return;
+      last[w] = then;
+      const n = list.length; list.push({ then, line, hand, n, kind: ORDER[n % ORDER.length], lane: [-62, 40, -8, 72, -36, 12][n % 6] });
+    });
+    return list;
+  };
+  let dropped = null;
   const rollCups = (time) => {
     live.cups = [];
-    WALKERS.forEach((o, w) => {
-      for (let j = Math.floor((time - w * 2.3) / CUPS.every); ; j--) {
-        const then = j * CUPS.every + w * 2.3, age = time - then, hand = stroll(o, w, then), k = hand.k - age * CUPS.speed / STEP;
-        if (k < CUPS.to) break;
-        const n = (j + 1000) * 4 + w, kind = ORDER[(j + 1000 + w * 3) % ORDER.length], { r, wide } = DRINKS[kind], lane = [-62, 40, -8, 72, -36, 12][(j + 1000 + w * 2) % 6];
-        const m = lerp(hand.m, lane, soft(age / 3)) + Math.sin(age * 0.9) * 14, p = where(k, m), fell = age < 0.5 ? 130 * (1 - (age / 0.5) ** 2) : Math.abs(Math.sin((age - 0.5) * 3)) * (6 + 26 * Math.exp(-(age - 0.5) * 2));
-        live.cups.push({ ...p, at: k, m, r, wide, kind, turn: -age * CUPS.speed / r, hop: fell, n, small: Math.min(1, (k - CUPS.to) / 6), vx: -Math.cos(p.angle) * CUPS.speed, vy: -Math.sin(p.angle) * CUPS.speed });
-      }
-    });
+    for (const { then, line, hand, n, kind, lane } of dropped ||= drops()) {
+      if (then > time) break;
+      const age = time - then, k = line - time * CUPS.speed / STEP, { r, wide } = DRINKS[kind];
+      if (k < CUPS.to) continue;
+      const m = lerp(hand.m, lane, soft(age / 3)) + Math.sin(age * 0.9) * 14, p = where(k, m), fell = age < 0.5 ? 130 * (1 - (age / 0.5) ** 2) : Math.abs(Math.sin((age - 0.5) * 3)) * (6 + 26 * Math.exp(-(age - 0.5) * 2));
+      live.cups.push({ ...p, at: k, m, r, wide, kind, turn: -age * CUPS.speed / r, hop: fell, n, small: Math.min(1, (k - CUPS.to) / 6), vx: -Math.cos(p.angle) * CUPS.speed, vy: -Math.sin(p.angle) * CUPS.speed });
+    }
   };
   const drawCup = (c, list) => {
     const s = c.small, side = [-Math.sin(c.angle), Math.cos(c.angle), 0], fwd = [Math.cos(c.angle), Math.sin(c.angle), 0], o = [c.x, c.y, c.z + c.r * s + c.hop], out = (m, a = 0, r = 0) => [0, 1, 2].map((k) => o[k] + side[k] * m * s + (fwd[k] * Math.cos(a) + (k === 2 ? Math.sin(a) : 0)) * r * s);
@@ -585,7 +598,7 @@ const stageRodeo = (t) => {
     for (const m of [-1, 1]) list.push(tube(to(4, m * 20), to(-18, m * 72, 28), 16, chaps, 13), tube(to(-18, m * 72, 28), to(-68, m * 82, 10), 13, chaps, 11), ball(to(-76, m * 84, 22), [22, 10, 10], skinOf('#5c3428'), yaw));
   };
 
-  const reset = () => { Object.assign(live, { rings: [], shake: 0, gate: 0, stomped: null, flash: null, spot: null, guide: null }); };
+  const reset = () => { Object.assign(live, { rings: [], shake: 0, gate: 0, stomped: null, spot: null, guide: null, crowd: 0, out: 0, won: false }); };
   // A pair of hooves comes down: dust, a jolt, and anyone right under them is flattened
   const stomp = (land, api, strong = 1) => {
     const x = (land[0].x + land[1].x) / 2, y = (land[0].y + land[1].y) / 2, z = t.heightAt(x, y), { you, hear, field, spinOut, tough, bits } = api, far = Math.hypot(you.x - x, you.y - y);
@@ -607,9 +620,15 @@ const stageRodeo = (t) => {
     if (leader.at > at.chute - 95) { if (!live.gate) hear('chute', point(at.chute), 1500); live.gate = Math.min(1, live.gate + dt * 1.7); }
     // Everyone's floodlights flash as they come into the arena
     if (live.flash !== null) live.flash += dt; else if (going && you.at > at.chute - 6) { live.flash = 0; hear('roar', you, 5000); }
-    // On the way to the last time through, a spotlight finds whoever's in first place, and stays on them
+    // The crowd: you hear it out on the stands, it's all around you in the arena, and it goes wild at the end
+    live.crowd = !going || you.at < at.stands ? 0 : you.at < at.aisle ? 0.3 : live.spot ? 1 : 0.75;
+    const out = t.passes.filter((p) => you.at > p.at + 50).length; // (another cheer each time you make it out from under the bull)
+    if (going && out > live.out) hear('hooray', you, 5000);
+    live.out = out;
+    if (going && leader.at >= at.finish && !live.won) { live.won = true; if (you.at > at.aisle) hear('roar', you, 5000); }
+    // As first place leaves the ring for the second time, a spotlight finds whoever's in first place, and stays on them
     const first = field.reduce((a, b) => ((b.done ? 1e9 - b.done : b.at) > (a.done ? 1e9 - a.done : a.at) ? b : a));
-    if (going && first.at > at.bull3 - 215) {
+    if (going && first.at > at.bull2 + 52) {
       const s = live.spot ||= { x: PIT.x, y: PIT.y, on: 0 }, ease = 1 - Math.exp(-dt * 7);
       s.on = Math.min(1, s.on + dt * 1.6); s.x += (first.x + first.vx * 0.13 - s.x) * ease; s.y += (first.y + first.vy * 0.13 - s.y) * ease;
     }
@@ -737,7 +756,7 @@ const duskClouds = () => {
 
 const HAZE = { lot: { color: [200, 104, 112], from: 2600, to: 7000, most: 0.6 }, hall: { color: [40, 24, 36], from: 700, to: 2400, most: 0.8 }, stands: { color: [104, 60, 88], from: 2000, to: 5200, most: 0.5 } };
 const RODEO = {
-  id: 'rodeo', times: 'rodeo-2', name: 'RIBEYE RODEO', road: HALF, unit: 4.5, rough: 0.62, course, verge: SIDE - HALF, skip: 0.03, still: true,
+  id: 'rodeo', finale: 'arena', times: 'rodeo-2', name: 'RIBEYE RODEO', road: HALF, unit: 4.5, rough: 0.62, course, verge: SIDE - HALF, skip: 0.03, still: true,
   get boxRows() { return [180, 593, 1032, 1548, 2167, 2683, 3173].map((k) => k / (course.end + course.lead + 1)); }, // (and a big circle of them in the bull's ring)
   dust: ['#c89060', '#e0b080', '#a06c44'], clods: ['#8c7468', '#a08878', '#6c5850'],
   sky: ['#382050', '#482858', '#5c3060', '#743868', '#90446c', '#ac5070', '#c86470', '#e07c6c', '#f0986c', '#f8b878'],

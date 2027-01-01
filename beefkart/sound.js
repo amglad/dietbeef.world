@@ -1,7 +1,7 @@
 // ==== BEEFKART's sound: every instrument, effect and moo is made here, with no recordings ====
 // Works like a 16-bit console: short waves made up front, played back at different speeds,
 // through one shared echo. The songs themselves are in songs.js.
-import { SONGS, compile } from './songs.js?v=100'; // (raise this along with the others: see the top of game.js)
+import { SONGS, compile } from './songs.js?v=101'; // (raise this along with the others: see the top of game.js)
 
 const RATE = 32000, TAU = Math.PI * 2, LOW = 0.0001;
 const hz = (note) => 440 * 2 ** ((note - 69) / 12);
@@ -66,6 +66,7 @@ const INSTRUMENTS = {
   marimba: { bases: [60, 72, 84], make: (f) => struck(f, 0.8, [[1, 1, 0.5], [3.98, 0.35, 0.12], [9.9, 0.12, 0.05]], 0.15), vol: 0.75 },
   steel: { bases: [69, 81], make: (f) => struck(f, 1.1, [[1, 0.9, 0.7], [2.01, 0.8, 0.5], [3.01, 0.3, 0.35], [4.04, 0.22, 0.2], [1.006, 0.4, 0.7], [5.98, 0.1, 0.1]], 0.2), vol: 0.69 },
   bell: { bases: [76, 90], make: (f) => struck(f, 1.5, [[1, 1, 1.1], [2, 0.4, 0.8], [3.01, 0.25, 0.5], [4.2, 0.2, 0.3], [6.8, 0.1, 0.12]], 0.05), vol: 0.44 },
+  ding: { bases: [79, 88], make: (f) => struck(f, 1.9, [[1, 1, 1.5], [1.004, 0.5, 1.5], [2.01, 0.55, 1], [2.99, 0.5, 0.7], [4.2, 0.35, 0.4], [5.43, 0.25, 0.25], [8.2, 0.14, 0.1]], 0.25), vol: 0.6 }, // a real bell, ringing on
   epiano: { bases: [64], make: (f) => { const out = new Float32Array(RATE * 1.6); for (let n = 0; n < out.length; n++) { const t = n / RATE; out[n] = Math.sin(TAU * f * t + 1.3 * Math.exp(-t * 5) * Math.sin(TAU * f * t) + 0.35 * Math.exp(-t * 22) * Math.sin(TAU * f * 14 * t)) * Math.exp(-t * 2.4); } return out; }, vol: 0.45 },
   pluck: { bases: [72, 84], make: (f) => { const c = cycles(f, falling(14, 0.9), [0, 2]).slice(0, RATE * 0.5); for (let n = 0, soft = 0; n < c.length; n++) { const t = n / c.length; soft += (c[n] - soft) * (0.75 * (1 - t) ** 3 + 0.08); c[n] = soft * (1 - t) ** 2.4; } return c; }, vol: 0.82 },
   // (a plucked wave that gets duller as it fades)
@@ -115,6 +116,7 @@ const DRUMS = {
   u: [() => mix([thump(250, 95, 0.4, 9), 1], [hiss(0.03, 0.02), 0.2]), 0.6], // an electric tom
   y: [() => mix([thump(420, 330, 0.16, 40), 1], [hiss(0.01, 0.01), 0.3]), 0.5], // bongos: the small one
   z: [() => mix([thump(290, 225, 0.22, 40), 1], [hiss(0.01, 0.01), 0.25]), 0.55], // and the big one
+  cheer: [() => crowd(3.2, 70, true), 1], // (not a drum: the arena's crowd, all at once)
   x: [() => hiss(1.3, 1.1, -0.4), 0.34],
   m: [() => mix([thump(115, 82, 0.6, 9), 1], [hiss(0.02, 0.02, 0.5), 0.2]), 0.9],
 };
@@ -178,7 +180,21 @@ const looped = (seconds, sample) => { const count = Math.floor(RATE * seconds), 
 const smooth = (data, over = 3000) => { const out = data.slice(0, data.length - over); for (let n = 0; n < over; n++) { const f = n / over; out[n] = data[n] * Math.sqrt(f) + data[out.length + n] * Math.sqrt(1 - f); } return out; }; // blends the end into the start
 const rumble = (seconds, soft) => { let v = 0; return looped(seconds, () => (v += (Math.random() * 2 - 1 - v) * soft)); };
 const beats = (seconds, hits) => { const out = new Float32Array(RATE * seconds); for (const [at, wave, level] of hits) for (let n = 0, from = Math.floor(at * RATE); n < wave.length; n++) out[(from + n) % out.length] += wave[n] * level; return out; };
+// A crowd: lots of people shouting "yeah" and "woo" at once, over clapping. Each has their own pitch, which swoops up
+// and back down. It goes around, so the end runs into the beginning. (swell: one big cheer instead, which fades away)
+const crowd = (seconds, people, swell = false) => { // (made at half the detail, which is plenty for a crowd and takes half as long)
+  const HALF = RATE / 2, out = new Float32Array(HALF * seconds), size = out.length, mouths = [[[700, 260, 1], [1250, 300, 0.8], [2700, 500, 0.35]], [[420, 180, 1], [900, 220, 0.5], [2500, 400, 0.12]]];
+  const tables = [150, 210, 290, 390].map((f) => mouths.map((m) => { const c = cycles(1, falling(Math.min(24, Math.floor(4200 / f)), 0.55, (h) => near(h, f, m))); return Float32Array.from({ length: 512 }, (_, n) => c[Math.floor(n / 512 * RATE)]); }));
+  for (let n = 0; n < people; n++) {
+    const tone = n % 4, table = tables[tone][n % 3 ? 0 : 1], f = [150, 210, 290, 390][tone] * (0.85 + Math.random() * 0.35), long = Math.floor(HALF * (0.5 + Math.random() * (swell ? 1.6 : 1.1))), from = Math.floor(swell ? Math.random() ** 1.7 * (size - long) : Math.random() * size), loud = (0.35 + Math.random() * 0.65) * (swell ? 1 - 0.75 * from / size : 1), up = 0.12 + Math.random() * 0.3, rasp = Math.random() * 0.25;
+    for (let k = 0, at = Math.random() * 512; k < long; k++) { const t = k / long; at += f * (1 + up * Math.sin(Math.min(1, t * 1.6) * Math.PI * 0.8)) * (1 + 0.02 * Math.sin(k / HALF * TAU * 6)) / HALF * 512; out[(from + k) % size] += table[at & 511] * loud * Math.sin(Math.PI * t ** 0.6) * (1 + rasp * (Math.random() * 2 - 1)); }
+  }
+  for (let n = 0; n < seconds * 70; n++) { const from = Math.floor(Math.random() * size), loud = 1.2 + Math.random() * 2.2; for (let k = 0, last = 0; k < 250; k++) { const v = Math.random() * 2 - 1; out[(from + k) % size] += (v - last * 0.6) * loud * Math.exp(-k / 45) * (swell ? 1 - 0.8 * from / size : 1); last = v; } } // clapping
+  if (swell) for (let n = 0; n < 4; n++) { const from = Math.floor((0.25 + Math.random() * 1.6) * HALF), f = 1900 + Math.random() * 700; for (let k = 0, at = 0; k < HALF * 0.55; k++) { const t = k / HALF / 0.55; at += f * (t < 0.3 ? 1 + t : t < 0.5 ? 0.85 : 0.85 + (t - 0.5) * 1.1) / HALF; if (from + k < size) out[from + k] += Math.sin(TAU * at) * 1.6 * Math.sin(Math.PI * t) * (t > 0.38 && t < 0.48 ? 0.1 : 1); } } // and some whistling
+  return Float32Array.from({ length: size * 2 }, (_, k) => (k & 1 ? (out[k >> 1] + out[((k >> 1) + 1) % size]) / 2 : out[k >> 1]));
+};
 const LOOPS = {
+  crowd: [() => crowd(3.5, 80), 1, 5200],
   engine: [() => looped(0.5, (t) => { const p = (t * 60) % 1, q = (t * 30) % 1; return Math.exp(-p * 5) * (q < 0.5 ? 1 : 0.65) * (1 + 0.5 * Math.sin(TAU * 420 * t)) + 0.28 * Math.sin(TAU * 120 * t) + 0.12 * Math.sin(TAU * 240 * t) - 0.2; }), 1, 1900], // putt putt putt
   dirt: [() => smooth(rumble(1.2, 0.09)), 1, 900],
   skid: [() => { // tires scrubbing sideways: a low, gritty rasp that catches and slips many times a second, and no clear note to it
@@ -273,7 +289,7 @@ const EFFECTS = {
   cleaverhit: (p) => { p.drum(0, 'm', 1.1); p.tone(0.05, { f: 900, to: 180, time: 0.5, vol: 0.24, wave: 'triangle', wave2: 14 }); },
   gas: (p) => { for (const [at, f, to, time] of [[0, 150, 118, 0.16], [0.15, 126, 104, 0.12], [0.27, 138, 74, 0.5]]) { p.tone(at, { f, to, time, vol: 0.34, wave: 'sawtooth', low: 1000, wave2: 21 }); p.tone(at, { f: f * 2.02, to: to * 2.02, time, vol: 0.12, wave: 'square', low: 1300, wave2: 21 }); } }, // pbbbt
   stink: (p) => { p.tone(0, { f: 520, to: 250, time: 0.55, vol: 0.24, wave: 'triangle', wave2: 7 }); p.tone(0.05, { f: 390, to: 190, time: 0.55, vol: 0.16, wave: 'triangle', wave2: 8 }); }, // a queasy slide down
-  clang: (p, n = 0) => { const soft = 0.8 ** n, low = n % 2 ? 0.92 : 1; p.drum(0, 'b', 3.4 * soft); if (!n) p.drum(0, 'k', 1); for (const [f, v, time] of [[294, 0.3, 0.4], [440, 0.24, 0.34], [634, 0.16, 0.26]]) p.tone(0.003, { f: f * low, to: f * low * 0.985, time, vol: v * soft, wave: 'triangle' }); }, // KONK (and konk, konk, softer each swing)
+  clang: (p, n = 0) => { const soft = 0.85 ** n; p.drum(0, 'b', 1.1 * soft); p.note(0, 'ding', n % 2 ? 81 : 84, 1.5, 0.95 * soft); p.note(0.004, 'ding', n % 2 ? 93 : 96, 0.8, 0.3 * soft); }, // DING (and then dong, ding, dong, as it swings)
   clanghit: (p) => { p.drum(0, 'm', 1); p.tone(0.03, { f: 300, to: 760, time: 0.24, vol: 0.24, wave: 'triangle', wave2: 13 }); },
   clanged: (p) => { p.drum(0, 'k', 1); p.drum(0.02, 'b', 1.4); p.tone(0.02, { f: 760, to: 150, time: 0.35, vol: 0.24, wave: 'triangle' }); }, // whatever was coming at you, knocked out of the air
   // Traffic, and the pads in the tunnel
@@ -301,7 +317,8 @@ const EFFECTS = {
   boothit: (p) => { p.drum(0, 'z', 1.3); p.drum(0, 'k', 0.9); p.tone(0.04, { f: 520, to: 190, time: 0.35, vol: 0.24, wave: 'triangle', wave2: 12 }); },
   boot: (p) => { p.drum(0, 'z', 0.8); p.drum(0, 'k', 0.5); p.note(0.03, 'bell', 91, 0.08, 0.07); }, // (with a little jingle)
   chute: (p) => { p.drum(0, 'm', 0.9); p.note(0, 'bell', 62, 0.4, 0.3); p.tone(0.05, { f: 210, to: 340, time: 0.5, vol: 0.1, wave: 'sawtooth', low: 900, a: 0.1 }); p.drum(0.58, 'k', 1); p.note(0.58, 'bell', 57, 0.4, 0.3); },
-  roar: (p) => { p.drum(0, 'k', 1); p.drum(0, 'm', 0.8); p.drum(0.3, 'k', 0.8); p.noise(0.1, { f: 620, to: 1000, time: 2.1, vol: 1, q: 0.5, a: 0.4 }); }, // the floodlights slam on, and the whole crowd
+  roar: (p) => { p.drum(0, 'k', 1); p.drum(0, 'm', 0.8); p.drum(0.3, 'k', 0.8); p.drum(0.05, 'cheer', 1.6); }, // the floodlights slam on, and the whole crowd
+  hooray: (p) => p.drum(0, 'cheer', 1.1),
   launch: (p) => { p.tone(0, { f: 200, to: 1300, time: 0.35, vol: 0.18 }); p.noise(0, { f: 900, to: 5000, time: 0.5, vol: 0.5, q: 0.7 }); },
   beef: (p) => { p.drum(0, 'm', 0.9); p.noise(0, { f: 420, to: 170, time: 0.2, vol: 0.8 }); p.note(0.03, 'bell', 71, 0.2, 0.2); }, // a swinging side of beef, on a chain
   dinner: (p) => { for (let n = 0; n < 9; n++) p.note(n * 0.085, 'bell', n % 2 ? 88 : 84, 0.4, 0.62); }, // the dinner triangle
@@ -319,8 +336,8 @@ const EFFECTS = {
   warp: (p) => { p.tone(0, { f: 300, to: 1500, time: 0.3, vol: 0.14 }); p.note(0.2, 'bell', 91, 0.4, 0.3); },
 };
 const LEVELS = { // evens them out: how loud each one should be in the game
-  stomp: 0.6, stomphit: 0.95, cuphit: 2, boothit: 1.4, boot: 1, chute: 0.9, roar: 1.3,
-  gas: 1.5, stink: 1.3, clang: 1.1, clanghit: 0.9, clanged: 1,
+  stomp: 0.6, stomphit: 0.95, cuphit: 2, boothit: 1.4, boot: 1, chute: 0.9, roar: 1.05, hooray: 1.3,
+  gas: 1.5, stink: 1.3, clang: 2.2, clanghit: 0.9, clanged: 1,
   honk: 1.1, carhit: 0.9, pad: 2.1, bog: 1.3, swap: 1.9,
   bull: 0.65, bullhit: 0.8, drone: 1.9, aim: 2.9, locked: 2.2, cleaver: 1.1, cleaverhit: 1.1,
   saucer: 1.9, abduct: 2, spat: 2.2, tick: 6.84, move: 4.57, pick: 1.78, back: 2.88, nope: 1.19, on: 0.7, off: 0.76, erase: 1.05, start: 0.68, pause: 0.62, resume: 0.58, tally: 0.81, pop: 4.62, hop: 2.07, land: 1.58, charged: 1.58, boost: 1.52, bump: 1.62, crash: 1.78, putback: 0.63, box: 0.98, spin: 0.95, got: 1.7, milk: 1.05, milkhit: 1.19, patty: 3.8, pattyhit: 1.86, sauce: 1.84, lasso: 1.4, lassohit: 2.19, cowbell: 0.98, bellhit: 1.3, herd: 0.76, herdhit: 0.58, thunder: 2.09, rumbles: 2.24, powerdown: 0.64, shutter: 0.8, vent: 1.4, launch: 1.64, beef: 1.0, dinner: 0.63, reach: 1.57, served: 1.08, comet: 0.97, impact: 0.88, shower: 0.72, falling: 1.14, rescue: 1.9, warp: 1.23, count: 1.07, green: 1.38, lap: 0.73, final: 0.91, finish: 1.33, wrong: 1.16, record: 0.66, trophy: 0.66, smash: 1.6, squish: 1.6, splash: 1.6,
@@ -519,9 +536,10 @@ export const createSound = (settings, given) => {
   const chore = () => { const job = chores.shift(); if (job && ctx) job(); };
   const wave = (on, base) => () => { const kind = INSTRUMENTS[on], f = kind.loop ? Math.round(hz(base)) : hz(base); once(`${on}${base}`, () => buffer(tidy(kind.make(f), !kind.loop))); };
   const readyMenus = (cows) => { chores = [...['tap', 'marimba', 'bell'].flatMap((on) => INSTRUMENTS[on].bases.map((b) => wave(on, b))), ...['pick', 'go'].flatMap((mood) => cows.map((cow) => () => once(`${cow} ${mood}`, () => buffer(voice(cow, mood)))))]; };
-  const readyUp = (name, cows) => {
-    chores = [() => once(`song ${name}`, () => scoreOf(name)), ...Object.values(SONGS[name].parts).filter((p) => p.on).flatMap((p) => INSTRUMENTS[p.on].bases.map((b) => wave(p.on, b))),
-      ...Object.keys(DRUMS).map((d) => () => once(`drum ${d}`, () => buffer(tidy(DRUMS[d][0]())))), ...['hurt', 'taunt'].flatMap((mood) => cows.map((cow) => () => once(`${cow} ${mood}`, () => buffer(voice(cow, mood)))))];
+  const readyUp = (name, cows, finale) => { // (finale: the song for the last stretch, where there is one)
+    const songs = finale ? [name, finale] : [name];
+    chores = [...songs.map((s) => () => once(`song ${s}`, () => scoreOf(s))), ...songs.flatMap((s) => Object.values(SONGS[s].parts)).filter((p) => p.on).flatMap((p) => INSTRUMENTS[p.on].bases.map((b) => wave(p.on, b))),
+      ...Object.keys(DRUMS).filter((d) => finale || d !== 'cheer').map((d) => () => once(`drum ${d}`, () => buffer(tidy(DRUMS[d][0]())))), ...(finale ? [() => once('loop crowd', () => buffer(tidy(LOOPS.crowd[0](), false)))] : []), ...['hurt', 'taunt'].flatMap((mood) => cows.map((cow) => () => once(`${cow} ${mood}`, () => buffer(voice(cow, mood)))))];
   };
 
   // After the page has been away, iPhones can leave the old sound system silent for good, even

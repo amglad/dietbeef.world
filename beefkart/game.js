@@ -6,12 +6,12 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=100';
-import { createSound } from './sound.js?v=100';
-import { KEYPAD, join, newRoom } from './online.js?v=100';
-import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, paintPads, putBack, randomFrom, turnTo } from './tracks.js?v=100';
-import './rodeo.js?v=100'; // (adds its track to TRACKS)
-const VERSION = '?v=100'; // raise them all (here, the five lines above, sound.js, world.js, rodeo.js and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=101';
+import { createSound } from './sound.js?v=101';
+import { KEYPAD, join, newRoom } from './online.js?v=101';
+import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, paintPads, putBack, randomFrom, turnTo } from './tracks.js?v=101';
+import './rodeo.js?v=101'; // (adds its track to TRACKS)
+const VERSION = '?v=101'; // raise them all (here, the five lines above, sound.js, world.js, rodeo.js and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -488,6 +488,7 @@ export const mount = async (section) => {
     for (const u of track.saucers || []) { const { vol, pan } = from(u, 520), now = beaming(u); sound.hold(`beam ${u.side}`, now === 2 ? 0.22 * vol : 0, 1.25, pan); }
     const wild = (kind, reach) => Math.max(0, ...flying.filter((f) => f.kind === kind && !f.done).map((f) => from(f, reach).vol));
     sound.hold('hooves', Math.max(0.6 * loudest((k) => k.herd > 0), 0.75 * wild('bull', 700)));
+    sound.hold('crowd', track.stage ? 0.85 * track.stage.live.crowd * (mode === 'finish' ? 0.6 : 1) : 0);
     sound.hold('buzz', 0.4 * wild('drone', 600));
     sound.ring(0.8 * loudest((k) => k.bell > 0 && k !== you));
     sound.instead(you.bell > 0 && mode === 'race' ? 'golden' : null);
@@ -1757,7 +1758,7 @@ export const mount = async (section) => {
     if (front()) { sound.music('title'); if (to === 'title') sound.readyMenus(RACERS.map((r) => r.file)); }
     else if (to in MENU_LAYER) sound.music('menu', { layer: MENU_LAYER[to] });
     else if (to === 'loading' || to === 'ready') sound.music(null, { fade: 0.5 });
-    if (to === 'ready') { sound.tune(track.id); sound.readyUp(track.id, field.map((k) => k.cow)); }
+    if (to === 'ready') { sound.tune(track.id); sound.readyUp(track.id, field.map((k) => k.cow), track.finale); }
     if (to === 'podium') { // each of the three cheers as the march begins
       const place = cup.table.indexOf(you);
       sound.music('podium', { layer: place ? 1 : 2, speed: perfect() ? 1.06 : 1 });
@@ -2107,7 +2108,7 @@ export const mount = async (section) => {
       if (mode === 'race') {
         const lap = lapOf(you);
         if (lap > you.lap || (you.done && you.laps.length < LAPS)) you.laps.push(you.done || crossed(you, you.lap));
-        if (lap > you.lap) { you.lap = lap; if (lap === LAPS) { say(track.marks ? 'FINAL LEG!' : 'FINAL LAP!'); tap('final'); sound.music(track.id, { again: true, delay: 1.4, fade: 0.12, from: 'loop', speed: 1.12, shift: 1 }); } else { say(track.marks ? 'CHECKPOINT!' : `LAP ${lap}`); tap('lap'); } }
+        if (lap > you.lap) { you.lap = lap; if (lap === LAPS) { say(track.marks ? 'FINAL LEG!' : 'FINAL LAP!'); if (track.finale) sound.music(track.finale, { delay: 0.1, fade: 0.2 }); else { tap('final'); sound.music(track.id, { again: true, delay: 1.4, fade: 0.12, from: 'loop', speed: 1.12, shift: 1 }); } } else { say(track.marks ? 'CHECKPOINT!' : `LAP ${lap}`); tap('lap'); } }
         const p = lineAt(you, 0), forward = you.vx * Math.cos(p.angle) + you.vy * Math.sin(p.angle);
         const straying = wrongWay > 0.8;
         wrongWay = forward < -40 && Math.cos(you.angle - p.angle) < 0 ? wrongWay + dt : 0;
@@ -3551,7 +3552,9 @@ export const mount = async (section) => {
     // A herd runs around whoever called it, brown and black-and-white cows in a checkerboard
     for (const k of field) if (k.herd > 0) for (const [front, wide, n] of [[20, -13, 0], [22, 12, 1], [2, -23, 2], [0, 23, 3], [-16, -15, 4], [-14, 17, 5]]) {
       const x = k.x + Math.cos(k.angle) * front - Math.sin(k.angle) * wide, y = k.y + Math.sin(k.angle) * front + Math.cos(k.angle) * wide, [side, far] = see(x, y);
-      if (far > 34) list.push({ far, side, prop: { name: [0, 3, 4].includes(n) ? 'cow2' : 'cow1', turn: k.angle - Math.atan2(y - camera.y, x - camera.x), scale: 0.42, lift: Math.abs(Math.sin(spinning * 13 + n * 1.3)) * 5, shadow: 9 }, on: k });
+      // (each on its own bit of ground, and all in the air together whenever the kart is)
+      const own = track.course ? track.heightAt(x, y) : 0, z = track.course && Math.abs(own - k.z) < 25 ? own : k.z || 0, air = k.up > 0 ? Math.max(0, (k.z || 0) + k.up - z) : 0;
+      if (far > 34) list.push({ far, side, prop: { name: [0, 3, 4].includes(n) ? 'cow2' : 'cow1', turn: k.angle - Math.atan2(y - camera.y, x - camera.x), scale: 0.42, lift: air + Math.abs(Math.sin(spinning * 13 + n * 1.3)) * (air ? 1.5 : 5), shadow: 9 }, on: track.course ? { z, low: false } : k });
     }
     const gate = track.gate.map((g) => see(g.x, g.y)), gateFar = gate.length && (gate[0][1] + gate[1][1]) / 2;
     if (gate.length && Math.max(gate[0][1], gate[1][1]) > 14 && gateFar < 1500) list.push({ far: gateFar, gate });
