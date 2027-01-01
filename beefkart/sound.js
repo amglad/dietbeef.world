@@ -1,7 +1,7 @@
 // ==== BEEFKART's sound: every instrument, effect and moo is made here, with no recordings ====
 // Works like a 16-bit console: short waves made up front, played back at different speeds,
 // through one shared echo. The songs themselves are in songs.js.
-import { SONGS, compile } from './songs.js?v=118'; // (raise this along with the others: see the top of game.js)
+import { SONGS, compile } from './songs.js?v=119'; // (raise this along with the others: see the top of game.js)
 
 const RATE = 32000, TAU = Math.PI * 2, LOW = 0.0001;
 const hz = (note) => 440 * 2 ** ((note - 69) / 12);
@@ -313,6 +313,15 @@ const EFFECTS = {
   boothit: (p) => { p.drum(0, 'z', 1.3); p.drum(0, 'k', 0.9); p.tone(0.04, { f: 520, to: 190, time: 0.35, vol: 0.24, wave: 'triangle', wave2: 12 }); },
   boot: (p) => { p.drum(0, 'z', 0.8); p.drum(0, 'k', 0.5); p.note(0.03, 'bell', 91, 0.08, 0.07); }, // (with a little jingle)
   chute: (p) => { p.drum(0, 'm', 0.9); p.note(0, 'bell', 62, 0.4, 0.3); p.tone(0.05, { f: 210, to: 340, time: 0.5, vol: 0.1, wave: 'sawtooth', low: 900, a: 0.1 }); p.drum(0.58, 'k', 1); p.note(0.58, 'bell', 57, 0.4, 0.3); },
+  // The cheese factory: presses coming down, blocks set down, running into one, and the machines with opinions
+  press: (p) => { p.noise(0, { f: 2400, to: 900, time: 0.16, vol: 0.25, q: 0.7 }); p.drum(0.02, 'm', 1.4); p.drum(0.02, 'k', 1.1); p.note(0.02, 'bell', 47, 0.5, 0.35); p.noise(0.12, { f: 3200, to: 1500, time: 0.5, vol: 0.22, q: 0.6, a: 0.06 }); }, // (and a hiss of air)
+  thud: (p) => { p.drum(0, 'z', 1); p.drum(0, 'm', 0.5); p.noise(0, { type: 'lowpass', f: 500, to: 160, time: 0.14, vol: 0.5 }); },
+  cheesehit: (p) => { p.drum(0, 'z', 1.2); p.noise(0, { f: 700, to: 260, time: 0.2, vol: 0.7, q: 1.2 }); p.tone(0.03, { f: 380, to: 150, time: 0.3, vol: 0.24, wave: 'triangle', wave2: 11 }); },
+  presshit: (p) => { p.drum(0, 'm', 1.3); p.noise(0, { f: 420, to: 160, time: 0.22, vol: 0.7 }); p.tone(0.05, { f: 800, to: 120, time: 0.55, vol: 0.24, wave: 'triangle', wave2: 16 }); },
+  detect: (p) => { for (const at of [0, 0.13]) p.note(at, 'pulse', 88, 0.07, 0.4); },
+  weighed: (p) => { p.note(0, 'bell', 84, 0.25, 0.5); p.note(0.09, 'bell', 91, 0.35, 0.5); },
+  heavy: (p) => { p.note(0, 'pulse', 55, 0.16, 0.5); p.note(0.2, 'pulse', 50, 0.3, 0.5); },
+  alarm: (p) => { for (let n = 0; n < 3; n++) { p.tone(n * 0.52, { f: 520, to: 780, time: 0.26, vol: 0.2, low: 2200, a: 0.03 }); p.tone(n * 0.52 + 0.26, { f: 780, to: 520, time: 0.24, vol: 0.2, low: 2200, a: 0.02 }); } },
   firework: (p) => { p.drum(0, 'm', 0.5); p.drum(0.07, 'k', 0.35); }, // a soft thud, from far away
   lights: (p) => { p.drum(0, 'k', 1); p.drum(0, 'm', 0.8); p.drum(0.3, 'k', 0.8); }, // the floodlights slam on
   launch: (p) => { p.tone(0, { f: 200, to: 1300, time: 0.35, vol: 0.18 }); p.noise(0, { f: 900, to: 5000, time: 0.5, vol: 0.5, q: 0.7 }); },
@@ -332,6 +341,7 @@ const EFFECTS = {
 };
 const LEVELS = { // evens them out: how loud each one should be in the game
   stomp: 0.6, stomphit: 0.95, cuphit: 2, boothit: 1.4, boot: 1, chute: 0.9, firework: 0.5, lights: 0.9,
+  press: 0.75, thud: 1.4, cheesehit: 2.1, presshit: 1, detect: 2, weighed: 0.9, heavy: 2, alarm: 0.8,
   gas: 1.5, stink: 1.3, clang: 1.3, clanghit: 0.9, clanged: 1,
   honk: 1.1, carhit: 0.9, pad: 2.1, bog: 1.3, swap: 1.9,
   bull: 0.65, bullhit: 0.8, drone: 1.9, aim: 2.9, locked: 2.2, cleaver: 1.1, cleaverhit: 1.1,
