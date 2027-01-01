@@ -5,8 +5,8 @@
 //
 // COURSE is where it goes and how high. "build" makes everything along it, and "stage" is what
 // moves: dropped drinks, the cowboys who dropped them, and the bull.
-import { LETTERS, STEP, TRACKS, blend, clamp, ink, newCanvas, randomFrom, rough, turnTo, AROUND } from './tracks.js?v=103';
-import { ball, block, builder, createView, facing, shades, skin, tube } from './world.js?v=103';
+import { LETTERS, STEP, TRACKS, blend, clamp, ink, newCanvas, randomFrom, rough, turnTo, AROUND } from './tracks.js?v=104';
+import { ball, block, builder, createView, facing, shades, skin, tube } from './world.js?v=104';
 
 const TAU = Math.PI * 2;
 const HALF = 105, SIDE = 150;   // from the middle of the road to its edge, and to the wall or fence beyond
@@ -314,7 +314,7 @@ const buildRodeo = (t) => {
   // ---- The concourse: a long hall that climbs around the outside ----
   const roof = 230;
   strip(at.gate, at.stands, ({ z }) => [[-SIDE, z + roof], [-SIDE, z], [SIDE, z], [SIDE, z + roof], [-SIDE, z + roof]],
-    [{ art: art.poster, across: [0, 127], along: 0.6, skip: (k) => (k >> 5) % 3 !== 0 }, road(art.tiles, { along: 256 / (SIDE * 2) }), null, { art: art.ceiling, across: [0, 255], turned: true, along: 0.8 }]);
+    [null, road(art.tiles, { along: 256 / (SIDE * 2) }), null, { art: art.ceiling, across: [0, 255], turned: true, along: 0.8 }]);
   // The walls, one shop after another. (Each is as long as its picture)
   for (const side of [-1, 1]) for (let k = at.gate, n = side > 0 ? 2 : 0; k < at.stands; n++) {
     const stop = Math.min(at.stands, k + 52), bare = Math.abs(point(k + 26).bend) > 0.0012 || n % 4 === 3, picture = bare ? art.poster : art.stands[(n * 2 + (side > 0 ? 1 : 0)) % 5];
