@@ -5,8 +5,8 @@
 //
 // COURSE is where it goes and how high. "build" makes everything along it, and "stage" is what
 // moves: dropped drinks, the cowboys who dropped them, and the bull.
-import { LETTERS, STEP, TRACKS, blend, clamp, ink, newCanvas, randomFrom, rough, turnTo, AROUND } from './tracks.js?v=99';
-import { ball, block, builder, createView, facing, shades, skin, tube } from './world.js?v=99';
+import { LETTERS, STEP, TRACKS, blend, clamp, ink, newCanvas, randomFrom, rough, turnTo, AROUND } from './tracks.js?v=100';
+import { ball, block, builder, createView, facing, shades, skin, tube } from './world.js?v=100';
 
 const TAU = Math.PI * 2;
 const HALF = 105, SIDE = 150;   // from the middle of the road to its edge, and to the wall or fence beyond
@@ -29,10 +29,10 @@ const COURSE = [
   [5900, 1720, 500, 340], [6400, 1500, 500, 344], [6680, 1500, 0, 346], [7200, 1500, 0, 470], [7900, 1500, 420, 470],
   [7900, 2640, 0, 470, { name: 'stands' }], [7900, 2800, 0, 470], [7900, 3020, 0, 540], [7900, 3180, 0, 540], [7900, 3420, 0, 470], [7900, 3800, 0, 470], [7900, 4060, 0, 548], [7900, 4200, 0, 548, { lip: 78 }], [7900, 4900, 0, 470],
   [7900, 5800, 700, 440], [7050, 5800, 0, 405], [6500, 5800, 0, 300], [6160, 5800, 0, 255, { name: 'aisle' }], [5800, 5800, 340, 212], [5800, 5450, 0, 165], [5800, 5250, 0, 92, { lip: 92, name: 'chute' }],
-  [5800, 5130, 0, 0, { name: 'arena' }], [5800, 4150, 0, 0, { name: 'bull1' }], [5800, 3480, 300, 0], [6160, 3480, 0, 0], [6300, 3480, 0, 40], [6440, 3480, 0, 0], [6800, 3480, 300, 0], [6800, 4150, 300, 0],
-  [5800, 4150, 0, 0, { name: 'bull2' }], [4550, 4150, 330, 0, { name: 'loose' }], [4550, 5050, 330, 0], [4900, 5050, 0, 0], [5040, 5050, 0, 40], [5180, 5050, 0, 0], [5320, 5050, 0, 40], [5460, 5050, 0, 0],
-  [6180, 5050, 0, 0], [6400, 5050, 0, 60], [6500, 5050, 0, 60, { lip: 60 }], [7150, 5050, 330, 0], [7150, 4500, 0, 0], [7150, 4300, 0, 56], [7150, 4160, 0, 56], [7150, 3960, 0, 0], [7150, 3130, 330, 0],
-  [6500, 3130, 0, 0], [6360, 3130, 0, 40], [6220, 3130, 0, 0], [6080, 3130, 0, 40], [5940, 3130, 0, 0], [5000, 3130, 0, 0, { name: 'finish' }], [4440, 3130, 0, 0],
+  // The arena: three times through the bull's ring, from three sides, like a star. Every way in is a sixth of the circle from the next
+  [5800, 5130, 0, 0, { name: 'arena' }], [5800, 4150, 0, 0, { name: 'bull1' }], [5800, 3130, 330, 0], [6250, 3130, 0, 0], [6390, 3130, 0, 46], [6530, 3130, 0, 0], [7150, 3130, 330, 0],
+  [7150, 3560, 0, 0], [7150, 3800, 0, 60], [7150, 3900, 0, 60, { lip: 60 }], [7150, 4929, 330, 0], [5800, 4150, 0, 0, { name: 'bull2' }],
+  [4550, 3428, 300, 0], [4550, 4010, 0, 0], [4550, 4150, 0, 46], [4550, 4290, 0, 0], [4550, 4872, 300, 0], [5800, 4150, 0, 0, { name: 'bull3' }], [6320, 3850, 0, 0, { name: 'finish' }], [6830, 3555.5, 0, 0],
 ];
 const course = (() => {
   let made = null;
@@ -224,11 +224,12 @@ const buildRodeo = (t) => {
     const d = Math.hypot(p.x - PIT.x, p.y - PIT.y);
     if (d < PIT.r) p.room = p.room.map((v) => Math.max(v, Math.sqrt(PIT.r ** 2 - d * d)));
   });
-  const wasOn = t.onRoad;
-  // In the parking lot and the hall it's all road, from wall to wall
-  const wide = (x, y) => { const k = t.nearest[(y >> 2) * t.cells + (x >> 2)]; return (k > end || k < at.stands) && Math.abs(t.offTrack(x, y)) < SIDE + 12; };
-  t.onRoad = (x, y, over) => wide(x, y) || inPit(x, y) || wasOn(x, y, over);
+  // It's all road, from wall to wall
+  t.onRoad = (x, y) => inPit(x, y) || Math.abs(t.offTrack(x, y)) < SIDE + 12;
   t.open = (x, y) => inPit(x, y, 60);
+  // The times through the ring, and its six openings: where each one comes in and goes out
+  t.passes = [at.bull1, at.bull2, at.bull3].map((k) => ({ at: k, out: point(k).angle }));
+  t.doors = t.passes.flatMap(({ out }) => [out, out + Math.PI]);
 
   // ---- The parking lot ----
   const { x1: sx1, x2: sx2, y1: sy1, y2: sy2, high: tall } = SHELL, BIG = 512;
@@ -303,7 +304,8 @@ const buildRodeo = (t) => {
   w.wall([sx1, gy - SIDE], [sx1, gy + SIDE], gz + 230, tall, art.brick, { high: 500 }); w.wall([sx1, gy - SIDE], [sx1, gy + SIDE], -4, gz, art.brick, { high: 174 });
   w.wall([sx1 - 12, gy - 420], [sx1 - 12, gy + 420], gz + 290, gz + 500, art.title, { wide: 512 });
   w.wall([4250, sy2 + 12], [6450, sy2 + 12], 330, 860, art.title, { wide: 512 }); // and a big one you can see from the start
-  for (const [x, y] of [[sx1 + 200, sy1 + 200], [sx2 - 200, sy1 + 200], [sx1 + 200, sy2 - 200], [sx2 - 200, sy2 - 200], [5680, sy2 - 60], [sx1 + 60, 4800]]) { // floodlights
+  t.floods = [[sx2 - 200, sy1 + 200], [sx1 + 200, sy1 + 200], [sx1 + 200, sy2 - 200], [sx2 - 200, sy2 - 200], [5680, sy2 - 60], [sx1 + 60, 4800]];
+  for (const [x, y] of t.floods) { // floodlights
     const yaw = Math.atan2(PIT.y - y, PIT.x - x);
     w.shape([tube([x, y, 700], [x, y, 1330], 26, POST, 16), block([x, y, 1370], [12, 150, 62], POST, yaw)]);
     for (let r = 0; r < 2; r++) for (let n = -2; n <= 2; n++) for (const out of [-14, 14]) w.shape([ball([x - Math.sin(yaw) * n * 56 + Math.cos(yaw) * out, y + Math.cos(yaw) * n * 56 + Math.sin(yaw) * out, 1344 + r * 52], [10, 22, 20], LAMP, yaw)]);
@@ -388,9 +390,9 @@ const buildRodeo = (t) => {
   { let k = at.stands; while (point(k).y < ay + RIM) k++; strip(at.stands, k, ({ z }) => [[-SIDE, z + 46], [-SIDE, z - 1]], [{ art: art.woodwall, across: [0, 46] }]); } // (and the wall along the road, up to there)
   w.quad([5500, ey, 40], [6260, ey, 40], [6260, 5960, 40], [5500, 5960, 40], art.concrete, [[0, 0], [760, 0], [760, 730], [0, 730]], { light: 5 });
   // The road along the walkway, and down the aisle to the chute
-  strip(at.stands, at.aisle, ({ z }) => [[-SIDE, z], [-HALF, z], [HALF, z], [SIDE, z]], [{ art: art.deckPlain, across: [0, 45] }, road(art.deck), { art: art.deckPlain, across: [0, 45] }]);
-  strip(at.aisle, at.chute, ({ z }) => [[-SIDE - 16, 0], [-SIDE - 16, z + 56], [-SIDE, z + 56], [-SIDE, z], [-HALF, z], [HALF, z], [SIDE, z], [SIDE, z + 56], [SIDE + 16, z + 56], [SIDE + 16, 0]],
-    [{ art: art.concrete, across: [255, 0] }, { art: art.curbTop, across: [15, 0] }, { art: art.woodwall, across: [0, 56] }, { art: art.deckPlain, across: [0, 45] }, road(art.planks), { art: art.deckPlain, across: [0, 45] }, { art: art.woodwall, across: [56, 0] }, { art: art.curbTop, across: [0, 15] }, { art: art.concrete, across: [0, 255] }]);
+  strip(at.stands, at.aisle, ({ z }) => [[-SIDE, z], [SIDE, z]], [road(art.deck)]);
+  strip(at.aisle, at.chute, ({ z }) => [[-SIDE - 16, 0], [-SIDE - 16, z + 56], [-SIDE, z + 56], [-SIDE, z], [SIDE, z], [SIDE, z + 56], [SIDE + 16, z + 56], [SIDE + 16, 0]],
+    [{ art: art.concrete, across: [255, 0] }, { art: art.curbTop, across: [15, 0] }, { art: art.woodwall, across: [0, 56] }, road(art.planks), { art: art.woodwall, across: [56, 0] }, { art: art.curbTop, across: [0, 15] }, { art: art.concrete, across: [0, 255] }]);
   { const p = point(at.chute); w.wall([p.x + SIDE + 16, p.y], [p.x - SIDE - 16, p.y], 0, p.z, art.woodwall, { high: 64 });
     for (const m of [-1, 1]) { const x = p.x + m * (SIDE + 8); w.wall([x + 8, p.y], [x - 8, p.y], p.z, p.z + 56, art.steel, { high: 56 }); w.shape([tube([x, p.y, 0], [x, p.y, 260], 10, RED)]); }
     w.wall([p.x - SIDE - 10, p.y + 2], [p.x + SIDE + 10, p.y + 2], 212, 262, art.hide, { wide: 256, high: 31.9 }); // (plain: words pop up in front of it)
@@ -398,11 +400,10 @@ const buildRodeo = (t) => {
 
   // ---- The arena ----
   for (let y = ay; y < ey; y += 380) for (let x = ax; x < ex; x += 370) w.quad([x, y, -2.5], [x + 370, y, -2.5], [x + 370, y + 380, -2.5], [x, y + 380, -2.5], art.dirt, [[x - ax, y - ay], [x - ax + 370, y - ay], [x - ax + 370, y - ay + 380], [x - ax, y - ay + 380]]);
-  const under = (k) => (k < at.arena + 60 ? -0.9 : 0); // (a little lower where the last stretch crosses over it)
   const others = (x, y, k) => path.some((p, j) => j % 3 === 0 && j > at.arena - 20 && j < end && Math.abs(j - k) > 60 && Math.hypot(p.x - x, p.y - y) < SIDE + 26);
   const drop = (a, b) => inPit((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, -18);
-  strip(at.chute + 1, end, ({ z }, k) => { const s = z * 0.8, o = under(k); return [[-SIDE - s, -4], [-SIDE, z + o], [SIDE, z + o], [SIDE + s, -4]]; },
-    [{ art: art.bank, across: [40, 0], skip: (j, k, a, b) => a[2] < -3 && b[2] < 1 }, road(art.track, { across: [-36, 291], skip: (j, k, a, b) => drop(a, b) }), { art: art.bank, across: [0, 40], skip: (j, k, a, b) => a[2] < 1 && b[2] < -3 }]);
+  strip(at.chute + 1, end, ({ z }) => { const s = z * 0.8; return [[-SIDE - s, -4], [-SIDE, z], [SIDE, z], [SIDE + s, -4]]; },
+    [{ art: art.bank, across: [40, 0], skip: (j, k, a, b) => a[2] < -3 && b[2] < 1 }, road(art.track, { skip: (j, k, a, b) => drop(a, b) }), { art: art.bank, across: [0, 40], skip: (j, k, a, b) => a[2] < 1 && b[2] < -3 }]);
   for (let k = 0; k < 40; k++) { const a = k / 40 * TAU, b = (k + 1) / 40 * TAU, at2 = (q, r) => [PIT.x + Math.cos(q) * r, PIT.y + Math.sin(q) * r, 0.7], uv = (q, r) => [600 + Math.cos(q) * r, 600 + Math.sin(q) * r]; w.quad(at2(a, 0), at2(a, PIT.r + 4), at2(b, PIT.r + 4), at2(b, 0), art.dirt, [uv(a, 0), uv(a, PIT.r + 4), uv(b, PIT.r + 4), uv(b, 0)]); }
   // Hay bales along both sides, wherever nothing else crosses
   for (const m of [-1, 1]) for (let k = at.arena + 6; k < end - 8; k += 7) {
@@ -411,9 +412,11 @@ const buildRodeo = (t) => {
     const half = Math.hypot(e.x - a.x, e.y - a.y) / 2, yaw = Math.atan2(e.y - a.y, e.x - a.x), z = Math.max(0, (p.z + point(k + 7).z) / 2 * 0.86);
     w.shape([block([(a.x + e.x) / 2, (a.y + e.y) / 2, (z + 24) / 2 - 3], [half - 1.5, 13, (z + 24) / 2 + 3], k % 21 === 0 ? RED : STRAW, yaw)]);
   }
+  // A filled-in circle of item boxes in the middle of it, which looks the same from all three ways in
+  for (const n of [0, 1, 2, 3]) for (let k = 0; k < Math.max(1, n * 6); k++) { const a = Math.PI / 6 + k / (n * 6 || 1) * TAU; t.boxes.push({ x: PIT.x + Math.cos(a) * n * 80, y: PIT.y + Math.sin(a) * n * 80, gone: 0, low: false, z: 0 }); }
   // The bull's ring: steel panels, open where the road goes through
   for (let k = 0; k < 64; k++) {
-    const a = k / 64 * TAU, b = (k + 1) / 64 * TAU, m = (a + b) / 2, gap = Math.min(...[0, 1, 2, 3].map((n) => Math.abs(turnTo(m - n * Math.PI / 2))));
+    const a = k / 64 * TAU, b = (k + 1) / 64 * TAU, m = (a + b) / 2, gap = Math.min(...t.doors.map((d) => Math.abs(turnTo(m - d))));
     if (gap < Math.asin((SIDE + 4) / PIT.r)) continue;
     const [p, q] = [a, b].map((v) => [PIT.x + Math.cos(v) * (PIT.r + 6), PIT.y + Math.sin(v) * (PIT.r + 6)]);
     w.wall(p, q, -3, 64, art.rail, { more: { two: true }, wide: 64, high: 63.9 });
@@ -444,7 +447,7 @@ const buildRodeo = (t) => {
 
 // ---- What moves ----
 // Everything here only depends on the race's clock, so it's the same on every screen and in every
-// time trial. (Except the bull at the end, which goes after the racers)
+// time trial
 const BEAT = 0.92;                        // seconds from one stomp to the next
 const LONG = 250, WIDE = 62;              // from the bull's front hooves to its back ones, and from left to right
 const SHAPE = {};
@@ -473,13 +476,13 @@ const danceSteps = () => {
 
 const stageRodeo = (t) => {
   const { at, end } = t.course, dance = danceSteps(), point = t.pathAt;
-  const live = { bull: null, rings: [], shake: 0, loose: null, gate: 0, gone: 0, cups: [], folk: [], swept: new Set() };
+  const live = { bull: null, rings: [], shake: 0, flash: null, spot: null, guide: null, gate: 0, cups: [], folk: [], swept: new Set() };
   const where = (k, m) => { const n = Math.floor(k), f = k - n, a = point(n), b = point(n + 1), ang = a.angle + turnTo(b.angle - a.angle) * f; return { x: lerp(a.x, b.x, f) - Math.sin(ang) * m, y: lerp(a.y, b.y, f) + Math.cos(ang) * m, z: b.lip || a.lip ? a.z : lerp(a.z, b.z, f), angle: ang }; };
 
   // What the cowboys drop: bottles, cans and cups of beer, and now and then a soda, rolling down the hall toward you
-  const CUPS = { to: at.gate + 150, speed: 165, every: 9.5 };
+  const CUPS = { to: at.gate + 150, speed: 165, every: 11.5 };
   const DRINKS = { bottle: { r: 17, wide: 46 }, can: { r: 19, wide: 30 }, beer: { r: 23, wide: 32 }, soda: { r: 25, wide: 34 } };
-  const ORDER = ['bottle', 'can', 'beer', 'can', 'bottle', 'can', 'bottle', 'beer', 'soda', 'bottle', 'can'];
+  const ORDER = ['can', 'beer', 'can', 'can', 'bottle', 'can', 'beer', 'can', 'soda', 'can', 'bottle', 'can', 'beer'];
   const rollCups = (time) => {
     live.cups = [];
     WALKERS.forEach((o, w) => {
@@ -547,23 +550,6 @@ const stageRodeo = (t) => {
     const feet = (o, y, lifted) => [-1, 1].map((m) => ({ x: o[0] - Math.sin(y) * WIDE * m, y: o[1] + Math.cos(y) * WIDE * m, up: lifted ? up * (kick ? 190 : 120) : 0, out: lifted && kick ? -up * 150 : lifted ? up * 34 : 0 }));
     return { n, part, kick, yaw, front: feet(front, yaw, !kick), back: feet(back, yaw, kick), rise: kick ? 0 : up, buck: kick ? up : 0, land: [-1, 1].map((m) => ({ x: to[0] - Math.sin(landYaw) * WIDE * m, y: to[1] + Math.cos(landYaw) * WIDE * m })), left: (0.86 - part) * BEAT, rider: 1 };
   };
-  // Loose: it gallops along the road, a leap at a time. Each leap ends with its front hooves in front of
-  // wherever its target is by then
-  const LEAP = 0.56, RUN = 1.75; // seconds for each, and how fast it goes next to a kart at top speed
-  const middle = (b) => { const four = [...b.front, ...b.back]; return [four.reduce((v, f) => v + f.x, 0) / 4, four.reduce((v, f) => v + f.y, 0) / 4]; };
-  // Done with them: straight back across the arena to the ring, where it picks up its bucking again
-  const homing = (h, time) => {
-    const u = clamp((time - h.start) / (h.hops * LEAP), 0, 1), then = bucking(h.start + h.hops * LEAP), [x2, y2] = middle(then), go = Math.atan2(y2 - h.y, x2 - h.x), hop = u * h.hops, part = u < 1 ? hop % 1 : 1, up = Math.sin(part * Math.PI);
-    const yaw = hop < 1 ? h.yaw + turnTo(go - h.yaw) * soft(hop) : go + turnTo(then.yaw - go) * soft(hop - h.hops + 1), at2 = (v, y) => { const px = lerp(h.x, x2, v), py = lerp(h.y, y2, v); return (along, reach, rise) => [-1, 1].map((m) => ({ x: px + Math.cos(y) * (along + reach) - Math.sin(y) * WIDE * m, y: py + Math.sin(y) * (along + reach) + Math.cos(y) * WIDE * m, up: lerp(h.z, 0, v) + rise, out: 0 })); }, feet = at2(u, yaw);
-    return { yaw, front: feet(LONG / 2, up * 50, up * 120), back: feet(-LONG / 2, -up * 50, up * 105), rise: up * 0.2, buck: up * 0.15, lift: lerp(h.z, 0, u) + up * 90, land: at2(Math.min(1, (Math.floor(hop) + 1) / h.hops), go)(LONG / 2, 0, 0), left: (1 - part) * LEAP, rider: 0, hop: Math.floor(hop), over: u >= 1 };
-  };
-  const running = (b) => {
-    const part = clamp(b.age / LEAP, 0, 1), p = where(lerp(b.from, b.to, part), lerp(b.m, b.goal, soft(part))), still = b.off ? 1 - soft(part) : 0, q = where(lerp(b.from, b.to, part) + b.way * 6, lerp(b.m, b.goal, soft(part))), yaw = b.turning > 0 ? b.yaw + turnTo(Math.atan2(q.y - p.y, q.x - p.x) - b.yaw) * (1 - b.turning) : Math.atan2(q.y - p.y, q.x - p.x);
-    if (still) { p.x += b.off[0] * still; p.y += b.off[1] * still; } // (it starts from wherever it was bucking)
-    const hop = Math.sin(part * Math.PI), c = Math.cos(yaw), s = Math.sin(yaw), feet = (along, reach, up) => [-1, 1].map((m) => ({ x: p.x + c * (along + reach) - s * WIDE * m, y: p.y + s * (along + reach) + c * WIDE * m, up: p.z + up, out: 0 }));
-    const e = where(b.to, b.goal), f = where(b.to + b.way * 6, b.goal), y2 = Math.atan2(f.y - e.y, f.x - e.x);
-    return { yaw, front: feet(LONG / 2, hop * 60, hop * 74), back: feet(-LONG / 2, -hop * 60, Math.max(0, Math.sin(part * Math.PI * 1.15 - 0.3)) * 60), rise: hop * 0.3 * (part < 0.5 ? 1 : 0.2), buck: hop * 0.24 * (part > 0.4 ? 1 : 0.1), lift: p.z + hop * 34, land: [-1, 1].map((m) => ({ x: e.x + Math.cos(y2) * LONG / 2 - Math.sin(y2) * WIDE * m, y: e.y + Math.sin(y2) * LONG / 2 + Math.cos(y2) * WIDE * m })), left: (1 - part) * LEAP, rider: 0 };
-  };
   const HIDE = '#6c3c34', BELLY = '#9c6048', HOOF = '#383038', HORN = '#f0e4c8';
   const drawBull = (b, list) => {
     const f = [Math.cos(b.yaw), Math.sin(b.yaw), 0], s = [-Math.sin(b.yaw), Math.cos(b.yaw), 0], lift = b.lift || 0, hide = skinOf(HIDE), light = skinOf(BELLY), hoof = skinOf(HOOF), horn = skinOf(HORN);
@@ -593,22 +579,22 @@ const stageRodeo = (t) => {
       drawRider(to, b.yaw, b.sway || 0, list);
     }
   };
-  const drawRider = (to, yaw, sway, list, thrown = false) => {
+  const drawRider = (to, yaw, sway, list) => {
     const jeans = skinOf('#3c5890'), shirt = skinOf('#e04038'), face = skinOf('#e8b088'), hat = skinOf('#f0e8e0'), chaps = skinOf('#a86c38'), wave = Math.sin(sway * 9) * 14;
-    list.push(ball(to(8, 0), [24, 27, 20], jeans, yaw), ball(to(44, 0), [21, 28, 34], shirt, yaw), ball(to(88, 0), [16, 15, 18], face, yaw), tube(to(96, 0), to(100, 0), 32, hat), tube(to(99, 0), to(118, 0), 17, hat, 14), tube(to(64, 26), to(thrown ? 110 : 116, 60 + wave, -10), 9, shirt, 8), ball(to(thrown ? 114 : 122, 64 + wave, -10), [9, 9, 9], face), tube(to(62, -26), to(8, thrown ? -70 : -8, 40), 9, shirt, 8));
-    for (const m of [-1, 1]) list.push(tube(to(4, m * 20), to(-18, m * (thrown ? 40 : 72), 28), 16, chaps, 13), tube(to(-18, m * (thrown ? 40 : 72), 28), to(-68, m * (thrown ? 50 : 82), 10), 13, chaps, 11), ball(to(-76, m * (thrown ? 52 : 84), 22), [22, 10, 10], skinOf('#5c3428'), yaw));
+    list.push(ball(to(8, 0), [24, 27, 20], jeans, yaw), ball(to(44, 0), [21, 28, 34], shirt, yaw), ball(to(88, 0), [16, 15, 18], face, yaw), tube(to(96, 0), to(100, 0), 32, hat), tube(to(99, 0), to(118, 0), 17, hat, 14), tube(to(64, 26), to(116, 60 + wave, -10), 9, shirt, 8), ball(to(122, 64 + wave, -10), [9, 9, 9], face), tube(to(62, -26), to(8, -8, 40), 9, shirt, 8));
+    for (const m of [-1, 1]) list.push(tube(to(4, m * 20), to(-18, m * 72, 28), 16, chaps, 13), tube(to(-18, m * 72, 28), to(-68, m * 82, 10), 13, chaps, 11), ball(to(-76, m * 84, 22), [22, 10, 10], skinOf('#5c3428'), yaw));
   };
 
-  const reset = () => { Object.assign(live, { rings: [], shake: 0, loose: null, gate: 0, stomped: null, thrown: null, freed: false, told: false }); };
+  const reset = () => { Object.assign(live, { rings: [], shake: 0, gate: 0, stomped: null, flash: null, spot: null, guide: null }); };
   // A pair of hooves comes down: dust, a jolt, and anyone right under them is flattened
-  const stomp = (land, api, strong = 1, mild = false) => { // (mild: only for show)
+  const stomp = (land, api, strong = 1) => {
     const x = (land[0].x + land[1].x) / 2, y = (land[0].y + land[1].y) / 2, z = t.heightAt(x, y), { you, hear, field, spinOut, tough, bits } = api, far = Math.hypot(you.x - x, you.y - y);
     hear('stomp', { x, y }, 1900);
     live.shake = Math.max(live.shake, strong * clamp(1 - far / 1900, 0, 1) ** 1.5 * 7);
-    live.rings.push({ x, y, z, age: 0, met: new Set(mild ? field : []) });
+    live.rings.push({ x, y, z, age: 0, met: new Set() });
     for (const h of land) {
       for (let n = 0; n < 14; n++) { const a = n / 14 * TAU, fast = 50 + Math.random() * 80; bits.push({ x: h.x + Math.cos(a) * 22, y: h.y + Math.sin(a) * 22, up: 2, rise: 30 + Math.random() * 50, vx: Math.cos(a) * fast, vy: Math.sin(a) * fast, life: 0.4 + Math.random() * 0.4, size: 3 + Math.random() * 5, color: t.dust[n % 3] }); }
-      if (!mild) for (const k of field) if (!k.far && !k.done && Math.hypot(k.x - h.x, k.y - h.y) < 34 + 6 * k.size && k.up < 40) { if (tough(k)) continue; spinOut(k, t.dust, 'stomphit', null, null); }
+      for (const k of field) if (!k.far && !k.done && Math.hypot(k.x - h.x, k.y - h.y) < 34 + 6 * k.size && k.up < 40) { if (tough(k)) continue; spinOut(k, t.dust, 'stomphit', null, null); }
     }
   };
   const RINGS = { reach: 235, time: 0.62 };
@@ -619,47 +605,21 @@ const stageRodeo = (t) => {
     const leader = field.reduce((a, b) => (b.at > a.at ? b : a));
     // The chute's gate swings open as the first one comes down to it
     if (leader.at > at.chute - 95) { if (!live.gate) hear('chute', point(at.chute), 1500); live.gate = Math.min(1, live.gate + dt * 1.7); }
-    // Once all but the last two are past the ring for the second time, the rider comes off and the bull goes after
-    // them: one fast run along the road, each of them hit once at most, and then back to its ring. The last two go by freely
-    const past = field.filter((k) => k.at > at.bull2 + 60).length;
-    if (!live.freed && going && (live.told || past >= Math.max(1, field.length - 2) || leader.at > lerp(at.loose, at.finish, 0.35))) {
-      const now = live.bull || bucking(time), c = middle(now), p = where(at.bull2, 0); live.freed = true;
-      live.loose = { from: at.bull2, to: at.bull2, m: 0, goal: 0, age: 0, way: 1, yaw: now.yaw, turning: 1, wait: 0.7, off: [c[0] - p.x, c[1] - p.y], got: new Set(field.filter((k) => k.at <= at.bull2 + 60)) };
-      live.thrown = { x: c[0], y: c[1], age: 0, yaw: now.yaw };
-      hear('thrown', { x: c[0], y: c[1] }, 5000); api.say("BULL'S LOOSE!");
+    // Everyone's floodlights flash as they come into the arena
+    if (live.flash !== null) live.flash += dt; else if (going && you.at > at.chute - 6) { live.flash = 0; hear('roar', you, 5000); }
+    // On the way to the last time through, a spotlight finds whoever's in first place, and stays on them
+    const first = field.reduce((a, b) => ((b.done ? 1e9 - b.done : b.at) > (a.done ? 1e9 - a.done : a.at) ? b : a));
+    if (going && first.at > at.bull3 - 215) {
+      const s = live.spot ||= { x: PIT.x, y: PIT.y, on: 0 }, ease = 1 - Math.exp(-dt * 7);
+      s.on = Math.min(1, s.on + dt * 1.6); s.x += (first.x + first.vx * 0.13 - s.x) * ease; s.y += (first.y + first.vy * 0.13 - s.y) * ease;
     }
-    if (live.thrown) live.thrown.age += dt;
-    if (live.loose?.home) {
-      const h = live.loose.home, now = homing(h, time);
-      if (now.hop !== h.hop) { if (h.hop !== undefined) stomp(now.over ? now.land : homing(h, h.start + now.hop * LEAP - 0.001).land, api, 0.9, true); h.hop = now.hop; }
-      live.bull = { ...now, sway: time };
-      if (now.over) { live.loose = null; live.stomped = null; }
-    } else if (live.loose) {
-      const b = live.loose, goHome = (late) => { const end2 = running({ ...b, age: LEAP }), [x, y] = middle(end2); b.home = { x, y, z: end2.lift, yaw: end2.yaw, start: time - late, hops: Math.max(2, Math.ceil(Math.hypot(x - PIT.x, y - PIT.y) / (api.topSpeed * RUN * LEAP))) }; };
-      if (b.wait > 0) b.wait -= dt;
-      else if ((b.age += dt) >= LEAP || b.from === b.to) {
-        if (b.from !== b.to) { stomp(running({ ...b, age: LEAP }).land, api, 1.1, true); b.off = null; }
-        // Off again, leaning toward the next one it hasn't had yet
-        // (Online, one device decides where it goes and tells the others, so it's in the same place on every screen)
-        if (b.next && (b.next.at > time - 2)) { const { at: then, ...next } = b.next; if (next.way) Object.assign(b, next, { age: clamp(time - then, 0, LEAP * 0.8), next: null, heard: time }); else goHome(clamp(time - then, 0, LEAP)); }
-        else if (api.follow && time - (b.heard ?? time) < 1.5) { Object.assign(b, { yaw: running({ ...b, age: b.from === b.to ? 0 : LEAP }).yaw, from: b.to, m: b.goal, age: 0, turning: b.off ? b.turning : 0, heard: b.heard ?? time }); }
-        else {
-          const extra = b.from === b.to ? 0 : clamp(b.age - LEAP, 0, LEAP / 2), ahead = field.filter((k) => !k.done && !b.got.has(k) && k.at > b.to - LONG / 2 / STEP), to = ahead.reduce((a, k) => (!a || k.at < a.at ? k : a), null);
-          if (!to || b.to > at.finish - 30) { goHome(extra); if (!api.follow) api.leap({ from: b.to, to: b.to, m: b.goal, goal: b.goal, way: 0, yaw: b.yaw, turning: 0, at: time - extra }); }
-          else {
-            const yaw = running({ ...b, from: b.to, to: b.to, age: 0 }).yaw, off = clamp(t.across(((Math.round(to.at) % t.N) + t.N) % t.N, to.x, to.y), -85, 85);
-            Object.assign(b, { from: b.to, to: b.to + api.topSpeed * RUN * LEAP / STEP, m: b.goal, goal: b.goal + clamp(off - b.goal, -60, 60), yaw, age: extra, way: 1 });
-            if (!api.follow) api.leap({ from: b.from, to: b.to, m: b.m, goal: b.goal, way: 1, yaw: b.yaw, turning: b.turning, at: time - b.age });
-          }
-        }
-      }
-      if (b.turning > 0 && b.wait <= 0) b.turning = Math.max(0, b.turning - dt / (LEAP * 0.7));
-      live.bull = { ...(b.home ? homing(b.home, time) : running(b)), sway: time };
-    } else {
-      live.bull = { ...bucking(time), sway: time }; if (live.freed) live.bull.rider = 0;
-      const { n, part } = live.bull, down = part >= 0.86 ? n : n - 1;
-      if (live.stomped !== down) { if (live.stomped !== null && live.stomped !== undefined) stomp(part >= 0.86 ? live.bull.land : dance[(down + dance.length) % dance.length].kick !== undefined ? bucking((down - 1 + 0.9) * BEAT).land : live.bull.land, api); live.stomped = down; }
-    }
+    // Which way through the ring is yours: arrows across the other ways out (only on your own screen)
+    const pass = mode === 'race' && t.passes.find((p) => you.at > p.at - 54 - 80 && you.at < p.at + 50);
+    if (pass && live.guide?.pass !== pass) live.guide = { pass, age: 0, away: 0 };
+    if (live.guide) { live.guide.age += dt; if (!pass && (live.guide.away += dt) > 0.3) live.guide = null; }
+    live.bull = { ...bucking(time), sway: time };
+    { const { n, part } = live.bull, down = part >= 0.86 ? n : n - 1;
+      if (live.stomped !== down) { if (live.stomped !== null && live.stomped !== undefined) stomp(part >= 0.86 ? live.bull.land : bucking((down - 1 + 0.9) * BEAT).land, api); live.stomped = down; } }
     // Dust rings run out from every stomp, and knock whoever's on the ground outwards. Hop, and they go under you
     for (const r of live.rings) {
       const was = r.age; r.age += dt;
@@ -676,16 +636,11 @@ const stageRodeo = (t) => {
     live.rings = live.rings.filter((r) => r.age < RINGS.time);
     if (!going) return;
     // Running into things: planted hooves and boots are like posts, and swinging ones and cups knock you over
-    // (Loose, it's the whole animal that counts, and only until it's had you once)
-    const feet = live.loose ? [] : [...live.bull.front, ...live.bull.back], run = live.loose && !live.loose.home && live.loose.wait <= 0 ? live.loose : null, [bx, by] = middle(live.bull), bc = Math.cos(live.bull.yaw), bs = Math.sin(live.bull.yaw);
+    const feet = [...live.bull.front, ...live.bull.back];
     for (const k of field) {
       if (k.far || k.fall || k.rescue || k.grab) continue;
       const r = 7 * k.size;
       for (const f of feet) { const fx = f.x + Math.cos(live.bull.yaw) * f.out, fy = f.y + Math.sin(live.bull.yaw) * f.out, d = Math.hypot(k.x - fx, k.y - fy) || 1; if (f.up - (k.z || 0) < 26 + k.up && d < 27 + r) bounce(k, (k.x - fx) / d, (k.y - fy) / d, 27 + r - d); }
-      if (run && !k.done && !run.got.has(k) && k.up < 120) {
-        const dx = k.x - bx, dy = k.y - by, along = dx * bc + dy * bs, side = Math.abs(dy * bc - dx * bs);
-        if (along > -LONG / 2 && along < LONG / 2 + 80 && side < 46 + r) { run.got.add(k); if (!tough(k)) spinOut(k, t.dust, 'hornhit', null, null); }
-      }
       for (const c of live.cups) {
         const dx = k.x - c.x, dy = k.y - c.y;
         if (Math.abs(dx) > 70 || Math.abs(dy) > 70 || Math.abs(k.z - c.z) > 60 || k.up > 34 || c.hop > 50) continue;
@@ -706,7 +661,7 @@ const stageRodeo = (t) => {
     const list = [], lap = k.at, sees = (n) => ((k.size * 731 + n * 0.37) % 1) < sharp;
     for (const c of live.cups) if (c.at > lap && c.at - lap < reach * 3 && sees(c.n)) list.push([c.at, c.m, c.wide + 16]);
     for (const o of live.folk) for (const f of o.feet) if (f.at > lap - 2 && f.at - lap < reach * 1.6 && sees(o.n + 20)) list.push([f.at, f.m, 40]);
-    if (live.bull && !live.loose && lap > at.arena) for (const h of [...live.bull.land, ...live.bull.front, ...live.bull.back]) {
+    if (live.bull && lap > at.arena) for (const h of [...live.bull.land, ...live.bull.front, ...live.bull.back]) {
       const p = point(lap), dx = h.x - p.x, dy = h.y - p.y, far = (dx * Math.cos(p.angle) + dy * Math.sin(p.angle)) / STEP, side = dy * Math.cos(p.angle) - dx * Math.sin(p.angle);
       if (far > 1 && far < reach && Math.abs(side) < 170) list.push([lap + far, side, 44]);
     }
@@ -730,10 +685,18 @@ const stageRodeo = (t) => {
       const hinge = [p.x - SIDE - 6, p.y - 27], tip = [hinge[0] + Math.cos(-a) * SIDE * 2, hinge[1] + Math.sin(-a) * SIDE * 2];
       for (const z of [18, 48, 78]) list.push(tube([...hinge, z], [...tip, z], 5, skinOf('#c0c8d8')));
       for (const u of [0.02, 0.33, 0.66, 0.98]) list.push(tube([lerp(hinge[0], tip[0], u), lerp(hinge[1], tip[1], u), 6], [lerp(hinge[0], tip[0], u), lerp(hinge[1], tip[1], u), 84], 5, skinOf('#d83028')));
-      if (live.thrown) { // the rider, on the way to a soft landing, then sitting up and waving
-        const { x, y, age, yaw } = live.thrown, u = Math.min(1, age / 1.5), out = yaw + 2.2, px = x + Math.cos(out) * 330 * u, py = y + Math.sin(out) * 330 * u, z = 330 * (1 - u) + 620 * u * (1 - u) + 14, spin = u < 1 ? u * TAU * 1.5 : 0;
-        const up = [Math.cos(out) * Math.sin(spin), Math.sin(out) * Math.sin(spin), Math.cos(spin)], fw = [Math.cos(out) * Math.cos(spin), Math.sin(out) * Math.cos(spin), -Math.sin(spin)], sd = [-Math.sin(out), Math.cos(out), 0];
-        drawRider((a2, b2, c2 = 0) => [px + up[0] * a2 + sd[0] * b2 + fw[0] * c2, py + up[1] * a2 + sd[1] * b2 + fw[1] * c2, z + (u < 1 ? 0 : 8) + up[2] * Math.max(u < 1 ? -99 : -10, a2) + sd[2] * b2 + fw[2] * c2], out, age, list, true);
+    }
+    if (live.guide) { // three big arrows across each wrong way out, pointing around to the right one
+      const { pass, age, away } = live.guide, size = soft(age / 0.3) * (1 - soft(away / 0.3)), r = PIT.r - 4;
+      for (const door of t.doors) {
+        const off = turnTo(pass.out - door);
+        if (Math.abs(off) < 0.1 || Math.abs(off) > 3) continue;
+        const way = Math.sign(off), side = [-Math.sin(door) * way, Math.cos(door) * way];
+        for (const n of [-1, 0, 1]) {
+          const lit = Math.floor(age * 5) % 3 === n + 1, color = skinOf(lit ? '#fff0a0' : '#f8b820'), spotAt = (u, z) => [PIT.x + Math.cos(door) * r + side[0] * (n * 88 + u * size), PIT.y + Math.sin(door) * r + side[1] * (n * 88 + u * size), 70 + z * size], tip = spotAt(30, 0);
+          for (const m of [-1, 1]) list.push(tube(spotAt(-20, m * 52), tip, 12 * size + 0.1, color));
+          list.push(ball(tip, [12 * size + 0.1, 12 * size + 0.1, 12 * size + 0.1], color));
+        }
       }
     }
     return list;
@@ -746,9 +709,8 @@ const stageRodeo = (t) => {
     for (const c of live.cups) list.push([c.x, c.y, 30, 0.8]);
     return list;
   };
-  const cheer = (time, calm) => { const n = calm ? 0 : Math.floor(time * (live.loose ? 5 : 2.6)); for (const c of t.crowds) { const levels = t.cheers[c.light][(c.n + n) % 3]; if (levels) c.kind.levels = levels; } };
-  const heard = (leap) => { if (live.loose) live.loose.next = leap; else if (!live.freed) live.told = true; }, gotOne = (k) => live.loose?.got.add(k); // (from someone else's device)
-  return { live, heard, gotOne, step, steer, models, shadows, cheer, reset, bucking, RINGS };
+  const cheer = (time, calm) => { const n = calm ? 0 : Math.floor(time * (live.spot ? 5 : 2.6)); for (const c of t.crowds) { const levels = t.cheers[c.light][(c.n + n) % 3]; if (levels) c.kind.levels = levels; } };
+  return { live, step, steer, models, shadows, cheer, reset, bucking, RINGS };
 };
 
 // ---- The sky: the end of a hot day, over flat-topped hills ----
@@ -775,8 +737,8 @@ const duskClouds = () => {
 
 const HAZE = { lot: { color: [200, 104, 112], from: 2600, to: 7000, most: 0.6 }, hall: { color: [40, 24, 36], from: 700, to: 2400, most: 0.8 }, stands: { color: [104, 60, 88], from: 2000, to: 5200, most: 0.5 } };
 const RODEO = {
-  id: 'rodeo', times: 'rodeo-1', name: 'RIBEYE RODEO', road: HALF, unit: 4.5, rough: 0.62, course, verge: SIDE - HALF, skip: 0.03, still: true,
-  boxRows: [0.035, 0.115, 0.2, 0.3, 0.42, 0.52, 0.615, 0.705, 0.8, 0.9],
+  id: 'rodeo', times: 'rodeo-2', name: 'RIBEYE RODEO', road: HALF, unit: 4.5, rough: 0.62, course, verge: SIDE - HALF, skip: 0.03, still: true,
+  get boxRows() { return [180, 593, 1032, 1548, 2167, 2683, 3173].map((k) => k / (course.end + course.lead + 1)); }, // (and a big circle of them in the bull's ring)
   dust: ['#c89060', '#e0b080', '#a06c44'], clods: ['#8c7468', '#a08878', '#6c5850'],
   sky: ['#382050', '#482858', '#5c3060', '#743868', '#90446c', '#ac5070', '#c86470', '#e07c6c', '#f0986c', '#f8b878'],
   hills: duskHills, clouds: duskClouds,

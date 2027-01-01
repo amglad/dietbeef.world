@@ -6,12 +6,12 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=99';
-import { createSound } from './sound.js?v=99';
-import { KEYPAD, join, newRoom } from './online.js?v=99';
-import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, paintPads, putBack, randomFrom, turnTo } from './tracks.js?v=99';
-import './rodeo.js?v=99'; // (adds its track to TRACKS)
-const VERSION = '?v=99'; // raise them all (here, the five lines above, sound.js, world.js, rodeo.js and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=100';
+import { createSound } from './sound.js?v=100';
+import { KEYPAD, join, newRoom } from './online.js?v=100';
+import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, paintPads, putBack, randomFrom, turnTo } from './tracks.js?v=100';
+import './rodeo.js?v=100'; // (adds its track to TRACKS)
+const VERSION = '?v=100'; // raise them all (here, the five lines above, sound.js, world.js, rodeo.js and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -487,8 +487,7 @@ export const mount = async (section) => {
     sound.hold('beam', you.rescue > 0 ? 0.2 : 0, 0.7 + 0.8 * you.rescue / RESCUE_TIME); // (sinks as it lowers you)
     for (const u of track.saucers || []) { const { vol, pan } = from(u, 520), now = beaming(u); sound.hold(`beam ${u.side}`, now === 2 ? 0.22 * vol : 0, 1.25, pan); }
     const wild = (kind, reach) => Math.max(0, ...flying.filter((f) => f.kind === kind && !f.done).map((f) => from(f, reach).vol));
-    const bull = track.stage?.live.loose && track.stage.live.bull.front[0]; // (the big one)
-    sound.hold('hooves', Math.max(0.6 * loudest((k) => k.herd > 0), 0.75 * wild('bull', 700), bull ? 0.7 * from(bull, 1100).vol : 0));
+    sound.hold('hooves', Math.max(0.6 * loudest((k) => k.herd > 0), 0.75 * wild('bull', 700)));
     sound.hold('buzz', 0.4 * wild('drone', 600));
     sound.ring(0.8 * loudest((k) => k.bell > 0 && k !== you));
     sound.instead(you.bell > 0 && mode === 'race' ? 'golden' : null);
@@ -717,9 +716,8 @@ export const mount = async (section) => {
     const k = karts[n];
     if (!k?.far) return;
     const drop = (id) => { if (!id) return; spills = spills.filter((s) => s.id !== id); clouds = clouds.filter((c) => c.id !== id); flying = flying.filter((f) => f.id !== id); };
-    if (what === 'leap') { const [from, to, m, goal, way, yaw, turning, at] = more[0]; track.stage?.heard({ from, to, m, goal, way, yaw, turning, at }); }
-    else if (what === 'use') { const [item, time, x, y, angle, target, id] = more; launch(k, ITEM_NAMES[item], { x, y, cos: Math.cos(angle), sin: Math.sin(angle), target: karts[target] || null, id, late: clamp(raceTime - time, 0, 0.5) }); }
-    else if (what === 'hit') { const [hit, by, id, toward] = more; drop(id); if (hit === 'hornhit') track.stage?.gotOne(k); hurt(k, null, hit, karts[by] || null, toward ?? null); }
+    if (what === 'use') { const [item, time, x, y, angle, target, id] = more; launch(k, ITEM_NAMES[item], { x, y, cos: Math.cos(angle), sin: Math.sin(angle), target: karts[target] || null, id, late: clamp(raceTime - time, 0, 0.5) }); }
+    else if (what === 'hit') { const [hit, by, id, toward] = more; drop(id); hurt(k, null, hit, karts[by] || null, toward ?? null); }
     else if (what === 'clear') drop(more[0]);
     else if (what === 'spent') { const o = karts[more[0]]; if (o && !o.far && o.item === 'patties') spend(o); }
     else if (what === 'box' && boxes[more[0]]) crack(boxes[more[0]], k);
@@ -921,8 +919,8 @@ export const mount = async (section) => {
   // ---- Items ----
   const smooth = (k) => k.bell > 0 || (k.boost > 0 && k.sauced < 2); // a golden bell or hot sauce: off the road is as fast as on it
   const tough = (k) => k.bell > 0 || k.herd > 0; // nothing can hurt it
-  const HURT = { milkhit: ['#f8f8f8', '#d8e8f8'], pattyhit: ['#7c4428', '#b84c3c', '#f8d838'], lassohit: ['#e6bc50', '#cc9458'], bullhit: ['#c08858', '#f8f8f8', '#8c5838'], cleaverhit: ['#f8f8f8', '#a8b4c8', '#d83028'], carhit: ['#f8e8a0', '#f8f8f8', '#8898b8'], clanghit: ['#f8e8a0', '#f8f8f8', '#c89858'], gas: ['#a8d048', '#78a830', '#d0e878'], stomphit: ['#c89060', '#e0b080', '#a06c44'], hornhit: ['#c89060', '#f8f0e0', '#6c3c34'], cuphit: ['#7c3828', '#f8f0e8', '#b86040'], boothit: ['#8c4c2c', '#f8f0e8', '#a87838'] };
-  const TOSS_UP = { bullhit: 150, cleaverhit: 125, carhit: 110, hornhit: 155 }; // how hard these throw a cow into the air
+  const HURT = { milkhit: ['#f8f8f8', '#d8e8f8'], pattyhit: ['#7c4428', '#b84c3c', '#f8d838'], lassohit: ['#e6bc50', '#cc9458'], bullhit: ['#c08858', '#f8f8f8', '#8c5838'], cleaverhit: ['#f8f8f8', '#a8b4c8', '#d83028'], carhit: ['#f8e8a0', '#f8f8f8', '#8898b8'], clanghit: ['#f8e8a0', '#f8f8f8', '#c89858'], gas: ['#a8d048', '#78a830', '#d0e878'], stomphit: ['#c89060', '#e0b080', '#a06c44'], cuphit: ['#7c3828', '#f8f0e8', '#b86040'], boothit: ['#8c4c2c', '#f8f0e8', '#a87838'] };
+  const TOSS_UP = { bullhit: 150, cleaverhit: 125, carhit: 110 }; // how hard these throw a cow into the air
   const spinOut = (k, colors, hit = 'milkhit', by = null, thing = null) => { // (thing: what hit it, if that was thrown or spilled)
     if (k.far || tough(k) || k.safe > 0 || k.fall > 0 || k.grab > 0) return false; // (only its own device says a kart's been hit)
     const toward = thrown(k, hit, by, thing);
@@ -2067,7 +2065,7 @@ export const mount = async (section) => {
   let stageTime = -3;
   const act = (dt) => {
     stageTime = mode === 'ready' ? clock - 3 : mode === 'race' || mode === 'finish' ? raceTime : stageTime + dt;
-    track.stage.step(dt, { time: stageTime, mode, field, you, tough, spinOut, hear, bounce, bits, topSpeed, follow: Boolean(online) && online.lead !== party.place, leap: (o) => shout('leap', karts.indexOf(you), [o.from, o.to, o.m, o.goal, o.way, o.yaw, o.turning, o.at].map((v) => Math.round(v * 1000) / 1000)), say: (text) => { if (mode === 'race') say(text); } });
+    track.stage.step(dt, { time: stageTime, mode, field, you, tough, spinOut, hear, bounce, bits, topSpeed, say: (text) => { if (mode === 'race') say(text); } });
     if (front() && you.at > track.marks[2] + 10) { const { angle } = camera; lineUp(); camera.angle = angle; } // (behind the menus: from the top again)
   };
 
@@ -2658,6 +2656,14 @@ export const mount = async (section) => {
       if (sight === 'cut') pen.restore();
     }
     const { RINGS, live } = track.stage;
+    if (live.spot) drawSpotlight(see, base, live.spot);
+    if (live.flash !== null && live.flash < 1.2) { // every floodlight at once: on, off, on, and fading
+      const t = live.flash, strong = calm ? 0.3 * (1 - t / 1.2) : t < 0.14 ? 1 : t < 0.3 ? 0.12 : t < 0.45 ? 0.9 : 0.9 * (1 - (t - 0.45) / 0.75) ** 2;
+      pen.globalCompositeOperation = 'lighter';
+      pen.fillStyle = `rgb(104 96 74 / ${strong.toFixed(2)})`; pen.fillRect(0, -tilt, W, H);
+      for (const [fx, fy] of track.floods) { const [side, far] = see(fx, fy); if (far < 200) continue; const near = LENS / far, x = Math.round(W / 2 + side * near), y = Math.round(horizon + (base - 1370) * near); for (const [r, c] of [[520, '60 54 36'], [300, '90 84 60'], [150, '130 126 104']]) { const b = Math.round(r * near); pen.fillStyle = `rgb(${c} / ${strong.toFixed(2)})`; for (let j = -b; j <= b; j++) { const w = Math.round(Math.sqrt(b * b - j * j)); pen.fillRect(x - w, y + j, w * 2, 1); } } }
+      pen.globalCompositeOperation = 'source-over';
+    }
     for (const o of live.rings) for (const [behind, color, size] of [[0, '#8c5a38', 9], [0, '#f0cc98', 6], [14, '#d8a470', 6], [30, '#b88050', 5]]) {
       const t = o.age / RINGS.time, r = RINGS.reach * t - behind;
       if (r < 8) continue;
@@ -2669,6 +2675,22 @@ export const mount = async (section) => {
         pen.fillRect(Math.round(W / 2 + side * near - z / 2), Math.round(horizon + over * near - z * (0.7 + Math.sin(a * 9) * 0.25)), z, z);
       }
     }
+  };
+  // The spotlight on first place: everything else gets a little darker, with a beam down from one of the
+  // floodlights and a pool of light where it lands. (Under the karts, so they stay bright)
+  const drawSpotlight = (see, base, { x, y, on }) => {
+    if (you.at > track.course.at.arena - 20) { pen.fillStyle = `rgb(20 8 36 / ${(0.3 * on).toFixed(2)})`; pen.fillRect(0, -tilt, W, H); }
+    const [side, far] = see(x, y);
+    if (far < 24 || far > 3200) return;
+    const near = LENS / far, at = W / 2 + side * near, row = horizon + (base - track.heightAt(x, y)) * near, wide = 46 * near, sight = inSight(at - wide, at + wide, row - wide * 0.3, row + wide * 0.3, row, far);
+    pen.globalCompositeOperation = 'lighter';
+    if (sight) for (const [size, color] of [[1, '62 58 42'], [0.72, '46 44 36']]) { const r = wide * size, tall = Math.max(1, Math.round(r * 0.3)); pen.fillStyle = `rgb(${color} / ${on.toFixed(2)})`; for (let j = -tall; j <= tall; j++) { const w = Math.round(r * Math.sqrt(1 - (j / (tall + 0.5)) ** 2)); pen.fillRect(Math.round(at) - w, Math.round(row) + j, w * 2, 1); } }
+    if (sight === 'cut') pen.restore();
+    pen.globalCompositeOperation = 'lighter'; // (restore brings back how it was before)
+    // The beam, as far up as the picture goes
+    const [lx, ly] = track.floods[0], [s2, f2] = see(lx, ly), part = f2 < 60 ? (far - 60) / (far - f2) : 1, tf = far + (f2 - far) * part, tx = W / 2 + (side + (s2 - side) * part) * LENS / tf, ty = horizon + (base - 1370 * part) * LENS / tf, top = 46 * LENS / tf * part + wide * (1 - part);
+    if (part > 0 && ty < row) for (const [size, color] of [[1, '40 37 26'], [0.55, '34 32 24']]) { pen.fillStyle = `rgb(${color} / ${on.toFixed(2)})`; for (let j = Math.max(-tilt, Math.round(ty)); j <= row + wide * 0.3 * size; j++) { const u = Math.max(0, (row - j) / (row - ty)), w = j > row ? Math.round(wide * size * Math.sqrt(Math.max(0, 1 - ((j - row) / (wide * 0.3 * size)) ** 2))) : Math.max(1, Math.round((wide + (top - wide) * u) * size)); pen.fillRect(Math.round(at + (tx - at) * u) - w, j, w * 2, 1); } }
+    pen.globalCompositeOperation = 'source-over';
   };
   const drawShadow = (x, y, r) => {
     pen.fillStyle = 'rgb(40 20 30 / 0.4)';
@@ -3707,7 +3729,7 @@ export const mount = async (section) => {
         const spot = (far, across) => ({ x: p.x + Math.cos(angle) * far - Math.sin(angle) * across, y: p.y + Math.sin(angle) * far + Math.cos(angle) * across });
         field = cast.map(({ cow, kart, far, across = 0, face = 0, ...rest }, k) => ({ ...karts[k], cow, kart, size: RACERS.find((r) => r.file === cow).size, vx: 99, vy: 0, up: 0, spin: 0, safe: 0, bell: 0, herd: 0, fall: 0, rescue: 0, boost: 0, steer: 0, drift: 0, onRoad: true, ...spot(far, across), angle: angle + Math.PI + face, ...rest }));
         for (const k of field) settle(k, camera.roofed);
-        camera.tip = 0; track.stage?.step(0.001, { time: 2.6, mode: 'view', field, you, tough, spinOut() {}, hear() {}, bounce() {}, bits, say() {}, leap() {}, topSpeed });
+        camera.tip = 0; track.stage?.step(0.001, { time: 2.6, mode: 'view', field, you, tough, spinOut() {}, hear() {}, bounce() {}, bits, say() {}, topSpeed });
         set?.({ spot, bits, shower, storm, track });
         draw();
         const image = pen.getImageData(0, 0, W, H);
