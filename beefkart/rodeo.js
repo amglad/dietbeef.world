@@ -5,8 +5,8 @@
 //
 // COURSE is where it goes and how high. "build" makes everything along it, and "stage" is what
 // moves: dropped drinks, the cowboys who dropped them, and the bull.
-import { LETTERS, STEP, TRACKS, clamp, ink, newCanvas, randomFrom, rough, turnTo, AROUND } from './tracks.js?v=108';
-import { ball, block, builder, createView, facing, shades, skin, tube } from './world.js?v=108';
+import { LETTERS, STEP, TRACKS, clamp, ink, newCanvas, randomFrom, rough, turnTo, AROUND } from './tracks.js?v=109';
+import { ball, block, builder, createView, facing, shades, skin, tube } from './world.js?v=109';
 
 const TAU = Math.PI * 2;
 const HALF = 105, SIDE = 150;   // from the middle of the road to its edge, and to the wall or fence beyond
@@ -466,6 +466,8 @@ const danceSteps = () => {
   return steps;
 };
 
+const HAIL = 7.5, SHOW = 7; // seconds: how long the crowd cheers for you coming out of the hall, and how long fireworks go up
+export const FUSE = 0.45, FIREWORKS = [['#ffffff', '#f8d838', '#e08828'], ['#ffffff', '#58f0f8', '#3890d0'], ['#ffffff', '#a8f858', '#48a848'], ['#ffffff', '#ff90d0', '#d048a0']]; // how long one climbs, and their colors: bright, full and fading
 const stageRodeo = (t) => {
   const { at } = t.course, dance = danceSteps(), point = t.pathAt;
   const live = { bull: null, rings: [], shake: 0, flash: null, spot: null, guide: null, gate: 0, cups: [], folk: [], swept: new Set() };
@@ -590,7 +592,7 @@ const stageRodeo = (t) => {
     for (const m of [-1, 1]) list.push(tube(to(4, m * 20), to(-18, m * 72, 28), 16, chaps, 13), tube(to(-18, m * 72, 28), to(-68, m * 82, 10), 13, chaps, 11), ball(to(-76, m * 84, 22), [22, 10, 10], skinOf('#5c3428'), yaw));
   };
 
-  const reset = () => { Object.assign(live, { rings: [], shake: 0, gate: 0, stomped: null, spot: null, guide: null, crowd: 0, swell: 0, out: 0, won: false }); };
+  const reset = () => { Object.assign(live, { rings: [], shake: 0, gate: 0, stomped: null, spot: null, guide: null, crowd: 0, swell: 0, hail: 0, rockets: [], next: 0, out: 0, won: false }); };
   // A pair of hooves comes down: dust, a jolt, and anyone right under them is flattened
   const stomp = (land, api, strong = 1) => {
     const x = (land[0].x + land[1].x) / 2, y = (land[0].y + land[1].y) / 2, z = t.heightAt(x, y), { you, hear, field, spinOut, tough, bits } = api, far = Math.hypot(you.x - x, you.y - y);
@@ -617,8 +619,17 @@ const stageRodeo = (t) => {
     const out = t.passes.filter((p) => you.at > p.at + 50).length;
     if (out > live.out || (going && leader.at >= at.finish && !live.won)) live.swell = 1;
     live.out = out; live.won = leader.at >= at.finish; live.swell = Math.max(0, live.swell - dt / 3);
-    const loud = (you.at < at.aisle ? 0.3 : live.spot ? 0.75 : 0.65) + 0.25 * soft(live.swell);
-    live.crowd = !going || you.at < at.stands ? 0 : live.crowd + (loud - live.crowd) * (1 - Math.exp(-dt * 2.5)); // (gently: a sudden swell sounds like a whoosh)
+    // Coming out of the hall, everyone's on their feet for you, and there are fireworks past the stadium. (It starts
+    // a moment before the way out, so you hear them from inside. hail = how long ago that was)
+    if (going && you.at > at.stands - 34) live.hail += dt;
+    const loud = (you.at < at.aisle ? 0.3 : live.spot ? 0.75 : 0.65) + 0.25 * soft(live.swell), hail = live.hail ? 1.3 * soft((HAIL - live.hail) / 3) : 0;
+    if (live.hail && live.hail < SHOW && live.hail > live.next) {
+      const n = live.rockets.length;
+      live.next = live.hail + (n < 3 ? 0.28 : 0.45 + Math.random() * 0.4);
+      live.rockets.push({ angle: you.angle + (n % 2 ? 1 : -1) * (0.08 + Math.random() * 0.34), high: 0.45 + Math.random() * 0.25, wide: 0.9 + Math.random() * 0.6, color: n % FIREWORKS.length, turn: Math.random() * TAU, age: 0, heard: false });
+    }
+    for (const o of live.rockets) { o.age += dt; if (!o.heard && o.age > FUSE + 0.12) { o.heard = true; hear('firework', you, 5000); } }
+    live.crowd = !going || you.at < at.stands - 34 ? 0 : live.crowd + (Math.max(loud, hail) - live.crowd) * (1 - Math.exp(-dt * 2.5)); // (gently: a sudden swell sounds like a whoosh)
     // As first place leaves the ring for the second time, a spotlight finds whoever's in first place, and stays on them
     const first = field.reduce((a, b) => ((b.done ? 1e9 - b.done : b.at) > (a.done ? 1e9 - a.done : a.at) ? b : a));
     if (going && first.at > at.bull2 + 52) {

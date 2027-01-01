@@ -7,13 +7,13 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=108';
-import { createSound } from './sound.js?v=108';
-import { KEYPAD, join, newRoom } from './online.js?v=108';
-import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, paintPads, putBack, randomFrom, turnTo } from './tracks.js?v=108';
-import { drape } from './world.js?v=108';
-import './rodeo.js?v=108'; // (adds its track to TRACKS)
-const VERSION = '?v=108'; // raise them all (here, the six lines above, sound.js, world.js, rodeo.js and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=109';
+import { createSound } from './sound.js?v=109';
+import { KEYPAD, join, newRoom } from './online.js?v=109';
+import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, paintPads, putBack, randomFrom, turnTo } from './tracks.js?v=109';
+import { drape } from './world.js?v=109';
+import { FIREWORKS, FUSE } from './rodeo.js?v=109'; // (and it adds its track to TRACKS)
+const VERSION = '?v=109'; // raise them all (here, the six lines above, sound.js, world.js, rodeo.js and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -2238,6 +2238,22 @@ export const mount = async (section) => {
     };
     fork(start, 0, horizon - 8, 2);
   };
+  // Fireworks, far off behind everything: a spark climbs, bursts into a ball, and its bits sink and go out
+  const drawFireworks = (rockets) => {
+    for (const { angle, high, wide, color, turn, age } of rockets) {
+      const x = W / 2 + turnTo(angle - camera.angle) * LENS, y = horizon * (1 - high), [bright, full, dim] = FIREWORKS[color], t = age - FUSE;
+      if (t > 1.7 || x < -60 || x > W + 60) continue;
+      if (t < 0) { const up = 1 - (t / FUSE) ** 2, from = horizon - 8; for (let k = 0; k < 4; k++) { pen.fillStyle = k ? dim : bright; pen.fillRect(Math.round(x), Math.round(from + (y - from) * (1 - up)) + k * 3, 1, 3); } continue; }
+      const r = 34 * wide * (1 - Math.exp(-t * 4.2)), sink = 11 * t * t, size = t < 0.22 ? 3 : t < 1.25 ? 2 : 1;
+      for (let n = 0; n < 44; n++) { // (spread evenly over a ball, seen from the side)
+        const z = 1 - (n + 0.5) / 22, a = turn + n * 2.4, flat = Math.sqrt(1 - z * z);
+        if (t > 0.9 && (n * 7 + Math.floor(t * 12)) % 10 < (t - 0.9) * 12) continue; // (going out, one by one)
+        pen.fillStyle = t < 0.22 ? bright : t < 1.25 ? (n % 3 ? full : bright) : dim;
+        pen.fillRect(Math.round(x + Math.cos(a) * flat * r), Math.round(y + z * r + sink), size, size);
+        if (t > 0.1 && t < 1.1) for (const part of [0.88, 0.76, 0.64]) { pen.fillStyle = part > 0.8 && t < 0.8 ? full : dim; pen.fillRect(Math.round(x + Math.cos(a) * flat * r * part), Math.round(y + z * r * part + sink * part), 1, 1); } // (its trail)
+      }
+    }
+  };
   // The shortcut's ceiling, worked out like the floor
   let roofArt = null;
   const drawCeiling = (cos, sin) => {
@@ -3437,6 +3453,7 @@ export const mount = async (section) => {
         around(track.clouds, horizon - 150 + Math.max(0, 110 - horizon) * 0.4 | 0, calm || track.still ? 0 : performance.now() / 700);
         around(track.hills, horizon + 2 - track.hills.height, 0);
         if (track.blackout) drawLightning();
+        if (track.stage) drawFireworks(track.stage.live.rockets);
       }
       if (track.scene) { // solid ground, walls and a bull: see world.js
         if (track.earth) { pen.fillStyle = track.earth; pen.fillRect(0, horizon, W, H + Math.abs(tilt)); }

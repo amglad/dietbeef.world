@@ -1,7 +1,7 @@
 // ==== BEEFKART's sound: every instrument, effect and moo is made here, with no recordings ====
 // Works like a 16-bit console: short waves made up front, played back at different speeds,
 // through one shared echo. The songs themselves are in songs.js.
-import { SONGS, compile } from './songs.js?v=108'; // (raise this along with the others: see the top of game.js)
+import { SONGS, compile } from './songs.js?v=109'; // (raise this along with the others: see the top of game.js)
 
 const RATE = 32000, TAU = Math.PI * 2, LOW = 0.0001;
 const hz = (note) => 440 * 2 ** ((note - 69) / 12);
@@ -313,6 +313,7 @@ const EFFECTS = {
   boothit: (p) => { p.drum(0, 'z', 1.3); p.drum(0, 'k', 0.9); p.tone(0.04, { f: 520, to: 190, time: 0.35, vol: 0.24, wave: 'triangle', wave2: 12 }); },
   boot: (p) => { p.drum(0, 'z', 0.8); p.drum(0, 'k', 0.5); p.note(0.03, 'bell', 91, 0.08, 0.07); }, // (with a little jingle)
   chute: (p) => { p.drum(0, 'm', 0.9); p.note(0, 'bell', 62, 0.4, 0.3); p.tone(0.05, { f: 210, to: 340, time: 0.5, vol: 0.1, wave: 'sawtooth', low: 900, a: 0.1 }); p.drum(0.58, 'k', 1); p.note(0.58, 'bell', 57, 0.4, 0.3); },
+  firework: (p) => { p.drum(0, 'm', 0.5); p.drum(0.07, 'k', 0.35); }, // a soft thud, from far away
   lights: (p) => { p.drum(0, 'k', 1); p.drum(0, 'm', 0.8); p.drum(0.3, 'k', 0.8); }, // the floodlights slam on
   launch: (p) => { p.tone(0, { f: 200, to: 1300, time: 0.35, vol: 0.18 }); p.noise(0, { f: 900, to: 5000, time: 0.5, vol: 0.5, q: 0.7 }); },
   beef: (p) => { p.drum(0, 'm', 0.9); p.noise(0, { f: 420, to: 170, time: 0.2, vol: 0.8 }); p.note(0.03, 'bell', 71, 0.2, 0.2); }, // a swinging side of beef, on a chain
@@ -330,7 +331,7 @@ const EFFECTS = {
   spat: (p) => { p.noise(0, { f: 500, to: 1700, time: 0.12, vol: 0.5, q: 1.2 }); p.tone(0, { f: 1100, to: 240, time: 0.5, vol: 0.16, wave: 'triangle' }); },
 };
 const LEVELS = { // evens them out: how loud each one should be in the game
-  stomp: 0.6, stomphit: 0.95, cuphit: 2, boothit: 1.4, boot: 1, chute: 0.9, lights: 0.9,
+  stomp: 0.6, stomphit: 0.95, cuphit: 2, boothit: 1.4, boot: 1, chute: 0.9, firework: 0.5, lights: 0.9,
   gas: 1.5, stink: 1.3, clang: 1.3, clanghit: 0.9, clanged: 1,
   honk: 1.1, carhit: 0.9, pad: 2.1, bog: 1.3, swap: 1.9,
   bull: 0.65, bullhit: 0.8, drone: 1.9, aim: 2.9, locked: 2.2, cleaver: 1.1, cleaverhit: 1.1,
