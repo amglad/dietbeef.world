@@ -6,12 +6,12 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=98';
-import { createSound } from './sound.js?v=98';
-import { KEYPAD, join, newRoom } from './online.js?v=98';
-import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, paintPads, putBack, randomFrom, turnTo } from './tracks.js?v=98';
-import './rodeo.js?v=98'; // (adds its track to TRACKS)
-const VERSION = '?v=98'; // raise them all (here, the five lines above, sound.js, world.js, rodeo.js and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=99';
+import { createSound } from './sound.js?v=99';
+import { KEYPAD, join, newRoom } from './online.js?v=99';
+import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, paintPads, putBack, randomFrom, turnTo } from './tracks.js?v=99';
+import './rodeo.js?v=99'; // (adds its track to TRACKS)
+const VERSION = '?v=99'; // raise them all (here, the five lines above, sound.js, world.js, rodeo.js and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -719,7 +719,7 @@ export const mount = async (section) => {
     const drop = (id) => { if (!id) return; spills = spills.filter((s) => s.id !== id); clouds = clouds.filter((c) => c.id !== id); flying = flying.filter((f) => f.id !== id); };
     if (what === 'leap') { const [from, to, m, goal, way, yaw, turning, at] = more[0]; track.stage?.heard({ from, to, m, goal, way, yaw, turning, at }); }
     else if (what === 'use') { const [item, time, x, y, angle, target, id] = more; launch(k, ITEM_NAMES[item], { x, y, cos: Math.cos(angle), sin: Math.sin(angle), target: karts[target] || null, id, late: clamp(raceTime - time, 0, 0.5) }); }
-    else if (what === 'hit') { const [hit, by, id, toward] = more; drop(id); if (hit === 'hornhit') track.stage?.gotOne(); hurt(k, null, hit, karts[by] || null, toward ?? null); }
+    else if (what === 'hit') { const [hit, by, id, toward] = more; drop(id); if (hit === 'hornhit') track.stage?.gotOne(k); hurt(k, null, hit, karts[by] || null, toward ?? null); }
     else if (what === 'clear') drop(more[0]);
     else if (what === 'spent') { const o = karts[more[0]]; if (o && !o.far && o.item === 'patties') spend(o); }
     else if (what === 'box' && boxes[more[0]]) crack(boxes[more[0]], k);
