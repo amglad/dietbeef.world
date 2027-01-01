@@ -5,7 +5,7 @@
 // scenery in make-sprites.mjs, then run make-previews.mjs for its picture on the
 // track select screen.
 
-export const SIZE = 2048;  // every track's ground is a painting this many pixels wide and high.
+const SIZE = 2048;  // every track's ground is a painting this many pixels wide and high.
 // A track can be bigger than that: "unit" is how much ground one pixel covers (1 if left out)
 export const EDGE = 60;    // how far the outer fence is from the edge
 export const STEP = 8;     // distance between points along the track
@@ -33,7 +33,7 @@ export const ink = (h) => { // "#rrggbb" to the number a canvas stores, in 16-bi
   const [r, g, b] = [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16) & 0xf8);
   return (255 << 24 | b << 16 | g << 8 | r) >>> 0;
 };
-export const blend = (a, b, t) => { // a mix of two such numbers
+const blend = (a, b, t) => { // a mix of two such numbers
   const part = (shift) => ((a >>> shift & 255) + ((b >>> shift & 255) - (a >>> shift & 255)) * t) & 0xf8;
   return (255 << 24 | part(16) << 16 | part(8) << 8 | part(0)) >>> 0;
 };
@@ -260,7 +260,7 @@ const layOut = (plan) => {
 const ground = [];
 for (let size = SIZE; size >= 128; size /= 2) ground.push({ size, map: new Uint32Array(size * size), beyond: new Uint32Array((size / 16) ** 2) });
 const paintGround = (t) => {
-  const { map, beyond } = ground[0], { path, nearest, road, unit, cells } = t;
+  const { map, beyond } = ground[0], { path, nearest, unit, cells } = t;
   // (x and y are always places on the track. This finds a place's pixel in the painting)
   const dot = (x, y, c) => { const px = Math.round(x / unit), py = Math.round(y / unit); if (px >= 0 && py >= 0 && px < SIZE && py < SIZE) map[py * SIZE + px] = c; };
   // Every pixel: paint gets its place, and gives a color
@@ -338,7 +338,7 @@ const paintTunnel = (t) => {
     }
     return sizes;
   };
-  const mouth = (tunnel.mouth - tunnel.down) * STEP, exit = (tunnel.exit - tunnel.down) * STEP, art = t.paintTunnel({ mouth, exit, sinkAt: (at) => sink(tunnel.down + at / STEP), wall, deep });
+  const mouth = (tunnel.mouth - tunnel.down) * STEP, exit = (tunnel.exit - tunnel.down) * STEP, art = t.paintTunnel({ mouth, exit, wall, deep });
   tunnel.art = { floor: strip(wide, (at, v) => art.floor(at, v - wall)), left: strip(high, (at, v) => art.side(at, -v, -1)), right: strip(high, (at, v) => art.side(at, -v, 1)), roof: strip(wide, (at, v) => art.roof(at, v - wall)) };
   // Where each piece begins: its two corners
   tunnel.ribs = Array.from({ length: (tunnel.up - tunnel.down) / PIECE + 1 }, (_, k) => { const at = tunnel.down + k * PIECE, a = t.beside(at, -wall), b = t.beside(at, wall); return { ax: a.x, ay: a.y, bx: b.x, by: b.y, z: sink(at), roofed: at >= tunnel.mouth && at < tunnel.exit }; });
@@ -717,7 +717,7 @@ const COOKOUT = {
   },
   beyond: (x, y) => ink((x >> 5) + (y >> 5) & 1 ? '#60a840' : '#68b048'),
   paint(map, { along, blob, panel, all, t }) {
-    const R = t.road, { size, N } = t;
+    const R = t.road, { size } = t;
     // The table: long planks, kept plain so the track stands out
     const planks = ['#d8a868', '#d0a060', '#e0b070', '#d4a464'].map(ink), grain = ['#c89858', '#c09050', '#d0a060', '#c49454'].map(ink), gap = ink('#885830'), lip = ink('#f0c890'), under = ink('#5c3820'), lawn = [ink('#68b048'), ink('#60a840')];
     all((x, y) => {
@@ -728,7 +728,6 @@ const COOKOUT = {
       if (edge < 44 || across < 7) return lip;
       return rough(x + plank * 700, y * 14, 90) > 0.72 ? grain[plank * 7 % 4] : planks[plank * 7 % 4];
     });
-    const { path } = t;
     // Dishes
     const dark = ink('#7c4c28'), china = ink('#f4f4f8'), rim = ink('#4878c8'), dip = ink('#d0d4e4'), steel = ink('#b8c0d4'), steel2 = ink('#d8e0f0'), steel3 = ink('#8890a8'), board = [ink('#c88c50'), ink('#b87c44')], bark = ink('#885028'), juice = ink('#a04834');
     for (const d of SPREAD) {
@@ -742,7 +741,7 @@ const COOKOUT = {
         const corner = (u, v, by) => { const a = Math.max(0, Math.abs(u) - d.r + 30 + by), b = Math.max(0, Math.abs(v) - d.r2 + 30 + by); return Math.hypot(a, b) < 30; };
         panel(d.x + 8, d.y + 11, d.r, d.r2, 0, (u, v) => (corner(u, v, 0) ? dark : undefined));
         panel(d.x, d.y, d.r, d.r2, 0, (u, v) => (!corner(u, v, 0) ? undefined : !corner(u, v, 5) || (!corner(u, v, 18) && corner(u, v, 14)) ? bark : Math.hypot(u + d.r - 34, v) < 12 ? dark : rough(u, v * 9, 40) > 0.62 ? board[1] : board[0]));
-        for (const [name, a, b] of d.food) blob(d.x + a, d.y + b, 64, (v, x, y, was) => (v < 1 ? blend(was, juice, 0.55) : undefined), 0.7);
+        for (const [, a, b] of d.food) blob(d.x + a, d.y + b, 64, (v, x, y, was) => (v < 1 ? blend(was, juice, 0.55) : undefined), 0.7);
       }
     }
     const paper = ink('#f8f8f8'), fold = ink('#c8d0e0'), blue = ink('#5888d0');
@@ -985,7 +984,7 @@ const paintFronts = (power = true) => {
     const [art, pen] = newCanvas(92, 66), draw = (points, color, wide) => { for (let k = 1; k < points.length; k++) { const [a, b] = points[k - 1], [c, d] = points[k], n = Math.max(Math.abs(c - a), Math.abs(d - b), 1); pen.fillStyle = color; for (let j = 0; j <= n; j++) pen.fillRect(Math.round(a + (c - a) * j / n) - (wide >> 1), Math.round(b + (d - b) * j / n) - (wide >> 1), wide, wide); } };
     pen.fillStyle = '#141826'; for (const x of [20, 46, 70]) pen.fillRect(x, 52, 2, 14); pen.fillRect(8, 58, 78, 2);
     const y = up ? -5 : 0, body = [[24, 20], [40, 17], [56, 20], [70, 18], [76, 26], [75, 40], [77, 54], [70, 54], [68, 42], [44, 43], [42, 54], [35, 54], [34, 40], [26, 36]], head = [[24, 20], [15, 22 + y], [7, 32 + y], [10, 38 + y], [18, 37 + y], [26, 36]], horns = [[17, 21 + y], [10, 17 + y], [9, 9 + y]], tail = up ? [[76, 24], [84, 18], [82, 9]] : [[76, 24], [84, 30], [86, 40]];
-    for (const [line, bright, glow] of [[body, ...RED], [head, ...RED], [horns, ...GOLD], [tail, ...RED]]) draw(line, power ? glow : DEAD[1], 4);
+    for (const [line, , glow] of [[body, ...RED], [head, ...RED], [horns, ...GOLD], [tail, ...RED]]) draw(line, power ? glow : DEAD[1], 4);
     for (const [line, bright] of [[body, ...RED], [head, ...RED], [horns, ...GOLD], [tail, ...RED]]) draw(line, power ? bright : DEAD[0], 2);
     draw([[14, 28 + y], [14, 28 + y]], power ? '#f8f8f8' : DEAD[0], 2);
     return art;
@@ -1238,7 +1237,7 @@ const BUTCHER = {
   // you down, and they swap every so many seconds: 2 more than it takes to drive through at 150cc
   pads: { swap: 6.5, from: 10, to: 86, gap: 28 },
   // The tunnel's own look: warm lamps and cream tiles down there, and wet concrete on the ramps
-  paintTunnel({ mouth, exit, sinkAt, wall, deep }) {
+  paintTunnel({ mouth, exit, wall, deep }) {
     const tar = ink('#12141f'), tar2 = ink('#1a1c2a'), dash = ink('#988048'), kerb = ink('#4c5268'), gutter = ink('#0a0c14'), wet = ink('#1a2236'), amber = ink('#f0a848'), black = ink('#080a14');
     const concrete = [ink('#343a50'), ink('#2c3246'), ink('#3e465e')], tile = [ink('#a08870'), ink('#94806a')], line = ink('#54463e'), stripe = ink('#8c2838'), low = [ink('#3c3438'), ink('#342e34')], roof = [ink('#2c2830'), ink('#262229')], beam = ink('#1c1a22'), lamp = ink('#f8e0a0'), pipe = ink('#54484c');
     const inside = (at) => at >= mouth && at < exit, light = (at) => 0.5 + 0.5 * Math.cos((at - mouth - 64) / 128 * TAU); // 1 right under a lamp
@@ -1291,11 +1290,11 @@ const BUTCHER = {
     const ice = [ink('#a0d0e8'), ink('#90c4e0')], crack = ink('#d8f0f8'), seam = ink('#78a8c8'), steel = ink('#3c445c'), steel2 = ink('#4c566e'), warn = ink('#b89030');
     const { x1, x2, y, west, east } = LOCKER;
     panel((x1 + x2) / 2, y, (x2 - x1) / 2, 62, 0, (v, u) => { const vein = Math.abs(rough(u + 70, v + 640, 46) - 0.5); return vein < 0.012 ? crack : (v + 640) % 80 < 2 ? seam : rough(u * 3, v + 640, 22) > 0.8 ? crack : ice[rough(u, v + 700, 30) > 0.5 ? 1 : 0]; });
-    for (const [from, to, m] of [[west, x1, 1], [x2, east, -1]]) panel((from + to) / 2, y, (to - from) / 2, 62, 0, (v, u) => { const px = (from + to) / 2 + v, k = t.nearest[(y + u >> 2) * t.cells + (px >> 2)]; if (k >= 0 && Math.hypot(px - t.path[k].x, y + u - t.path[k].y) < R + 6) return; return Math.min(Math.abs(px - x1), Math.abs(px - x2)) < 14 ? ((u + v + 400) % 24 < 12 ? warn : gutter) : (u + 100) % 14 < 2 ? steel2 : steel; });
+    for (const [from, to] of [[west, x1], [x2, east]]) panel((from + to) / 2, y, (to - from) / 2, 62, 0, (v, u) => { const px = (from + to) / 2 + v, k = t.nearest[(y + u >> 2) * t.cells + (px >> 2)]; if (k >= 0 && Math.hypot(px - t.path[k].x, y + u - t.path[k].y) < R + 6) return; return Math.min(Math.abs(px - x1), Math.abs(px - x2)) < 14 ? ((u + v + 400) % 24 < 12 ? warn : gutter) : (u + 100) % 14 < 2 ? steel2 : steel; });
     const light = ink('#e0b868');
     for (const l of t.lamps) blob(l.x, l.y, 88, (d, x, y, was) => (d > 1 ? undefined : blend(was, light, d < 0.35 ? 0.2 : d < 0.68 ? 0.13 : 0.07)), 0.06);
     const iron = ink('#585c74'), slot = ink('#04040c');
-    for (const v of t.vents) blob(v.x, v.y, 17, (d, x, y) => (d > 1 ? undefined : d > 0.85 ? kerb : (x - v.x + 60) % 7 < 3.4 && d < 0.72 ? slot : iron), 0);
+    for (const v of t.vents) blob(v.x, v.y, 17, (d, x) => (d > 1 ? undefined : d > 0.85 ? kerb : (x - v.x + 60) % 7 < 3.4 && d < 0.72 ? slot : iron), 0);
   },
 };
 

@@ -283,7 +283,7 @@ export const SONGS = {
 // ---- Reading them ----
 const NAMES = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 const pitch = (name) => NAMES[name[0]] + (name[1] === '#' ? 1 : name[1] === 'b' ? -1 : 0);
-export const midi = (note) => { const [, name, octave] = note.match(/^([A-G][#b]?)(\d)$/); return pitch(name) + 12 * (+octave + 1); };
+const midi = (note) => { const [, name, octave] = note.match(/^([A-G][#b]?)(\d)$/); return pitch(name) + 12 * (+octave + 1); };
 const KINDS = { '': [0, 4, 7], m: [0, 3, 7], 6: [0, 4, 7, 9], m6: [0, 3, 7, 9], 7: [0, 4, 7, 10], m7: [0, 3, 7, 10], maj7: [0, 4, 7, 11], 9: [0, 4, 7, 10, 14], m9: [0, 3, 7, 10, 14], dim: [0, 3, 6, 9], '7sus4': [0, 5, 7, 10], '9sus4': [0, 5, 7, 10, 14], maj9: [0, 4, 7, 11, 14], '7#9': [0, 4, 7, 10, 15], '7b9': [0, 4, 7, 10, 13] };
 const chordNotes = (name) => { // C/G = a C chord with G in the bass
   const [chord, under] = name.split('/'), [, root, kind] = chord.match(/^([A-G][#b]?)(.*)$/), turn = (n) => ((n % 12) + 12) % 12;
@@ -306,11 +306,11 @@ export const compile = (song) => {
       for (const word of text.split(/[\s|]+/).filter(Boolean)) { const [note, long] = word.split('/'); if (note === '~') out[out.length - 1].long += +long; else if (note !== '-') out.push({ step, note: midi(note), long: +long }); step += +long; }
       return out;
     };
-    for (const [part, { play = 'tune', octave = 0, voices }] of Object.entries(song.parts)) {
+    for (const [part, { play = 'tune', voices }] of Object.entries(song.parts)) {
       const pattern = part in section ? section[part] : song.patterns[part];
       if (!pattern) continue;
       const lift = play === 'bass' ? 1 : section.louder || 1;
-      const put = (step, note, long, loud = 1) => notes.push({ at: at + step, part, note: note + (song.up || 0) + octave * 12, long, loud: loud * lift });
+      const put = (step, note, long, loud = 1) => notes.push({ at: at + step, part, note: note + (song.up || 0), long, loud: loud * lift });
       if (play === 'tune') for (const n of tune(pattern)) put(n.step, n.note, n.long);
       else if (play === 'copy') { if (section[pattern]) for (const n of tune(section[pattern])) put(n.step, n.note, n.long); }
       else if (play === 'harmony') {

@@ -5,7 +5,7 @@
 // matter what order things are drawn in, and a floor or a wall can never show what's behind it.
 //
 // The karts and items are still flat pictures. "hide" says which part of one is behind something.
-import { LENS, clamp } from './tracks.js?v=104';
+import { LENS, clamp } from './tracks.js?v=105';
 
 const NEAR = 3;      // nothing closer to the camera than this is drawn
 const CELL = 640;    // the world is cut into squares this size, and only those in sight are drawn
@@ -139,7 +139,7 @@ export { facing };
 
 // ---- Drawing it ----
 export const createView = () => {
-  let W = 0, H = 0, near = null, out = null, solidAt = null, image = null, canvas = null, pen = null, cy = 0, drawn = 0;
+  let W = 0, H = 0, near = null, out = null, solidAt = null, image = null, canvas = null, pen = null, cy = 0;
   const measure = (w, h) => {
     if (W === w && H === h) return;
     W = w; H = h;
@@ -224,13 +224,12 @@ export const createView = () => {
     }
     fill(put, 0, 5, 10, kind, model, data[k + 15]);
     if (count === 4) fill(put, 0, 10, 15, kind, model, data[k + 15]);
-    drawn++;
   };
   // Everything solid, as the camera sees it. cam: x, y, z, angle. foot = the horizon's row.
   // reach = how far to look. models = shapes that move, drawn afresh every time, with a dark outline
   const draw = (world, cam, { w, h, foot, reach, models = [], fog }) => {
     measure(w, h);
-    cy = foot; drawn = 0; near.fill(0); out.fill(0); solidAt.fill(0);
+    cy = foot; near.fill(0); out.fill(0); solidAt.fill(0);
     const cos = Math.cos(cam.angle), sin = Math.sin(cam.angle), edge = w / 2 / LENS, slope = Math.hypot(1, edge);
     cam.edge = edge * 1.01;
     const inSight = [];
@@ -293,5 +292,5 @@ export const createView = () => {
     }
     return list;
   };
-  return { draw, hide, get drawn() { return drawn; }, farAt: (x, y) => { const i = near?.[clamp(Math.round(y), 0, H - 1) * W + clamp(Math.round(x), 0, W - 1)]; return i ? 1 / i : Infinity; } };
+  return { draw, hide, farAt: (x, y) => { const i = near?.[clamp(Math.round(y), 0, H - 1) * W + clamp(Math.round(x), 0, W - 1)]; return i ? 1 / i : Infinity; } };
 };

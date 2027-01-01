@@ -1,7 +1,7 @@
 // ==== BEEFKART's sound: every instrument, effect and moo is made here, with no recordings ====
 // Works like a 16-bit console: short waves made up front, played back at different speeds,
 // through one shared echo. The songs themselves are in songs.js.
-import { SONGS, compile } from './songs.js?v=104'; // (raise this along with the others: see the top of game.js)
+import { SONGS, compile } from './songs.js?v=105'; // (raise this along with the others: see the top of game.js)
 
 const RATE = 32000, TAU = Math.PI * 2, LOW = 0.0001;
 const hz = (note) => 440 * 2 ** ((note - 69) / 12);
@@ -59,12 +59,10 @@ const INSTRUMENTS = {
   whistle: { bases: [84], loop: true, make: (f) => cycles(f, [1, 0.04, 0.02]).map((v) => v + (Math.random() - 0.5) * 0.09), env: [0.04, 0.08, 0.9, 0.08], glide: 0.95, vibrato: 0.35, vol: 0.32 },
   clarinet: { bases: [67], loop: true, make: (f) => cycles(f, [1, 0.04, 0.55, 0.05, 0.3, 0.05, 0.14, 0.03, 0.07]), env: [0.035, 0.1, 0.85, 0.08], vibrato: 0.2, vol: 0.40 },
   organ: { bases: [60], loop: true, make: (f) => cycles(f, [1, 0.7, 0.5, 0.35, 0, 0.2, 0, 0.2], [0, [1, 0.35]]), env: [0.005, 0.05, 0.8, 0.03], vol: 0.55 },
-  synth: { bases: [60, 74], loop: true, make: (f) => cycles(f, falling(16, 0.85, (h) => (h % 4 ? 1 : 0.3)), [-1, 0, 2]), env: [0.006, 0.15, 0.7, 0.09], sweep: [1800, 6500, 3000, 0.2], vibrato: 0.18, vol: 0.80 },
   synthbass: { bases: [40], loop: true, make: (f) => cycles(f, falling(16, 0.9)), env: [0.004, 0.2, 0.6, 0.04], sweep: [1800, 1500, 380, 0.16], vol: 0.81 },
   pulse: { bases: [72], loop: true, make: (f) => cycles(f, falling(20, 1, (h) => Math.sin(h * Math.PI * 0.25) * 1.4)), env: [0.002, 0.08, 0.5, 0.03], vol: 0.45 },
   tap: { bases: [72, 84], loop: true, make: (f) => cycles(f, falling(9, 1.25, (h) => Math.sin(h * Math.PI * 0.25) * 1.4)), env: [0.006, 0.07, 0.4, 0.05], vol: 0.45 }, // a rounder pulse, for the menus
   marimba: { bases: [60, 72, 84], make: (f) => struck(f, 0.8, [[1, 1, 0.5], [3.98, 0.35, 0.12], [9.9, 0.12, 0.05]], 0.15), vol: 0.75 },
-  steel: { bases: [69, 81], make: (f) => struck(f, 1.1, [[1, 0.9, 0.7], [2.01, 0.8, 0.5], [3.01, 0.3, 0.35], [4.04, 0.22, 0.2], [1.006, 0.4, 0.7], [5.98, 0.1, 0.1]], 0.2), vol: 0.69 },
   bell: { bases: [76, 90], make: (f) => struck(f, 1.5, [[1, 1, 1.1], [2, 0.4, 0.8], [3.01, 0.25, 0.5], [4.2, 0.2, 0.3], [6.8, 0.1, 0.12]], 0.05), vol: 0.44 },
   cowbell: { bases: [76], make: (f) => struck(f, 0.7, [[1, 1, 0.34], [1.48, 0.7, 0.26], [2.27, 0.3, 0.16], [2.74, 0.34, 0.12], [3.86, 0.2, 0.07], [5.4, 0.1, 0.04]], 0.18), vol: 0.6 }, // a real one, off a cow: hollow, a bit sour, and soon over
   epiano: { bases: [64], make: (f) => { const out = new Float32Array(RATE * 1.6); for (let n = 0; n < out.length; n++) { const t = n / RATE; out[n] = Math.sin(TAU * f * t + 1.3 * Math.exp(-t * 5) * Math.sin(TAU * f * t) + 0.35 * Math.exp(-t * 22) * Math.sin(TAU * f * 14 * t)) * Math.exp(-t * 2.4); } return out; }, vol: 0.45 },
@@ -77,15 +75,10 @@ const INSTRUMENTS = {
   sub: { bases: [40], loop: true, make: (f) => cycles(f, [1, 0.42, 0.2, 0.1, 0.05]), env: [0.008, 0.25, 0.65, 0.06], glide: 0.94, vol: 0.95 },
   finger: { bases: [40], loop: true, make: (f) => cycles(f, falling(9, 1.2)), env: [0.004, 0.35, 0.4, 0.05], sweep: [1500, 1300, 420, 0.25], vol: 0.8 },
   ooh: { bases: [60, 70], loop: true, make: (f) => cycles(f, vowel([[380, 200, 1], [820, 220, 0.4], [2500, 400, 0.06]])(f), [0, [1, 0.35]]), env: [0.025, 0.1, 0.85, 0.09], glide: 0.96, vibrato: 0.12, vol: 0.62 },
-  neon: { bases: [72], loop: true, make: (f) => cycles(f, falling(12, 1.35), [0, [1, 0.35]]), env: [0.05, 0.2, 0.85, 0.25], sweep: [500, 2300, 1400, 0.35], glide: 0.93, vibrato: 0.25, vol: 0.62 },
-  night: { bases: [72, 84], loop: true, make: (f) => cycles(f, falling(16, 1.05, (h) => (h % 2 ? 1 : 0.6)), [0, [2, 0.5]]), env: [0.014, 0.2, 0.75, 0.14], sweep: [900, 4200, 2000, 0.3], glide: 0.94, vibrato: 0.24, vol: 0.6 }, // a smooth old synth, sliding into its notes
   reed: { bases: [70, 82], loop: true, make: (f) => cycles(f, falling(18, 0.7, (h) => near(h, f, [[650, 350, 1], [1500, 500, 0.8], [2900, 700, 0.35]])), [0, [1, 0.3]]), env: [0.03, 0.15, 0.85, 0.1], sweep: [1200, 4600, 3000, 0.25], glide: 0.965, vibrato: 0.28, vol: 0.6 }, // a breathy electronic sax
-  laser: { bases: [64, 76], loop: true, make: (f) => cycles(f, falling(20, 0.8, (h) => (h % 2 ? 1 : 0.15)), [0, [3, 0.3]]), env: [0.004, 0.12, 0.7, 0.07], sweep: [500, 6500, 1300, 0.16], glide: 0.9, vibrato: 0.3, vol: 0.55 }, // a squelchy one, for showing off
   vhs: { bases: [72, 84], loop: true, make: (f) => cycles(f, falling(16, 1, (h) => (h % 2 ? 1 : 0.35)), [0, [3, 0.7], [-2, 0.4]]), env: [0.02, 0.3, 0.75, 0.3], sweep: [1100, 4400, 2200, 0.4], glide: 0.95, vibrato: 0.3, vol: 0.58 }, // a synth off a worn-out video
   haze: { bases: [60, 72], loop: true, make: (f) => cycles(f, falling(12, 1.05), [-3, -1, [0, 0.8], 2, 4]), env: [0.12, 0.4, 0.85, 0.45], vol: 0.62 }, // a wide wall of old synths
   chop: { bases: [67, 79], loop: true, make: (f) => cycles(f, vowel([[820, 260, 1], [1300, 300, 0.7], [2900, 500, 0.3]])(f), [0, [2, 0.5]]), env: [0.008, 0.1, 0.8, 0.05], glide: 0.9, vibrato: 0.3, vol: 0.62 }, // a snippet of somebody singing "ah", cut up
-  poly: { bases: [60, 72], loop: true, make: (f) => cycles(f, falling(14, 1), [-2, [0, 0.8], 2]), env: [0.02, 0.35, 0.7, 0.22], sweep: [700, 3200, 1300, 0.35], vol: 0.55 }, // and a big warm one, for chords
-  dark: { bases: [60], loop: true, make: (f) => cycles(f, falling(7, 1.3), [-1, 0, 1]), env: [0.25, 0.3, 0.9, 0.4], vol: 0.55 },
   star: { bases: [72, 84], loop: true, make: (f) => cycles(f, falling(14, 1.05, (h) => (h % 2 ? 1 : 0.55)), [0, [-1, 0.35], [2, 0.3]]), env: [0.012, 0.15, 0.8, 0.12], sweep: [1600, 5200, 3200, 0.2], glide: 0.96, vibrato: 0.2, vol: 0.55 },
   uke: { bases: [60, 70], make: (f) => pluck(f, 0.8, { bright: 0.45, keep: 0.985 }), vol: 1.07 },
   banjo: { bases: [67, 77], make: (f) => pluck(f, 0.7, { bright: 0.95, keep: 0.984, snap: 0.3 }), vol: 1.23 },
@@ -252,7 +245,6 @@ const EFFECTS = {
   wrong: (p) => { p.tone(0, { f: 208, time: 0.16, vol: 0.2 }); p.tone(0.2, { f: 156, time: 0.24, vol: 0.2 }); },
   record: (p) => { run(p, [79, 84, 88, 91, 96, 100], 0.07, 'bell', 0.6, 0.5); run(p, [79, 84, 88, 91, 96, 100], 0.07, 'pulse', 0.2, 0.06); },
   trophy: (p) => { run(p, [72, 76, 79, 84, 88, 91, 96], 0.06, 'bell', 0.55, 0.6); p.drum(0.4, 'x', 0.7); },
-  pop: (p) => { p.noise(0, { f: 2400, to: 700, time: 0.07, vol: 0.5, q: 1 }); p.tone(0, { f: 700, to: 1500, time: 0.06, vol: 0.12, wave: 'triangle' }); },
   // Driving
   hop: (p) => p.tone(0, { f: 260, to: 620, time: 0.11, vol: 0.14 }),
   land: (p) => { p.drum(0, 'k', 0.35); p.noise(0, { f: 700, to: 250, time: 0.09, vol: 0.25 }); },
@@ -336,17 +328,16 @@ const EFFECTS = {
   saucer: (p) => { for (let n = 0; n < 6; n++) p.tone(n * 0.3 - n * n * 0.012, { f: 620 + n * 70, to: 760 + n * 90, time: 0.1, vol: 0.12, wave: 'sine' }); },
   abduct: (p) => { p.tone(0, { f: 260, to: 1900, time: 0.8, vol: 0.2, wave: 'sine', a: 0.03, wave2: 15 }); p.tone(0, { f: 130, to: 950, time: 0.8, vol: 0.1, wave: 'triangle', a: 0.03, wave2: 15 }); p.note(0.8, 'marimba', 84, 0.1, 0.4); },
   spat: (p) => { p.noise(0, { f: 500, to: 1700, time: 0.12, vol: 0.5, q: 1.2 }); p.tone(0, { f: 1100, to: 240, time: 0.5, vol: 0.16, wave: 'triangle' }); },
-  warp: (p) => { p.tone(0, { f: 300, to: 1500, time: 0.3, vol: 0.14 }); p.note(0.2, 'bell', 91, 0.4, 0.3); },
 };
 const LEVELS = { // evens them out: how loud each one should be in the game
   stomp: 0.6, stomphit: 0.95, cuphit: 2, boothit: 1.4, boot: 1, chute: 0.9, lights: 0.9,
   gas: 1.5, stink: 1.3, clang: 1.3, clanghit: 0.9, clanged: 1,
   honk: 1.1, carhit: 0.9, pad: 2.1, bog: 1.3, swap: 1.9,
   bull: 0.65, bullhit: 0.8, drone: 1.9, aim: 2.9, locked: 2.2, cleaver: 1.1, cleaverhit: 1.1,
-  saucer: 1.9, abduct: 2, spat: 2.2, tick: 6.84, move: 4.57, pick: 1.78, back: 2.88, nope: 1.19, on: 0.7, off: 0.76, erase: 1.05, start: 0.68, pause: 0.62, resume: 0.58, tally: 0.81, pop: 4.62, hop: 2.07, land: 1.58, charged: 1.58, boost: 1.52, bump: 1.62, crash: 1.78, putback: 0.63, box: 0.98, spin: 0.95, got: 1.7, milk: 1.05, milkhit: 1.19, patty: 3.8, pattyhit: 1.86, sauce: 1.84, lasso: 1.4, lassohit: 2.19, cowbell: 0.98, bellhit: 1.3, herd: 0.76, herdhit: 0.58, thunder: 2.09, rumbles: 2.24, powerdown: 0.64, shutter: 0.8, vent: 1.4, launch: 1.64, beef: 1.0, dinner: 0.63, reach: 1.57, served: 1.08, comet: 0.97, impact: 0.88, shower: 0.72, falling: 1.14, rescue: 1.9, warp: 1.23, count: 1.07, green: 1.38, lap: 0.73, final: 0.91, finish: 1.33, wrong: 1.16, record: 0.66, trophy: 0.66, smash: 1.6, squish: 1.6, splash: 1.6,
+  saucer: 1.9, abduct: 2, spat: 2.2, tick: 6.84, move: 4.57, pick: 1.78, back: 2.88, nope: 1.19, on: 0.7, off: 0.76, erase: 1.05, start: 0.68, pause: 0.62, resume: 0.58, tally: 0.81, hop: 2.07, land: 1.58, charged: 1.58, boost: 1.52, bump: 1.62, crash: 1.78, putback: 0.63, box: 0.98, spin: 0.95, got: 1.7, milk: 1.05, milkhit: 1.19, patty: 3.8, pattyhit: 1.86, sauce: 1.84, lasso: 1.4, lassohit: 2.19, cowbell: 0.98, bellhit: 1.3, herd: 0.76, herdhit: 0.58, thunder: 2.09, rumbles: 2.24, powerdown: 0.64, shutter: 0.8, vent: 1.4, launch: 1.64, beef: 1.0, dinner: 0.63, reach: 1.57, served: 1.08, comet: 0.97, impact: 0.88, shower: 0.72, falling: 1.14, rescue: 1.9, count: 1.07, green: 1.38, lap: 0.73, final: 0.91, finish: 1.33, wrong: 1.16, record: 0.66, trophy: 0.66, smash: 1.6, squish: 1.6, splash: 1.6,
 };
 const HEAD_START = 0.03; // an effect begins this long after it's asked for (seconds), so a phone has time to get it ready
-const QUIET = { spin: 0.03, bump: 0.12, crash: 0.2, box: 0.05, pop: 0.05, land: 0.1 }; // the least time between two of the same, in seconds
+const QUIET = { spin: 0.03, bump: 0.12, crash: 0.2, box: 0.05, land: 0.1 }; // the least time between two of the same, in seconds
 
 export const createSound = (settings, given) => {
   let key = 0, ringing = 0, chores = [], ctx = given || null, out, music, effects, echo, duck, noises, wobbler, asked = -1e9, timer = 0, song = null, muffled = false, doubtful = false, moved = [0, 0], asleep = 0;
@@ -470,7 +461,6 @@ export const createSound = (settings, given) => {
 
   const instead = (name) => {
     if (!ctx || (special?.name || null) === name) return;
-    const now = ctx.currentTime;
     if (special) drop(special, 0.2);
     special = name ? startSong(name, { delay: 0.12 }) : null;
     if (special) setLayers(special, true);

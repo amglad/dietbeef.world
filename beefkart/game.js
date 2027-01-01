@@ -6,12 +6,12 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=104';
-import { createSound } from './sound.js?v=104';
-import { KEYPAD, join, newRoom } from './online.js?v=104';
-import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, paintPads, putBack, randomFrom, turnTo } from './tracks.js?v=104';
-import './rodeo.js?v=104'; // (adds its track to TRACKS)
-const VERSION = '?v=104'; // raise them all (here, the five lines above, sound.js, world.js, rodeo.js and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=105';
+import { createSound } from './sound.js?v=105';
+import { KEYPAD, join, newRoom } from './online.js?v=105';
+import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, paintPads, putBack, randomFrom, turnTo } from './tracks.js?v=105';
+import './rodeo.js?v=105'; // (adds its track to TRACKS)
+const VERSION = '?v=105'; // raise them all (here, the five lines above, sound.js, world.js, rodeo.js and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -158,7 +158,6 @@ export const mount = async (section) => {
     track = null; // (lets go of the old one first, to save memory)
     track = buildTrack(id);
     N = track.N;
-    for (const s of [...track.slicks || [], ...track.vents || []]) s.hazard = true;
     // The little map: the track's outline, drawn once to fit
     const { path } = track, xs = path.map((p) => p.x), ys = path.map((p) => p.y), left = Math.min(...xs), top = Math.min(...ys), wide = Math.max(...xs) - left, high = Math.max(...ys) - top, most = Math.max(wide, high);
     onMap = ({ x, y }) => [(x - left + (most - wide) / 2) / most * MAP, (y - top + (most - high) / 2) / most * MAP];
@@ -2067,7 +2066,7 @@ export const mount = async (section) => {
   let stageTime = -3;
   const act = (dt) => {
     stageTime = mode === 'ready' ? clock - 3 : mode === 'race' || mode === 'finish' ? raceTime : stageTime + dt;
-    track.stage.step(dt, { time: stageTime, mode, field, you, tough, spinOut, hear, bounce, bits, topSpeed, say: (text) => { if (mode === 'race') say(text); } });
+    track.stage.step(dt, { time: stageTime, mode, field, you, tough, spinOut, hear, bounce, bits });
     if (front() && you.at > track.marks[2] + 10) { const { angle } = camera; lineUp(); camera.angle = angle; } // (behind the menus: from the top again)
   };
 
@@ -2120,9 +2119,8 @@ export const mount = async (section) => {
     if (news && (news.age += dt) > 1.8) news = null;
     for (const b of bits) { if (b.z === undefined) settle(b, you.low); b.x += b.vx * dt; b.y += b.vy * dt; if (!b.light) b.rise -= 90 * dt; b.up = Math.max(0, b.up + b.rise * dt); b.life -= dt; }
     bits = bits.filter((b) => b.life > 0);
-    // Smoke from the grill, and steam from the streets
+    // Steam from the streets
     const close = ({ x, y }) => Math.hypot(x - camera.x, y - camera.y) < 1000;
-    if (track.smoke && close(track.smoke) && Math.random() < dt * 14) bits.push({ x: track.smoke.x + (Math.random() - 0.5) * 30, y: track.smoke.y + (Math.random() - 0.5) * 30, up: track.smoke.up, rise: 40, light: true, vx: 14, vy: 6, life: 1.6 + Math.random(), size: 7 + Math.random() * 9, color: ['#a898a8', '#c8b8c0', '#887890'][Math.floor(Math.random() * 3)] });
     if (!calm || !front()) for (const v of track.vents || []) if (close(v)) {
       const on = ventOn(v);
       if (Math.random() < dt * (on ? 70 : 5)) bits.push({ x: v.x + (Math.random() - 0.5) * 16, y: v.y + (Math.random() - 0.5) * 16, up: 1, rise: on ? 90 + Math.random() * 50 : 16, light: true, vx: 0, vy: 0, life: on ? 0.5 + Math.random() * 0.4 : 0.6, size: on ? 4 + Math.random() * 6 : 2, color: ['#f8f8f8', '#d8d8f0', '#b0b0d8'][Math.floor(Math.random() * 3)] });
@@ -2336,7 +2334,7 @@ export const mount = async (section) => {
   const STEPS = 110;
   let dug = null, sights = null;
   const lintel = (() => { // over the way in: lit letters on a dark board
-    const [art, brush] = newCanvas(82, 11);
+    const [, brush] = newCanvas(82, 11);
     brush.fillStyle = '#343a50'; brush.fillRect(0, 0, 82, 11); brush.fillStyle = '#4c5268'; brush.fillRect(0, 0, 82, 1);
     brush.fillStyle = '#080a14'; brush.fillRect(2, 1, 78, 9);
     brush.fillStyle = '#f0c058'; [...'COW CROSSING'].forEach((ch, k) => (LETTERS[ch] || []).forEach((bits2, x) => { for (let y = 0; y < 7; y++) if (bits2 >> y & 1) brush.fillRect(5 + k * 6 + x, 2 + y, 1, 1); }));
@@ -2552,8 +2550,6 @@ export const mount = async (section) => {
     for (const p of track.pads?.spots || []) shine(p.x, p.y, 0, 64, 26, 0.5, p);
     for (const b of boxes) if (b.gone <= 0) shine(b.x, b.y, 9, 15, 15, 0.45, b);
     for (const t of track.things) if (t.name.startsWith('arrow') && (t.open || Math.sin(beat * 9 + t.x) + Math.sin(beat * 23 + t.y) > -0.9)) shine(t.x, t.y, 60, 46, 34, 0.5);
-    // The tunnel's emergency lights
-    for (const l of track.tunnel?.beacons || []) shine(l.x, l.y, 70, 16, 9, 0.5, l);
     // Light pours out of the locker's doors
     if (!camera.low && storm.door) for (const d of track.doors) {
       const [ax, az] = see(d.x, d.y1), [bx, bz] = see(d.x, d.y2), facing = (camera.x - d.x) * d.n > 0;
@@ -3309,14 +3305,14 @@ export const mount = async (section) => {
     }
   };
   const drawConfirm = () => {
-    const { name, id } = TRACKS[picks.track], high = tall(), middle = W / 2, spin = calm ? 13 : 13 + Math.floor(clock * 12), PW = previews.width, PH = previews.height / TRACKS.length;
+    const { name } = TRACKS[picks.track], high = tall(), middle = W / 2, spin = calm ? 13 : 13 + Math.floor(clock * 12), PW = previews.width, PH = previews.height / TRACKS.length;
     write('READY TO RACE?', middle, high ? 12 : 8, { size: 2, color: '#f8d838' });
     const room = H - (high ? 80 : 40), x = Math.round(high ? middle - PW / 2 : middle - PW - 6), y = high ? 40 : Math.round(30 + (room - 30 - PH - 40) / 2);
     box({ x: x - 3, y: y - 3, w: PW + 6, h: PH + 7 }, false);
     if (type() === 'cup') CUPS[picks.cup].tracks.forEach((n, k) => drawPeek(n, x + (k % 2) * (PW / 2 + 1), y + (k >> 1) * (PH / 2 + 1), PW / 2 - 1, PH / 2 - 1));
     else pen.drawImage(previews, 0, picks.track * PH, PW, PH, x, y, PW, PH);
     write(type() === 'cup' ? CUPS[picks.cup].name : name, x + PW / 2, y + PH + 9, { color: '#f8d838' });
-    const trial = type() === 'trial', c = CLASSES[trial ? 2 : picks.level], best = bestTimes(id)[0];
+    const trial = type() === 'trial', c = CLASSES[trial ? 2 : picks.level];
     write(trial ? `${c.name} - ${LAPS} ${TRACKS[picks.track].course ? 'LEGS' : 'LAPS'}` : `${c.name} - ${c.cut}`, x + PW / 2, y + PH + 21);
     // You, and the ghost if there is one
     const mid = high ? middle : middle + 6 + PW / 2, foot = high ? Math.round((y + PH + 36 + room) / 2) + 24 : y + PH - 2, me = RACERS[picks.cow], mine = KARTS[picks.kart];
@@ -3689,7 +3685,7 @@ export const mount = async (section) => {
   };
 
   // ---- Running ----
-  let running = false, last = 0, dirty = true;
+  let running = false, last = 0;
   const loop = (now) => {
     if (!running) return;
     requestAnimationFrame(loop); // (first, so nothing that goes wrong below can stop the game for good)
@@ -3733,7 +3729,7 @@ export const mount = async (section) => {
         const spot = (far, across) => ({ x: p.x + Math.cos(angle) * far - Math.sin(angle) * across, y: p.y + Math.sin(angle) * far + Math.cos(angle) * across });
         field = cast.map(({ cow, kart, far, across = 0, face = 0, ...rest }, k) => ({ ...karts[k], cow, kart, size: RACERS.find((r) => r.file === cow).size, vx: 99, vy: 0, up: 0, spin: 0, safe: 0, bell: 0, herd: 0, fall: 0, rescue: 0, boost: 0, steer: 0, drift: 0, onRoad: true, ...spot(far, across), angle: angle + Math.PI + face, ...rest }));
         for (const k of field) settle(k, camera.roofed);
-        camera.tip = 0; track.stage?.step(0.001, { time: 2.6, mode: 'view', field, you, tough, spinOut() {}, hear() {}, bounce() {}, bits, say() {}, topSpeed });
+        camera.tip = 0; track.stage?.step(0.001, { time: 2.6, mode: 'view', field, you, tough, spinOut() {}, hear() {}, bounce() {}, bits });
         set?.({ spot, bits, shower, storm, track });
         draw();
         const image = pen.getImageData(0, 0, W, H);

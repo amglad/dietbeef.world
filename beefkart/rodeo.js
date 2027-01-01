@@ -5,12 +5,11 @@
 //
 // COURSE is where it goes and how high. "build" makes everything along it, and "stage" is what
 // moves: dropped drinks, the cowboys who dropped them, and the bull.
-import { LETTERS, STEP, TRACKS, blend, clamp, ink, newCanvas, randomFrom, rough, turnTo, AROUND } from './tracks.js?v=104';
-import { ball, block, builder, createView, facing, shades, skin, tube } from './world.js?v=104';
+import { LETTERS, STEP, TRACKS, clamp, ink, newCanvas, randomFrom, rough, turnTo, AROUND } from './tracks.js?v=105';
+import { ball, block, builder, createView, facing, shades, skin, tube } from './world.js?v=105';
 
 const TAU = Math.PI * 2;
 const HALF = 105, SIDE = 150;   // from the middle of the road to its edge, and to the wall or fence beyond
-const START = [8250, 8500];
 const PIT = { x: 5800, y: 4150, r: 430 };                  // where the bull is
 const RING = { x1: 4370, x2: 7330, y1: 2950, y2: 5230 };   // the arena, wall to wall
 const SHELL = { x1: 2560, x2: 8800, y1: 1130, y2: 6680, high: 900 }; // the stadium, from outside
@@ -112,8 +111,6 @@ const paintAll = () => {
   // The roads. x = across, 0 to 256 for the whole width; y = along it
   const lane = (body, edge) => skin(256, 256, (x, y) => { const d = Math.min(x, 255 - x); return d > 5 && d < 13 ? edge(x, y) : body(x, y); });
   art.tar = lane((x, y) => (Math.abs(x - 128) < 4 && y % 128 < 70 ? yellow : grit(tar, x, y, 4)), (x, y) => (rough(x, y, 5) > 0.2 ? yellow : tar[2]));
-  const gravel = inks('#8c7468', '#a08878', '#6c5850');
-  art.gravel = skin(128, 128, (x, y) => grit(gravel, x, y, 3));
   const lot = inks('#5c5460', '#665e6a', '#504854');
   art.lot = skin(256, 256, (x, y) => (x % 128 < 4 && y > 40 && y < 216 && rough(x, y, 6) > 0.22 ? chalk : grit(lot, x, y, 6)));
   const plank = inks('#b07c48', '#c49058', '#8c5c34'), seam = ink('#5c3820'), nail = ink('#3c3038');
@@ -132,8 +129,6 @@ const paintAll = () => {
   // Fences, curbs and rails
   art.curb = skin(64, 32, (x, y) => (y < 3 ? ink('#f8f0e8') : x < 32 ? ink('#d83028') : ink('#e8e0d8')));
   art.curbTop = skin(64, 16, (x) => (x < 32 ? ink('#e84c40') : ink('#f8f8f0')));
-  const straw = inks('#e0b450', '#f0cc70', '#c09038');
-  art.bale = skin(64, 32, (x, y) => (x < 2 || y > 29 ? ink('#906828') : x === 20 || x === 44 ? ink('#a83c28') : straw[rough(x, y * 3, 3) > 0.7 ? 1 : rough(x, y * 3, 3) < 0.3 ? 2 : 0]));
   art.rail = easel(64, 64, (p) => { for (const y of [2, 18, 34, 50]) { p.rect(0, y, 64, 7, '#a8b0c4'); p.rect(0, y, 64, 2, '#e0e8f0'); p.rect(0, y + 6, 64, 1, '#585c74'); } p.rect(0, 0, 7, 64, '#8890a8'); p.rect(0, 0, 2, 64, '#d8e0ec'); p.rect(6, 0, 1, 64, '#484c64'); });
   art.steel = skin(64, 64, (x, y) => (x < 2 ? ink('#40465c') : y < 4 ? ink('#c0c8d8') : grit(inks('#6c7488', '#788094', '#606878'), x, y * 0.2, 8)));
   art.woodwall = skin(64, 64, (x, y) => (y < 3 ? ink('#d8a468') : x % 16 < 1 ? seam : plank[rough(x, y * 0.15, 3) > 0.7 ? 1 : 0]));
@@ -187,7 +182,6 @@ const paintAll = () => {
   art.hide = skin(256, 32, (x, y) => (y < 3 || y > 28 ? ink('#282430') : rough(x + 9, y + 31, 11) > 0.53 ? ink('#282430') : ink('#f8f0e8')));
   // An arrow board for the tight corners
   art.arrows = [-1, 1].map((way) => easel(128, 64, (p) => { p.all((x, y) => { const u = way > 0 ? x : 127 - x, d = (u + Math.abs(y - 32) * 0.9) % 42; return d < 20 ? '#d83028' : '#f8f0e8'; }); p.frame(0, 0, 128, 64, 4, '#282430'); }));
-  art.cab = easel(128, 64, (p) => { p.all((x, y) => (y < 4 ? '#c0c8d8' : (x + y) % 56 < 9 ? '#88b0d0' : '#385070')); p.frame(0, 0, 128, 64, 4, '#282430'); });
   return art;
 };
 
@@ -195,7 +189,7 @@ const paintAll = () => {
 const buildRodeo = (t) => {
   const art = paintAll(), w = builder(), random = randomFrom(77), { path, N, course: { at, end } } = t, point = (k) => path[((k % N) + N) % N];
   const FIRST = -t.course.lead, paint = Object.fromEntries(['#d83028', '#2c68d8', '#f0e8e0', '#38904c', '#f0b030', '#484050', '#8c4030', '#58a0b8'].map((c) => [c, shades(c)]));
-  const TIRE = shades('#383440'), CHROME = shades('#c0c8d8'), GLASS = shades('#40587c'), LAMP = Uint32Array.from([0, 0, 0, 0, 0].map(() => ink('#fff0b8'))), TAIL = shades('#e03020'), WOOD = shades('#a87848'), POST = shades('#686078'), STRAW = shades('#e0b450'), RED = shades('#d83028'), WHITE = shades('#f0e8e0'), ORANGE = shades('#f07c20');
+  const TIRE = shades('#383440'), CHROME = shades('#c0c8d8'), GLASS = shades('#40587c'), LAMP = Uint32Array.from([0, 0, 0, 0, 0].map(() => ink('#fff0b8'))), TAIL = shades('#e03020'), POST = shades('#686078'), STRAW = shades('#e0b450'), RED = shades('#d83028'), WHITE = shades('#f0e8e0'), ORANGE = shades('#f07c20');
   // A strip along the road: "lines" are [how far right, how high] for each point k, and between each two
   // of them goes a picture (or nothing), its width stretched over "across" pixels
   const strip = (from, to, lines, skins) => {
@@ -237,7 +231,6 @@ const buildRodeo = (t) => {
     if (x >= sx1 && x + BIG <= sx2 && y >= sy1 && y + BIG <= sy2) continue;
     w.quad([x, y, -3], [x + BIG, y, -3], [x + BIG, y + BIG, -3], [x, y + BIG, -3], art.lot, [[0, 0], [BIG, 0], [BIG, BIG], [0, BIG]]);
   }
-  const bed = (k) => k > at.ramp + 8 && k <= at.drop, stone = (k) => k > at.causeway - 20;
   const curb = (z) => z + 15, road = (a, more) => ({ art: a, across: [0, 255], turned: true, along: 1, ...more });
   const lot = (from, to, surface, slope) => strip(from, to, ({ z }) => { const o = slope ? Math.max(0, z) * 0.7 : 0; return [[-SIDE - 14 - o, -4], [-SIDE - 14, curb(z)], [-SIDE, curb(z)], [-SIDE, z], [SIDE, z], [SIDE, curb(z)], [SIDE + 14, curb(z)], [SIDE + 14 + o, -4]]; },
     [{ art: slope === 0 ? art.brick : art.bank, across: [128, 0] }, { art: art.curbTop, across: [15, 0] }, { art: art.curb, across: [0, 31] }, road(surface), { art: art.curb, across: [31, 0] }, { art: art.curbTop, across: [0, 15] }, { art: slope === 0 ? art.brick : art.bank, across: [0, 128] }]);
@@ -294,7 +287,6 @@ const buildRodeo = (t) => {
   // Every corner, by where the road bends enough
   const corners = [];
   for (let k = 0, run = -1; k <= end; k++) { const b = Math.abs(point(k).bend) > 0.0017; if (b && run < 0) run = k; if (!b && run >= 0) { corners.push([run, k]); run = -1; } }
-  t.corners = corners;
   for (const [a, b] of corners) if (b < at.gate || a > at.arena) arrows(a + 14, b - 6);
   // The stadium's outside walls, with a gate in the west one
   const shell = (a, b, more) => w.wall(a, b, -4, tall, art.shell, { high: 512, wide: Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 256) * 256 * 0.6, more });
@@ -349,7 +341,6 @@ const buildRodeo = (t) => {
   });
   ring.forEach((r) => { r.free = r.level === null; r.level ??= r.y > ey - 10 ? clamp(250 + (NOTCH[0] - r.x) * 0.22, 250, 460) : 460; });
   const spot = (r, d, z) => [r.x + r.nx * d, r.y + r.ny * d, z];
-  t.cheering = [];
   ring.forEach((r, k) => {
     const q = ring[(k + 1) % ring.length], u1 = r.long, u2 = r.long + Math.hypot(q.x - r.x, q.y - r.y) + (Math.abs(q.nx - r.nx) + Math.abs(q.ny - r.ny)) * 400, middle = (r.x + q.x) / 2;
     const south = r.ny > 0.99 && q.ny > 0.99, notch = south && middle > NOTCH[0] && middle < NOTCH[1], corner = r.x > ex - RIM - 1 && r.y < ay + RIM;
@@ -476,7 +467,7 @@ const danceSteps = () => {
 };
 
 const stageRodeo = (t) => {
-  const { at, end } = t.course, dance = danceSteps(), point = t.pathAt;
+  const { at } = t.course, dance = danceSteps(), point = t.pathAt;
   const live = { bull: null, rings: [], shake: 0, flash: null, spot: null, guide: null, gate: 0, cups: [], folk: [], swept: new Set() };
   const where = (k, m) => { const n = Math.floor(k), f = k - n, a = point(n), b = point(n + 1), ang = a.angle + turnTo(b.angle - a.angle) * f; return { x: lerp(a.x, b.x, f) - Math.sin(ang) * m, y: lerp(a.y, b.y, f) + Math.cos(ang) * m, z: b.lip || a.lip ? a.z : lerp(a.z, b.z, f), angle: ang }; };
 
@@ -731,7 +722,7 @@ const stageRodeo = (t) => {
     return list;
   };
   const cheer = (time, calm) => { const n = calm ? 0 : Math.floor(time * (live.spot ? 5 : 2.6)); for (const c of t.crowds) { const levels = t.cheers[c.light][(c.n + n) % 3]; if (levels) c.kind.levels = levels; } };
-  return { live, step, steer, models, shadows, cheer, reset, bucking, RINGS };
+  return { live, step, steer, models, shadows, cheer, reset, RINGS };
 };
 
 // ---- The sky: the end of a hot day, over flat-topped hills ----
