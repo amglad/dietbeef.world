@@ -7,14 +7,14 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=121';
-import { createSound } from './sound.js?v=121';
-import { KEYPAD, join, newRoom } from './online.js?v=121';
-import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, paintPads, putBack, randomFrom, turnTo } from './tracks.js?v=121';
-import { drape } from './world.js?v=121';
-import { FIREWORKS, FUSE } from './rodeo.js?v=121'; // (and it adds its track to TRACKS)
-import './cheese.js?v=121'; // (so does this one)
-const VERSION = '?v=121'; // raise them all (here, the seven lines above, sound.js, world.js, rodeo.js and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=122';
+import { createSound } from './sound.js?v=122';
+import { KEYPAD, join, newRoom } from './online.js?v=122';
+import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, paintPads, putBack, randomFrom, turnTo } from './tracks.js?v=122';
+import { drape } from './world.js?v=122';
+import { FIREWORKS, FUSE } from './rodeo.js?v=122'; // (and it adds its track to TRACKS)
+import './cheese.js?v=122'; // (so does this one)
+const VERSION = '?v=122'; // raise them all (here, the seven lines above, sound.js, world.js, rodeo.js and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -907,8 +907,9 @@ export const mount = async (section) => {
   };
   // A road with gaps in it (see Ribeye Rodeo): is this kart over one? For everything else the ground just carries on across
   const thisLap = (at) => (track.marks ? at : ((at % N) + N) % N); // how far around, whichever lap it is
-  const overGap = (k) => { if (!track.jumps || k.herd) return false; const at = thisLap(k.at), now = thisLap(progress(k)); return track.jumps.some((j) => at >= j.lip && at <= j.land && now > j.lip + 0.8 && now < j.land - 0.8); };
-  const gapAt = (x, y, z) => { const at = track.jumps ? track.near(x, y, z) : -1; return track.jumps?.find((j) => at > j.lip - 3 && at < j.land + 2); };
+  const offSide = (k, at) => Boolean(track.edges) && at > track.edges.from && at < track.edges.to && Math.abs(offTrack(k.x, k.y, k.z)) > track.edges.wide; // (track.edges: a stretch with nothing along its sides)
+  const overGap = (k) => { if (!track.jumps || k.herd) return false; const at = thisLap(k.at), now = thisLap(progress(k)); return track.jumps.some((j) => !j.safe && at >= j.lip && at <= j.land && now > j.lip + 0.8 && now < j.land - 0.8) || offSide(k, at); };
+  const gapAt = (x, y, z) => { const at = track.jumps ? track.near(x, y, z) : -1; return track.jumps?.find((j) => !j.safe && at > j.lip - 3 && at < j.land + 2); };
   const dropAt = (x, y, z) => { // where something let go of here ends up: not in a gap, but before the boost pad
     const j = gapAt(x, y, z);
     if (!j) return { x, y, z };
@@ -925,12 +926,12 @@ export const mount = async (section) => {
       let fast = k.vx * cos + k.vy * sin;
       if (fast < topSpeed) { fast = topSpeed; k.vx = cos * fast; k.vy = sin * fast; }
       const time = ((j.land - j.lip) * STEP + CLEAR) / fast, high = k.z + k.up - pathAt(j.land).z;
-      k.rise = Math.max(30, 190 * time - high / time); k.up = Math.max(k.up, 0.5); k.boost = Math.max(k.boost, BOOST, time); k.leap = fast; // (leap: only being hit can stop you getting there)
+      k.rise = clamp(190 * time - high / time, 30, j.safe ? 150 : 1e9); k.up = Math.max(k.up, 0.5); k.boost = Math.max(k.boost, BOOST, time); k.leap = fast; // (leap: only being hit can stop you getting there)
     }
   };
   const setBack = (k) => { // onto the track, where it last was, dropped from a little way up
-    const at = thisLap(k.at), gap = track.jumps?.find((j) => at >= j.pad && at <= j.land);
-    if (gap) k.at += gap.pad - 12 - at;
+    const at = thisLap(k.at), gap = track.jumps?.find((j) => !j.safe && at >= j.pad && at <= j.land), { edges } = track;
+    if (gap) k.at += gap.pad - 12 - at; else if (edges && at > edges.from && at < edges.to) k.at += edges.from - 10 - at;
     const q = lineAt(k, 0), m = dodge(k, aside(k, q), 12, 24);
     Object.assign(k, { x: q.x - Math.sin(q.angle) * m, y: q.y + Math.cos(q.angle) * m, angle: q.angle, z: q.z, vx: 0, vy: 0, vz: 0, stuck: 0, up: 26, rise: 0, drift: 0, boost: 0 });
     settle(k, track.roofed(((k.at % N) + N) % N));
@@ -950,7 +951,7 @@ export const mount = async (section) => {
   // ---- Items ----
   const smooth = (k) => k.bell > 0 || (k.boost > 0 && k.sauced < 2); // a golden bell or hot sauce: off the road is as fast as on it
   const tough = (k) => k.bell > 0 || k.herd > 0; // nothing can hurt it
-  const HURT = { milkhit: ['#f8f8f8', '#d8e8f8'], pattyhit: ['#7c4428', '#b84c3c', '#f8d838'], lassohit: ['#e6bc50', '#cc9458'], bullhit: ['#c08858', '#f8f8f8', '#8c5838'], cleaverhit: ['#f8f8f8', '#a8b4c8', '#d83028'], carhit: ['#f8e8a0', '#f8f8f8', '#8898b8'], clanghit: ['#f8e8a0', '#f8f8f8', '#c89858'], gas: ['#a8d048', '#78a830', '#d0e878'], stomphit: ['#c89060', '#e0b080', '#a06c44'], cuphit: ['#7c3828', '#f8f0e8', '#b86040'], boothit: ['#8c4c2c', '#f8f0e8', '#a87838'], presshit: ['#f8c030', '#f8e080', '#d08818'], cheesehit: ['#f8c030', '#f8e080', '#d08818'] };
+  const HURT = { milkhit: ['#f8f8f8', '#d8e8f8'], pattyhit: ['#7c4428', '#b84c3c', '#f8d838'], lassohit: ['#e6bc50', '#cc9458'], bullhit: ['#c08858', '#f8f8f8', '#8c5838'], cleaverhit: ['#f8f8f8', '#a8b4c8', '#d83028'], carhit: ['#f8e8a0', '#f8f8f8', '#8898b8'], clanghit: ['#f8e8a0', '#f8f8f8', '#c89858'], gas: ['#a8d048', '#78a830', '#d0e878'], stomphit: ['#c89060', '#e0b080', '#a06c44'], cuphit: ['#7c3828', '#f8f0e8', '#b86040'], boothit: ['#8c4c2c', '#f8f0e8', '#a87838'], presshit: ['#f8c030', '#f8e080', '#d08818'], slicehit: ['#f8c030', '#f8e080', '#d08818'], cheesehit: ['#f8c030', '#f8e080', '#d08818'] };
   const TOSS_UP = { bullhit: 150, cleaverhit: 125, carhit: 110 }; // how hard these throw a cow into the air
   const spinOut = (k, colors, hit = 'milkhit', by = null, thing = null) => { // (thing: what hit it, if that was thrown or spilled)
     if (k.far || tough(k) || k.safe > 0 || k.fall > 0 || k.grab > 0) return false; // (only its own device says a kart's been hit)
@@ -2126,7 +2127,7 @@ export const mount = async (section) => {
   let stageTime = -3;
   const act = (dt) => {
     stageTime = mode === 'ready' ? clock - 3 : mode === 'race' || mode === 'finish' ? raceTime : stageTime + dt;
-    track.stage.step(dt, { time: stageTime, mode, field, you, tough, spinOut, hear, bounce, bits, say, lapOf, calm });
+    track.stage.step(dt, { time: stageTime, mode, field, you, tough, spinOut, hear, bounce, bits, say, lapOf, calm, top: topSpeed });
     if (front() && track.marks && you.at > track.marks[2] + 10) { const { angle } = camera; lineUp(); camera.angle = angle; } // (behind the menus: from the top again)
   };
 
