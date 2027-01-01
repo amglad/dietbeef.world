@@ -790,7 +790,7 @@ const trophy = (metal, base, horn = C.cream) => [
 // The special one, for winning every race: blue diamond and gold, with a star on it
 add('trophy-star', [{ shapes: [...trophy(ramp('#68d0f8'), C.gold, C.gold).filter((s) => s.color !== C.red), ...Array.from({ length: 5 }, (_, k) => { const a = (90 + k * 72) * D; return tube([0, -12.6, 31], [Math.cos(a) * 7.4, -12.6, 31 + Math.sin(a) * 7.4], 2.9, C.yellow, 0.8); }), ball([0, -12.6, 31], [3.4, 2.4, 3.4], C.yellow)], yaw: 0 }], { w: 48, h: 50, base: 4, pitch: 10, sizes: [1, 0.5] });
 for (const [name, metal] of [['gold', C.gold], ['silver', C.metal], ['bronze', ramp('#c8783c')]]) add(`trophy-${name}`, [{ shapes: trophy(metal, C.wood), yaw: 0 }], { w: 48, h: 50, base: 4, pitch: 10, sizes: [1, 0.5] });
-// The cups' emblems: an icon on a badge. A hoof print on a round one, and a bull's horns on a shield
+// The cups' emblems: an icon on a badge. A cow's hoof on a round one, and a bull's horns on a shield
 const chain = (spots, color) => spots.flatMap(([x, z, r, c = color], k) => [ball([x, -12, z], [r, r, r], c), ...(k ? [tube([spots[k - 1][0], -12, spots[k - 1][1]], [x, -12, z], spots[k - 1][2], c, r)] : [])]); // (far enough in front of the badge to get a dark edge)
 const twice = (spots, color) => [-1, 1].flatMap((m) => chain(spots.map(([x, ...rest]) => [x * m, ...rest]), color));
 const rays = (light, dark, z) => (p) => (Math.floor((Math.atan2(p[2] - z, p[0]) / TAU + 1) * 16 + 0.5) % 2 ? light : dark);
@@ -798,7 +798,10 @@ const RIM = [ramp('#ffd848'), C.gold, ramp('#c88818')], rim = (p) => RIM[p[2] - 
 const shield = (r, y, color) => ({ ...block([0, y, 32], [r, 2, r], color), cuts: [[16, 0.99], [30, 0.97], [45, 0.98], [60, 1.01], [76, 1.03]].flatMap(([a, far]) => [-1, 1].map((m) => [[m * Math.sin(a * D), 0, -Math.cos(a * D)], far])) });
 const hoofCup = () => [
   tube([0, 0, 32], [0, 4, 32], 30, rim), tube([0, -1, 32], [0, 0, 32], 25, rays(C.green, ramp('#58c058'), 32)),
-  ...twice([[8.4, 26, 6.6], [10, 33, 7], [9.8, 39, 5.8], [8.4, 45, 3.8], [6.4, 51, 1.5]], C.white), ...twice([[8.4, 13.6, 3.2]], C.white),
+  // The foot from the front: a spotted leg, a little fur at the ankle and two dark toes
+  tube([0, -12, 36], [0, -12, 54], 8, (p) => (p[0] + Math.sin(p[2] * 0.5) * 1.5 > 1 && p[2] > 40.5 ? C.black : C.white), 7.4),
+  ...[-1, 1].flatMap((m) => [tube([m * 7.8, -14, 13], [m * 8.8, -14, 20], 6, ramp('#7c5848'), 7.4), ball([m * 8.8, -14, 20], [7.4, 7.4, 7.4], ramp('#7c5848')), tube([m * 8.8, -14, 20], [m * 5.6, -14, 32], 7.3, ramp('#7c5848'), 4.6)]),
+  ...[[-6, 34.6, 4.8], [6, 34.6, 4.8], [0, 33.6, 5], [0, 37, 7.8]].map(([x, z, r]) => ball([x, -18, z], [r, r, r], C.white)),
 ];
 const hornCup = () => [
   shield(30, 2, rim), shield(24, -1, rays(C.blue, ramp('#4c8cf0'), 32)),
