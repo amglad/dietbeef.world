@@ -1,7 +1,7 @@
 // ==== BEEFKART's sound: every instrument, effect and moo is made here, with no recordings ====
 // Works like a 16-bit console: short waves made up front, played back at different speeds,
 // through one shared echo. The songs themselves are in songs.js.
-import { SONGS, compile } from './songs.js?v=107'; // (raise this along with the others: see the top of game.js)
+import { SONGS, compile } from './songs.js?v=108'; // (raise this along with the others: see the top of game.js)
 
 const RATE = 32000, TAU = Math.PI * 2, LOW = 0.0001;
 const hz = (note) => 440 * 2 ** ((note - 69) / 12);
@@ -401,9 +401,10 @@ export const createSound = (settings, given) => {
   // Where on the track you are. The sound of the room eases over, and the next notes are played by that place's instruments
   const place = (name) => {
     if (!ctx || !song?.rooms || song.place === name) return;
-    const { tone = 18000, room: wet = 0, echo: much = 1 } = SONGS[song.name].places[name] || {}, r = song.rooms, now = ctx.currentTime;
+    const { tone = 18000, room: wet = 0, echo: much = 1, door } = SONGS[song.name].places[name] || {}, r = song.rooms, now = ctx.currentTime, shut = door && song.place ? 0.25 : 0; // (the doorway closes over the sound a little, for a moment)
     song.place = name;
-    r.tone.setTargetAtTime(tone, now, 0.4); r.wet.setTargetAtTime(wet, now, 0.4); r.echoes.gain.setTargetAtTime(much, now, 0.4);
+    r.tone.cancelScheduledValues(now); if (shut) r.tone.setTargetAtTime(door, now, 0.08);
+    r.tone.setTargetAtTime(tone, now + shut, 0.4); r.wet.setTargetAtTime(wet, now, 0.4); r.echoes.gain.setTargetAtTime(much, now, 0.4);
   };
   const startSong = (name, { delay = 0.05, from = 0, through } = {}) => { // (through: played from a place on the track instead)
     const score = once(`song ${name}`, () => scoreOf(name));
@@ -432,9 +433,9 @@ export const createSound = (settings, given) => {
         if (passing) { if (n.drum === 'b') drum(s.parts[n.part], s.next + late, 'b', n.loud * 5, 2 ** ((s.bend || 0) / 12)); continue; } // (only the bell: the song keeps playing)
         if ((about.parts[n.part].layer || 0) > s.layer) continue;
         if (n.drum === 'k') { const g = s.pump.gain, at = Math.max(s.next + late, ctx.currentTime); g.setTargetAtTime(0.3, at, 0.012); g.setTargetAtTime(1, at + 0.07, 0.11); }
-        const [on, loud = 1, up = 0] = about.places?.[s.place]?.as?.[n.part] || [about.parts[n.part].on];
-        if (n.drum) drum(s.parts[n.part], s.next + late, n.drum, n.loud);
-        else note(s.parts[n.part], s.next + late, on, n.note + up + s.shift + (s.bend || 0), n.long * sixteenth * 0.92, n.loud * loud, about.parts[n.part].wail);
+        const here = about.places?.[s.place];
+        if (n.drum) for (const [name, loud] of here?.hits?.[n.drum] || [[n.drum, 1]]) drum(s.parts[n.part], s.next + late, name, n.loud * loud);
+        else for (const [on, loud, up = 0] of here?.as?.[n.part] || [[about.parts[n.part].on, 1]]) note(s.parts[n.part], s.next + late, on, n.note + up + s.shift + (s.bend || 0), n.long * sixteenth * 0.92, n.loud * loud, about.parts[n.part].wail);
       }
       if (s === song && ringing > 0.03 && !settings.music && settings.effects && s.step % 2 === 0) drum(gain(ringing * (s.step % 8 ? 0.8 : 1.3), effects), s.next, 'b', 1); // (with the music off, a golden cowbell is only a cowbell)
       s.next += sixteenth;
@@ -548,7 +549,7 @@ export const createSound = (settings, given) => {
   const readyMenus = (cows) => { chores = [...['tap', 'marimba', 'bell'].flatMap((on) => INSTRUMENTS[on].bases.map((b) => wave(on, b))), ...['pick', 'go'].flatMap((mood) => cows.map((cow) => () => once(`${cow} ${mood}`, () => buffer(voice(cow, mood)))))]; };
   const readyUp = (name, cows, finale) => { // (finale: the song for the last stretch, where there is one)
     const songs = finale ? [name, finale] : [name];
-    chores = [...songs.map((s) => () => once(`song ${s}`, () => scoreOf(s))), ...songs.flatMap((s) => [...Object.values(SONGS[s].parts).map((p) => p.on), ...Object.values(SONGS[s].places || {}).flatMap((p) => Object.values(p.as || {}).map((a) => a[0]))]).filter(Boolean).flatMap((on) => INSTRUMENTS[on].bases.map((b) => wave(on, b))), ...(SONGS[name].places ? [room] : []),
+    chores = [...songs.map((s) => () => once(`song ${s}`, () => scoreOf(s))), ...songs.flatMap((s) => [...Object.values(SONGS[s].parts).map((p) => p.on), ...Object.values(SONGS[s].places || {}).flatMap((p) => Object.values(p.as || {}).flat().map(([on]) => on))]).filter(Boolean).flatMap((on) => INSTRUMENTS[on].bases.map((b) => wave(on, b))), ...(SONGS[name].places ? [room] : []),
       ...Object.keys(DRUMS).map((d) => () => once(`drum ${d}`, () => buffer(tidy(DRUMS[d][0]())))), ...(finale ? [() => once('loop crowd', () => buffer(tidy(LOOPS.crowd[0](), false)))] : []), ...['hurt', 'taunt'].flatMap((mood) => cows.map((cow) => () => once(`${cow} ${mood}`, () => buffer(voice(cow, mood)))))];
   };
 

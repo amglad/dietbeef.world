@@ -22,9 +22,10 @@
 //   bass already has the root.
 // layer: the part only plays when the game asks for at least that much. The menus add one
 //   on every screen, and the winning and losing songs grow with how well or badly it went.
-// places: the same song, played differently in each part of a track. as: other instruments (and how
-//   much louder, and how many half steps up). tone: everything above
-//   this pitch is duller. room: how much you hear the walls. echo: more or less of it than usual.
+// places: the same song, played a little differently in each part of a track. as: who plays a part there,
+//   each with how loud and how many half steps up. hits: the same for a drum. tone: everything above this
+//   pitch is duller. room: how much you hear the walls. echo: more or less of it than usual. door: how dull
+//   it gets for a moment on the way in.
 
 export const SONGS = {
   // The home screen: an easygoing shuffle for a brass section
@@ -203,9 +204,15 @@ export const SONGS = {
       lead: { on: 'whistle', vol: 0.62, echo: 0.45 }, sing: { on: 'ooh', vol: 0.3, pan: -0.2, play: 'copy', echo: 0.35 }, guitar: { on: 'twang', vol: 0.62, pan: 0.3, echo: 0.3 }, horns: { on: 'brass', vol: 0.46, pan: -0.15, echo: 0.25 }, low: { on: 'trombone', vol: 0.34, pan: -0.4, play: 'harmony' },
       pad: { on: 'strings', vol: 0.3, pan: -0.3, play: 'chord', voices: 3 }, strum: { on: 'uke', vol: 0.42, pan: 0.45, play: 'chord', voices: 3 }, bass: { on: 'finger', vol: 0.56, play: 'bass' }, drums: { vol: 0.5, play: 'drums' },
     },
-    places: { // the same band all the way: a little roomier and softer in the hall, then out in the open with a crowd humming along
-      hall: { tone: 7000, room: 0.2, echo: 1.15 },
-      stands: { as: { sing: ['choir', 1.1, -12] }, room: 0.06, echo: 1.3 },
+    places: { // the cowboy band all the way, with others playing along: a harmonica and a marimba in the concrete hall, a marching band up in the stands
+      hall: {
+        as: { lead: [['whistle', 0.85], ['harmonica', 0.6]], horns: [['brass', 1.15]], guitar: [['twang', 0.75], ['marimba', 1]], strum: [['uke', 0.6]], bass: [['upright', 1]] },
+        hits: { g: [['g', 0.5], ['c', 0.6]] }, tone: 6200, room: 0.34, echo: 1.2, door: 1800,
+      },
+      stands: {
+        as: { lead: [['whistle', 0.75], ['brass', 0.36]], sing: [['choir', 1.3, -12]], bass: [['finger', 0.6], ['tuba', 0.65]] },
+        hits: { z: [['z', 0.7], ['s', 0.4]] }, room: 0.09, echo: 1.45,
+      },
     },
     patterns: { bass: 'R..R8.R.R..R5.l.', strum: 'x.xxx.xxx.xxx.xx', drums: { k: 'x.....x.x.......', g: '....x.......x...', z: 'o.oo..oo..oo..oo', w: '..............o.' } },
     I: { louder: 1.45, chords: 'Dm | Dm | Bb | A7', lead: '', strum: '................',
