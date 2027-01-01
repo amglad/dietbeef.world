@@ -7,13 +7,13 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=112';
-import { createSound } from './sound.js?v=112';
-import { KEYPAD, join, newRoom } from './online.js?v=112';
-import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, paintPads, putBack, randomFrom, turnTo } from './tracks.js?v=112';
-import { drape } from './world.js?v=112';
-import { FIREWORKS, FUSE } from './rodeo.js?v=112'; // (and it adds its track to TRACKS)
-const VERSION = '?v=112'; // raise them all (here, the six lines above, sound.js, world.js, rodeo.js and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=113';
+import { createSound } from './sound.js?v=113';
+import { KEYPAD, join, newRoom } from './online.js?v=113';
+import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, paintPads, putBack, randomFrom, turnTo } from './tracks.js?v=113';
+import { drape } from './world.js?v=113';
+import { FIREWORKS, FUSE } from './rodeo.js?v=113'; // (and it adds its track to TRACKS)
+const VERSION = '?v=113'; // raise them all (here, the six lines above, sound.js, world.js, rodeo.js and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -1605,7 +1605,7 @@ export const mount = async (section) => {
     return CUPS[picks.pack].tracks.map((n, k) => ({ id: 'track', pick: n ?? -2 - k, off: n === null, x: x + (k % across) * (w + 4), y: y + Math.floor(k / across) * (h + 2), w, h }));
   };
   const cupSpots = () => {
-    const n = CUPS.length, top = tall() ? 34 : 25, room = H - top - 34, h = Math.min(tall() ? 124 : 88, Math.floor((room + 4) / n) - 4), w = tall() ? W - 12 : Math.min(300, W - 16), x = Math.round((W - w) / 2), y = top + Math.max(0, Math.round((room - n * (h + 4) + 4) * 0.4));
+    const n = CUPS.length, top = tall() ? 34 : 28, room = H - top - 34, h = Math.min(tall() ? 134 : 90, Math.floor((room + 4) / n) - 4), w = tall() ? W - 12 : Math.min(300, W - 16), x = Math.round((W - w) / 2), y = top + Math.max(0, Math.round((room - n * (h + 4) + 4) * 0.4));
     return CUPS.map(({ tracks }, k) => ({ id: mode, pick: k, off: mode === 'cup' && tracks.includes(null), x, y: y + k * (h + 4), w, h }));
   };
   // The choices when the race is stopped or over
@@ -3178,7 +3178,7 @@ export const mount = async (section) => {
   };
   // Where a trophy will go once it's won
   const [shapeArt, shapePen] = newCanvas(24, 25);
-  const drawCupSpot = (s, on, speed = s.pick) => { // on the right of a speed's (or a cup's) button: your best trophy so far, or its outline
+  const drawCupSpot = (s, on, speed) => { // on the right of a cup's button: your best trophy so far at this speed, or its outline
     const won = saved.cups[trophyFor(speed)], special = saved.perfect[trophyFor(speed)], name = special ? 'trophy-star' : `trophy-${METALS[won ?? 0]}`, x = s.x + s.w - 24, foot = spriteFoot(name, 0, s, 0.5);
     if (special) { drawSprite(name, 0, x, foot - 4, 0.5); drawStars(x, foot - 2, 1); return; }
     if (won !== undefined) { drawSprite(name, 0, x, foot, 0.5); return; }
@@ -3256,11 +3256,11 @@ export const mount = async (section) => {
   const drawCups = () => { // (for a grand prix, or to pick one track out of)
     const hot = litBox(), across = tall() ? 2 : 4;
     for (const s of cupSpots()) {
-      const { name, tracks } = CUPS[s.pick], on = s.pick === hot, rows = Math.ceil(tracks.length / across), w = Math.floor((s.w - 10 - (across - 1) * 4) / across), h = Math.min(40, Math.floor((s.h - 26) / rows) - 4), top = s.y + s.h - (h + 4) * rows - 2;
+      const { name, tracks } = CUPS[s.pick], on = s.pick === hot, rows = Math.ceil(tracks.length / across), w = Math.floor((s.w - 10 - (across - 1) * 4) / across), h = Math.min(40, Math.floor((s.h - 43) / rows) - 4), top = s.y + s.h - (h + 4) * rows - 2;
       box(s, on);
       if (s.off) pen.globalAlpha = 0.45;
       pen.drawImage(lettering(name, PLAIN, 2), s.x + 9, Math.round((s.y + top) / 2) - 8);
-      if (s.off) { const soon = lettering('SOON', PLAIN, 1); pen.drawImage(soon, s.x + s.w - soon.width - 9, Math.round((s.y + top - soon.height) / 2)); pen.globalAlpha = 1; } else if (mode === 'cup') drawCupSpot({ ...s, h: top - s.y + 4 }, on, picks.level);
+      if (s.off) { const soon = lettering('SOON', PLAIN, 1); pen.drawImage(soon, s.x + s.w - soon.width - 9, Math.round((s.y + top - soon.height) / 2)); pen.globalAlpha = 1; } else if (mode === 'cup') drawCupSpot({ ...s, h: top - s.y }, on, picks.level);
       tracks.forEach((n, k) => { const x = s.x + 5 + (k % across) * (w + 4), y = top + Math.floor(k / across) * (h + 4); if (n === null) drawUnknown({ x, y, w, h }, 2); else drawPeek(n, x, y, w, h); });
       if (mode === 'pack') crew.filter((p) => p.vote >= 0 && tracks.includes(p.vote)).forEach((p, k) => drawVote(p, s.x + s.w - 14 - k * 17, Math.round((s.y + top) / 2)));
     }
@@ -3293,9 +3293,7 @@ export const mount = async (section) => {
         if (tall()) pen.drawImage(lettering(c.cut, RED, 1), s.x + 10, Math.round(y + 5));
         else write(c.cut, s.x + 118, y - 5, { color: RED });
         // Steaks: one, two or three
-        const prize = type() === 'cup';
-        for (let k = 0; k <= s.pick; k++) drawSteak(s.x + s.w - (prize ? 56 : 14) - k * 11, y - 1, s.pick);
-        if (prize) drawCupSpot(s, on);
+        for (let k = 0; k <= s.pick; k++) drawSteak(s.x + s.w - 14 - k * 11, y - 1, s.pick);
       }
     } else if (mode === 'cow') {
       const list = cowSpots();
