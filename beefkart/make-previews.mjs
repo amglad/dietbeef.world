@@ -16,6 +16,7 @@ const SCENES = {
   butcher: { at: 1257, cast: [{ cow: 'sirloin', kart: 'classic', far: 140, across: 32, face: 0.5 }, { cow: 'brisket', kart: 'grill', far: 280, across: -46, face: 0.4 }] },
   milkyway: { at: 371, comet: [499, 57, 1.3], cast: [{ cow: 'slider', kart: 'milk', far: 140, across: -12, face: -0.5 }, { cow: 'tbone', kart: 'classic', far: 280, across: 26, face: -0.4 }] },
   rodeo: { at: 3520, side: -20, turn: -0.03, sky: 38, eye: 18, cast: [{ cow: 'dietbeef', kart: 'classic', far: 140, across: -8, face: -0.5 }, { cow: 'tbone', kart: 'hay', far: 280, across: 66, face: 0.4 }] },
+  cheese: { at: 30, eye: 20, cast: [{ cow: 'dietbeef', kart: 'classic', far: 140, across: 4, face: -0.5 }, { cow: 'brisket', kart: 'grill', far: 280, across: -50, face: 0.4 }] },
 };
 const browser = await chromium.launch(), page = await browser.newPage({ viewport: { width: 1000, height: 760 } });
 await page.goto('http://localhost:8123/site.webmanifest'); // any page at this address will do
@@ -28,7 +29,7 @@ const url = await page.evaluate(async (scenes) => {
   sheet.width = w; sheet.height = h * Object.keys(scenes).length;
   let k = 0;
   for (const [id, { comet, ...scene }] of Object.entries(scenes)) {
-    if (id !== 'farm' && id !== 'rodeo') { debug.fetchSheet({ id, sheet: true }); await wait(() => debug.sheets[id]); }
+    if (!['farm', 'rodeo', 'cheese'].includes(id)) { debug.fetchSheet({ id, sheet: true }); await wait(() => debug.sheets[id]); }
     for (const { cow, kart } of scene.cast) await wait(() => debug.pairing(cow, kart));
     debug.useTrack(id);
     const set = comet && (({ shower, spot }) => shower.push({ ...spot(comet[0], comet[1]), time: comet[2], scale: 0.8 }));

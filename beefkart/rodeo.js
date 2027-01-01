@@ -5,8 +5,8 @@
 //
 // COURSE is where it goes and how high. "build" makes everything along it, and "stage" is what
 // moves: dropped drinks, the cowboys who dropped them, and the bull.
-import { LETTERS, STEP, TRACKS, clamp, ink, newCanvas, randomFrom, rough, turnTo, AROUND } from './tracks.js?v=119';
-import { ball, block, builder, createView, facing, shades, skin, tube } from './world.js?v=119';
+import { LETTERS, STEP, TRACKS, clamp, ink, newCanvas, randomFrom, rough, turnTo, AROUND } from './tracks.js?v=124';
+import { ball, block, builder, createView, facing, shades, skin, tube } from './world.js?v=124';
 
 const TAU = Math.PI * 2;
 const HALF = 105, SIDE = 150;   // from the middle of the road to its edge, and to the wall or fence beyond
@@ -35,7 +35,8 @@ const COURSE = [
   [7150, 3560, 0, 0], [7150, 3800, 0, 60], [7150, 3900, 0, 60, { lip: 60 }], [7150, 4929, 330, 0], [5800, 4150, 0, 0, { name: 'bull2' }],
   [4550, 3428, 300, 0], [4550, 4010, 0, 0], [4550, 4150, 0, 46], [4550, 4290, 0, 0], [4550, 4872, 300, 0], [5800, 4150, 0, 0, { name: 'bull3' }], [6320, 3850, 0, 0, { name: 'finish' }], [6830, 3555.5, 0, 0],
 ];
-const course = (() => {
+// (round = it comes back to where it starts, which is its first spot. cheese.js uses this too)
+export const layCourse = (COURSE, half, round = false) => {
   let made = null;
   const lay = () => {
     // Straight lines with round corners, then a point every STEP along them
@@ -44,28 +45,30 @@ const course = (() => {
       const spot = { z, ...more };
       spots.push(spot);
       if (!r) { spot.on = line.length; line.push([x, y]); return; }
-      const [px, py] = COURSE[k - 1], [nx, ny] = COURSE[k + 1], a = Math.atan2(y - py, x - px), turn = turnTo(Math.atan2(ny - y, nx - x) - a), way = Math.sign(turn), back = r * Math.tan(Math.abs(turn) / 2);
+      const [px, py] = COURSE.at(k - 1), [nx, ny] = COURSE[(k + 1) % COURSE.length], a = Math.atan2(y - py, x - px), turn = turnTo(Math.atan2(ny - y, nx - x) - a), way = Math.sign(turn), back = r * Math.tan(Math.abs(turn) / 2);
       const sx = x - Math.cos(a) * back, sy = y - Math.sin(a) * back, mx = sx - Math.sin(a) * r * way, my = sy + Math.cos(a) * r * way, n = Math.ceil(Math.abs(turn) * 24);
       spot.on = line.length + (n >> 1);
       for (let j = 0; j <= n; j++) { const q = a + turn * j / n; line.push([mx + Math.sin(q) * r * way, my - Math.cos(q) * r * way]); }
     });
+    if (round) line.push([...line[0]]);
     const far = [0];
     for (let k = 1; k < line.length; k++) far.push(far[k - 1] + Math.hypot(line[k][0] - line[k - 1][0], line[k][1] - line[k - 1][1]));
-    const N = Math.floor(far.at(-1) / STEP), points = [];
-    for (let k = 0, j = 0; k < N; k++) { while (far[j + 1] < k * STEP) j++; const t = (k * STEP - far[j]) / (far[j + 1] - far[j]); points.push({ x: line[j][0] + (line[j + 1][0] - line[j][0]) * t, y: line[j][1] + (line[j + 1][1] - line[j][1]) * t }); }
+    const N = Math.floor(far.at(-1) / STEP), gap = round ? far.at(-1) / N : STEP, points = []; // (gap: a round one has to come out even)
+    for (let k = 0, j = 0; k < N; k++) { while (far[j + 1] < k * gap) j++; const t = (k * gap - far[j]) / (far[j + 1] - far[j]); points.push({ x: line[j][0] + (line[j + 1][0] - line[j][0]) * t, y: line[j][1] + (line[j + 1][1] - line[j][1]) * t }); }
     // How high each one is. Slopes start and end gently, except where the road just stops
     const names = {}, raw = new Float32Array(N), lips = [], jumps = [];
-    spots.forEach((s) => { s.at = Math.round(far[s.on] / STEP); if (s.name) names[s.name] = s.at; if (s.lip) lips.push(s.at); });
+    spots.forEach((s) => { s.at = Math.round(far[s.on] / gap); if (s.name) names[s.name] = s.at; if (s.lip) lips.push(s.at); });
     spots.forEach((s, n) => { if (s.gap) jumps.push({ lip: s.at, land: spots[n + 1].at }); });
-    spots.forEach((s, n) => { const next = spots[n + 1]; if (next) for (let k = s.at; k < Math.min(N, next.at); k++) { const from = s.lip && k > s.at ? s.z - s.lip : s.z; raw[k] = from + (next.z - from) * (k - s.at) / (next.at - s.at); } else for (let k = s.at; k < N; k++) raw[k] = s.z; });
+    spots.forEach((s, n) => { const next = spots[n + 1] || (round && { z: spots[0].z, at: N }); if (next) for (let k = s.at; k < Math.min(N, next.at); k++) { const from = s.lip && k > s.at ? s.z - s.lip : s.z; raw[k] = from + (next.z - from) * (k - s.at) / (next.at - s.at); } else for (let k = s.at; k < N; k++) raw[k] = s.z; });
+    const near = (k) => (round ? (k + N) % N : clamp(k, 0, N - 1));
     points.forEach((p, k) => {
       let sum = 0, n = 0;
-      for (let j = -5; j <= 5; j++) { const i = clamp(k + j, 0, N - 1); if (lips.some((l) => (k <= l) !== (i <= l))) continue; sum += raw[i]; n++; }
+      for (let j = -5; j <= 5; j++) { const i = near(k + j); if (lips.some((l) => (k <= l) !== (i <= l))) continue; sum += raw[i]; n++; }
       p.z = lips.includes(k) ? raw[k] : sum / n; p.lip = lips.includes(k); p.lands = jumps.some((j) => j.land === k);
-      const a = points[Math.max(0, k - 1)], b = points[Math.min(N - 1, k + 1)];
-      p.angle = Math.atan2(b.y - a.y, b.x - a.x); p.half = HALF;
+      const a = points[near(k - 1)], b = points[near(k + 1)];
+      p.angle = Math.atan2(b.y - a.y, b.x - a.x); p.half = half;
     });
-    points.forEach((p, k) => { const a = Math.max(0, k - 6), b = Math.min(N - 1, k + 6); p.bend = turnTo(points[b].angle - points[a].angle) / ((b - a) * STEP); });
+    points.forEach((p, k) => { const a = near(k - 6), b = near(k + 6); p.bend = turnTo(points[b].angle - points[a].angle) / ((round ? 12 : b - a) * STEP); });
     // The first point has to be the starting line. What's before it goes at the end, so counting back from
     // the start still works
     const lead = names.start, turned = (k) => k - lead;
@@ -73,11 +76,12 @@ const course = (() => {
     return made;
   };
   return { path: () => lay().path.map((p) => ({ ...p })), get at() { return (made || lay()).at; }, get jumps() { return (made || lay()).jumps; }, get end() { return (made || lay()).end; }, get lead() { return (made || lay()).lead; } };
-})();
+};
+const course = layCourse(COURSE, HALF);
 
 // ---- Pictures for the walls and floors ----
 // A little sheet to paint on: every color is "#rrggbb"
-const easel = (w, h, paint) => {
+export const easel = (w, h, paint) => {
   const map = new Uint32Array(w * h), tint = new Map(), c = (color) => { if (typeof color === 'number') return color; if (!tint.has(color)) tint.set(color, ink(color)); return tint.get(color); };
   const p = {
     w, h, c,
@@ -95,11 +99,11 @@ const easel = (w, h, paint) => {
   paint(p);
   return skin(w, h, (x, y) => map[y * w + x]);
 };
-const grit = (list, x, y, s = 5) => { const r = rough(x, y, s); return r > 0.8 ? list[1] : r < 0.18 ? list[2] : list[0]; };
-const inks = (...list) => list.map(ink);
+export const grit = (list, x, y, s = 5) => { const r = rough(x, y, s); return r > 0.8 ? list[1] : r < 0.18 ? list[2] : list[0]; };
+export const inks = (...list) => list.map(ink);
 // Someone in the crowd, standing at x with their seat at y: a hat, a face, a shirt, and sometimes both arms up
 const HATS = ['#d8b070', '#f0e8e0', '#503428', '#b03028', '#282430', '#a87848'], SHIRTS = ['#d83028', '#2c68d8', '#f0e8e0', '#38a048', '#f0b030', '#8848a8', '#e07898', '#30a0a8'], FACES = ['#f0c098', '#c88858', '#885838', '#e8b088'];
-const fan = (p, x, y, k, up) => {
+export const fan = (p, x, y, k, up) => {
   const hat = HATS[k * 7 % 6], shirt = SHIRTS[k * 5 % 8], face = FACES[k * 3 % 4], dark = '#301828', n = up ? 5 : 0, cow = k % 9 === 4;
   if (up) for (const m of [-1, 1]) { p.rect(x + m * 13 - 3, y - 62, 6, 34, shirt); p.disc(x + m * 13, y - 64, 3.6, face); }
   p.rect(x - 13, y - 36 - n, 26, 40 + n, dark); p.rect(x - 12, y - 35 - n, 24, 39 + n, shirt); p.rect(x - 12, y - 12, 24, 16, k % 2 ? '#38508c' : '#4c3c50');
@@ -462,10 +466,10 @@ const buildRodeo = (t) => {
 const BEAT = 0.92;                        // seconds from one stomp to the next
 const LONG = 250, WIDE = 62;              // from the bull's front hooves to its back ones, and from left to right
 const SHAPE = {};
-const skinOf = (hex) => (SHAPE[hex] ||= shades(hex));
-const lerp = (a, b, t) => a + (b - a) * t;
-const between = (a, b, t) => a.map((v, k) => v + (b[k] - v) * t);
-const soft = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+export const skinOf = (hex) => (SHAPE[hex] ||= shades(hex));
+export const lerp = (a, b, t) => a + (b - a) * t;
+export const between = (a, b, t) => a.map((v, k) => v + (b[k] - v) * t);
+export const soft = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 
 // Where its feet go. Every beat it stands on one pair and throws the other somewhere else, so it
 // bucks and spins its way around the middle of the ring
@@ -489,7 +493,7 @@ const HAIL = 7.5, SHOW = 7; // seconds: how long the crowd cheers for you coming
 export const FUSE = 0.45, FIREWORKS = [['#ffffff', '#f8d838', '#e08828'], ['#ffffff', '#58f0f8', '#3890d0'], ['#ffffff', '#a8f858', '#48a848'], ['#ffffff', '#ff90d0', '#d048a0']]; // how long one climbs, and their colors: bright, full and fading
 const stageRodeo = (t) => {
   const { at } = t.course, dance = danceSteps(), point = t.pathAt;
-  const live = { bull: null, rings: [], shake: 0, flash: null, spot: null, guide: null, gate: 0, cups: [], folk: [], swept: new Set() };
+  const live = { bull: null, rings: [], shake: 0, flash: null, spot: null, guide: null, gate: 0, cups: [], folk: [], rockets: [], swept: new Set() };
   const where = (k, m) => { const n = Math.floor(k), f = k - n, a = point(n), b = point(n + 1), ang = a.angle + turnTo(b.angle - a.angle) * f; return { x: lerp(a.x, b.x, f) - Math.sin(ang) * m, y: lerp(a.y, b.y, f) + Math.cos(ang) * m, z: b.lip || a.lip ? a.z : lerp(a.z, b.z, f), angle: ang }; };
 
   // What the cowboys drop: bottles, cans and cups of beer, and now and then a soda, rolling down the hall toward you

@@ -234,6 +234,34 @@ export const SONGS = {
       guitar: '-/12 C4/2 A3/2 | -/8 Ab4/2 F4/2 Db4/4 | -/16 | -/4 E4/2 G4/2 C5/4 G4/4 | -/12 C4/2 A3/2 | -/8 Ab4/2 F4/2 Db4/4 | -/16 | E4/2 E4/1 E4/1 G4/2 E4/2 C#5/8' },
   },
 
+  // Cheese Factory: the machines set the beat (a marimba going around like gears, an anvil, a stamping press) and a
+  // funk band plays along with them. The chorus slides down through one key after another, like cheese down a chute
+  cheese: {
+    bpm: 122, swing: 0.54, key: 4, gain: 1.13, order: ['I', 'A', 'A2', 'B', 'C', 'A2', 'B', 'B2'], loop: 1,
+    parts: {
+      lead: { on: 'reed', vol: 0.56, echo: 0.3 }, brass: { on: 'brass', vol: 0.42, pan: -0.25, echo: 0.2 }, low: { on: 'trombone', vol: 0.34, pan: -0.4, play: 'harmony' }, sing: { on: 'strings', vol: 0.34, pan: 0.25, echo: 0.35 },
+      gears: { on: 'marimba', vol: 0.5, pan: 0.4, play: 'arp', echo: 0.2 }, clav: { on: 'clav', vol: 0.42, pan: -0.35, play: 'chord', voices: 3 }, pad: { on: 'haze', vol: 0.3, play: 'chord', voices: 3 },
+      robot: { on: 'pulse', vol: 0.42, pan: 0.2, echo: 0.45 }, bass: { on: 'slap', vol: 0.6, play: 'bass' }, drums: { vol: 0.52, play: 'drums' }, metal: { vol: 0.3, pan: 0.3, play: 'drums', echo: 0.4 },
+    },
+    patterns: { gears: '0..2..3.0..2..1.', clav: '....x..x....x...', bass: 'R..R..8.R..5..l.', drums: { k: 'x.....x...x.....', g: '....x.......x...', h: 'x.x.x.x.x.x.x.xo' }, metal: { b: 'x.....x.....x...' } },
+    I: { louder: 1.5, chords: 'Em7 | Em7 | Em7 | B7#9', clav: null, bass: '................|................|R..R..8.R..5..l.|R..R..8.R..5..l.', drums: { k: 'x.......x.......', m: 'x.......x.......', h: 'x.x.x.x.x.x.x.x.' } }, // everything being switched on
+    A: { louder: 1.15, chords: 'Em7 | Em7 | Cmaj7 | Bm7 | Em7 | Em7 | Am7 | B7#9',
+      lead: 'B4/3 E5/3 F#5/2 G5/8 | -/4 F#5/2 E5/2 D5/4 B4/4 | E5/3 G5/3 A5/2 B5/8 | A5/4 F#5/4 D5/6 -/2 | B4/3 E5/3 F#5/2 G5/8 | -/4 F#5/2 E5/2 D5/4 A5/4 | G5/6 E5/2 C5/8 | D#5/4 F#5/4 A5/4 -/4',
+      brass: '-/16 | -/16 | -/16 | -/12 F#4/2 A4/2 | -/16 | -/16 | -/16 | -/12 B4/2 B4/2' },
+    A2: { chords: 'Em7 | Em7 | Cmaj7 | Bm7 | Am7 | Am7 | F#m7 | B7#9', low: 'brass',
+      brass: 'B4/3 E5/3 F#5/2 G5/8 | -/4 F#5/2 E5/2 D5/4 B4/4 | E5/3 G5/3 A5/2 B5/8 | A5/4 F#5/4 D5/6 -/2 | C5/3 E5/3 G5/2 A5/8 | -/4 G5/2 E5/2 C5/4 G5/4 | A5/6 F#5/2 E5/8 | D#5/4 F#5/4 B5/4 -/4',
+      lead: '-/16 | -/8 G5/2 F#5/2 E5/4 | -/16 | -/8 F#5/2 A5/2 B5/4 | -/16 | -/8 A5/2 G5/2 E5/4 | -/8 C#6/2 A5/2 F#5/4 | -/12 B5/2 D#6/2' },
+    B: { chords: 'Gmaj7 | F#m7 | Fmaj7 | Em7 | Ebmaj7 | Dm7 | Cmaj7 | B7', low: 'brass', pad: 'x---------------', clav: null, bass: 'R...R.8.5...R.l.', drums: { k: 'x.....x.x.....x.', g: '....x.......x...', h: 'x.x.x.x.x.x.x.x.', x: 'x...............|................|................|................' },
+      brass: 'D5/6 F#5/2 B5/8 | A5/6 E5/2 C#5/8 | C5/6 E5/2 A5/8 | G5/6 D5/2 B4/8 | Bb4/6 D5/2 G5/8 | F5/6 C5/2 A4/8 | E5/4 G5/4 B5/8 | A5/4 F#5/4 D#5/8',
+      sing: '-/16 | -/8 E5/4 F#5/4 | -/16 | -/8 D5/4 E5/4 | -/16 | -/8 C5/4 D5/4 | C6/16 | B5/12 -/4' },
+    C: { louder: 1.5, chords: 'Em7 | Em7 | G6 | A7 | Em7 | Em7 | Cmaj7 | B7#9', clav: 'x..x..x.........', bass: 'R..R....R..R.5l.', drums: { k: 'x.......x.......', m: 'x...............', g: '....x.......x...', h: 'x...x...x...x...' }, metal: { b: 'x.....x.....x...', w: '..x.x.....x.x...' }, // just the machines, talking to each other
+      robot: 'E5/1 -/1 E5/1 -/1 G5/2 -/2 A5/2 -/2 B5/2 -/2 | -/16 | D5/1 -/1 D5/1 -/1 G5/2 -/2 B5/2 -/2 D6/2 -/2 | -/16 | E5/1 -/1 E5/1 -/1 G5/2 -/2 A5/2 -/2 B5/2 -/2 | -/16 | C5/1 -/1 E5/1 -/1 G5/2 -/2 B5/4 -/4 | -/16',
+      brass: '-/16 | G4/3 A4/3 B4/2 E4/8 | -/16 | C#5/3 B4/3 A4/2 G4/8 | -/16 | G4/3 A4/3 B4/2 E5/8 | -/16 | D#5/3 F#5/3 A5/2 B5/8' },
+    B2: { chords: 'Bbmaj7 | Am7 | Abmaj7 | Gm7 | F#maj7 | Fm7 | Cmaj7 | B7', low: 'brass', pad: 'x---------------', clav: null, bass: 'R...R.8.5...R.l.', drums: { k: 'x...x...x...x...', g: '....x.......x...', h: 'x.x.x.x.x.x.x.x.', x: 'x...............|................|................|................' }, // higher, and it finds its way home
+      brass: 'F5/6 A5/2 D6/8 | C6/6 G5/2 E5/8 | Eb5/6 G5/2 C6/8 | Bb5/6 F5/2 D5/8 | C#5/6 F5/2 A#5/8 | Ab5/6 Eb5/2 C5/8 | E5/4 G5/4 C6/8 | B5/4 A5/4 F#5/8',
+      sing: '-/16 | -/8 G5/4 A5/4 | -/16 | -/8 F5/4 G5/4 | -/16 | -/8 Eb5/4 F5/4 | G5/16 | D#5/12 -/4' },
+  },
+
   // Finishing well. First place gets all of it, second and third a smaller band
   win: {
     bpm: 117, shuffle: 0.58, gain: 1.25, order: ['I', 'A'], loop: 1,

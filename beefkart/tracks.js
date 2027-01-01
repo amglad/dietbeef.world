@@ -136,16 +136,28 @@ const layOut = (plan) => {
   // The nearest track point to every 4x4 patch of ground (-1 = far from the track). The
   // tunnel and its ramps have a list of their own, as another part of the road can be above
   const nearest = new Int16Array(cells * cells).fill(-1), nearestLow = tunnel && new Int16Array(cells * cells).fill(-1);
-  const find = (list, wanted) => { const best = new Float32Array(cells * cells).fill(1e9); path.forEach((p, k) => {
+  const find = (list, wanted, besides) => { const best = new Float32Array(cells * cells).fill(1e9); path.forEach((p, k) => {
     if (!wanted(k)) return;
     const cx = Math.floor(p.x / 4), cy = Math.floor(p.y / 4), reach = Math.ceil((Math.max(road, p.half) + 62) / 4);
     for (let y = Math.max(0, cy - reach); y <= Math.min(cells - 1, cy + reach); y++) for (let x = Math.max(0, cx - reach); x <= Math.min(cells - 1, cx + reach); x++) {
+      if (besides) { const apart = Math.abs(besides[y * cells + x] - k); if (Math.min(apart, N - apart) < 70) continue; }
       const d = (x * 4 + 2 - p.x) ** 2 + (y * 4 + 2 - p.y) ** 2;
       if (d < best[y * cells + x]) { best[y * cells + x] = d; list[y * cells + x] = k; }
     }
   }); };
   find(nearest, (k) => !roofed(k));
   if (tunnel) find(nearestLow, (k) => k >= tunnel.down && k <= tunnel.up);
+  // Where roads cross over each other, or wind up in a spiral ("levels" in the plan): the same again for the other
+  // road at each spot, and "near" picks the one that's closest to a height. (Without one: the higher road)
+  const other = plan.levels && new Int16Array(cells * cells).fill(-1);
+  if (other) find(other, () => true, nearest);
+  const near = (x, y, z) => {
+    if (!(x >= 0 && y >= 0 && x < size && y < size)) return -1;
+    const at = (y >> 2) * cells + (x >> 2), a = nearest[at], b = other ? other[at] : -1;
+    if (b < 0) return a;
+    const [p, q] = [path[a], path[b]], off = ({ x: px, y: py, half }) => Math.max(0, Math.hypot(x - px, y - py) - half - 12) * 4, high = (o) => (z === undefined ? -o.z : Math.abs(o.z - z));
+    return off(p) + high(p) <= off(q) + high(q) ? a : b;
+  };
   // Is something here down in the tunnel, or on one of its ramps? "was" = whether it was a moment
   // ago, which settles it where a road goes over the top. And how far below the street it is
   const lowAt = (x, y) => { const cx = x >> 2, cy = y >> 2; return tunnel && cx >= 0 && cy >= 0 && cx < cells && cy < cells ? nearestLow[cy * cells + cx] : -1; };
@@ -174,18 +186,17 @@ const layOut = (plan) => {
     } };
   })();
   // How high the ground is here (0 on a track without hills)
-  const heightAt = (x, y, near = -1) => {
+  const heightAt = (x, y, z) => { // (z = about how high you are, for where there's more than one road)
     if (land) return land.at(x, y);
     if (!plan.course) return 0;
-    const k = near >= 0 ? near : x >= 0 && y >= 0 && x < size && y < size ? nearest[(y >> 2) * cells + (x >> 2)] : -1;
+    const k = near(x, y, z);
     if (k < 0) return 0;
     const p = path[k], along = clamp(((x - p.x) * Math.cos(p.angle) + (y - p.y) * Math.sin(p.angle)) / STEP, -1, 1), next = path[(k + (along > 0 ? 1 : -1) + N) % N];
     return p.z + ((Math.hypot(next.x - p.x, next.y - p.y) < STEP * 2 ? next.z : p.z) - p.z) * Math.abs(along);
   };
   // How far a spot is from the middle of the track: plus = right of it
-  const offTrack = (x, y) => {
-    if (x < 0 || y < 0 || x >= size || y >= size) return 999;
-    const k = nearest[(y >> 2) * cells + (x >> 2)];
+  const offTrack = (x, y, z) => {
+    const k = near(x, y, z);
     if (k < 0) return 999;
     const p = path[k];
     return -(x - p.x) * Math.sin(p.angle) + (y - p.y) * Math.cos(p.angle);
@@ -254,7 +265,7 @@ const layOut = (plan) => {
       return d;
     });
   });
-  const pastEdge = (x, y) => { const off = Math.abs(offTrack(x, y)); return off > 900 ? off : off - path[nearest[(y >> 2) * cells + (x >> 2)]].half; };
+  const pastEdge = (x, y, z) => { const off = Math.abs(offTrack(x, y, z)); return off > 900 ? off : off - path[near(x, y, z)].half; };
   // Is there room here? (a circle this big, clear of the road, the finish line and everything else)
   const clear = (x, y, room) => {
     const d = Math.min(...[[0, 0], [room, 0], [-room, 0], [0, room], [0, -room]].map(([a, b]) => pastEdge(x + a, y + b)));
@@ -266,16 +277,16 @@ const layOut = (plan) => {
   const boxes = plan.boxRows.flatMap((part) => {
     const k = Math.round(part * N), { half, hole } = pathAt(k), middle = (hole + half) / 2, apart = (half - hole) / 4;
     const spread = hole ? [-middle - apart, -middle + apart, middle - apart, middle + apart] : ((SIX[1] - SIX[0]) * half < BOX_APART ? FIVE : SIX).map((side) => side * half); // (two in the middle of each way around a hole)
-    return spread.map((side) => ({ ...beside(k, side), gone: 0, low: sink(k) < 0, z: 0 }));
+    return spread.map((side) => ({ ...beside(k, side), gone: 0, low: sink(k) < 0, z: pathAt(k).z || 0 }));
   });
-  const t = { ...plan, land, hilly: Boolean(land || plan.course), short, tunnel, roofed, sink, isLow, depthAt, heightAt, lowAt, across, unit, size, cells, path, N, pathAt, nearest, offTrack, onRoad, beside, pastEdge, islands, things, solids, fences, pens, gate, boxes, craters: [] }; // (craters: holes that open during the race)
+  const t = { ...plan, land, hilly: Boolean(land || plan.course), short, tunnel, roofed, sink, isLow, depthAt, heightAt, lowAt, across, unit, size, cells, path, N, pathAt, near, nearest, offTrack, onRoad, beside, pastEdge, islands, things, solids, fences, pens, gate, boxes, craters: [] }; // (craters: holes that open during the race)
   if (plan.pads) {
     const middle = (tunnel.mouth + tunnel.exit) / 2, { gap } = plan.pads;
     t.pads = { ...plan.pads, middle, panels: [[tunnel.mouth, middle - gap / 2], [middle + gap / 2, tunnel.exit]] };
     t.pads.spots = Array.from({ length: Math.floor((tunnel.exit - tunnel.mouth) / 12) }, (_, k) => tunnel.mouth + 6 + k * 12).filter((at) => Math.abs(at - middle) > gap / 2).flatMap((at) => [-1, 1].map((side) => ({ at, side, ...beside(at, side * (plan.pads.from + plan.pads.to) / 2), low: true, z: sink(at) })));
   }
   plan.furnish(t, { place, fence, outerFence, pen, outsides, clear, road });
-  for (const o of boxes) o.z = heightAt(o.x, o.y);
+  for (const o of boxes) o.z = heightAt(o.x, o.y, o.z);
   if (land) { for (const o of things) o.z = heightAt(o.x, o.y); for (const f of fences) f.push(heightAt(f[0], f[1]), heightAt(f[2], f[3])); }
   return t;
 };
