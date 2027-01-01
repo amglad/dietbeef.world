@@ -7,13 +7,13 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=113';
-import { createSound } from './sound.js?v=113';
-import { KEYPAD, join, newRoom } from './online.js?v=113';
-import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, paintPads, putBack, randomFrom, turnTo } from './tracks.js?v=113';
-import { drape } from './world.js?v=113';
-import { FIREWORKS, FUSE } from './rodeo.js?v=113'; // (and it adds its track to TRACKS)
-const VERSION = '?v=113'; // raise them all (here, the six lines above, sound.js, world.js, rodeo.js and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=114';
+import { createSound } from './sound.js?v=114';
+import { KEYPAD, join, newRoom } from './online.js?v=114';
+import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, paintPads, putBack, randomFrom, turnTo } from './tracks.js?v=114';
+import { drape } from './world.js?v=114';
+import { FIREWORKS, FUSE } from './rodeo.js?v=114'; // (and it adds its track to TRACKS)
+const VERSION = '?v=114'; // raise them all (here, the six lines above, sound.js, world.js, rodeo.js and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -3387,17 +3387,19 @@ export const mount = async (section) => {
     }
   };
   const drawConfirm = () => {
-    const { name } = TRACKS[picks.track], high = tall(), middle = W / 2, spin = calm ? 13 : 13 + Math.floor(clock * 12), PW = previews.width, PH = previews.height / TRACKS.length;
+    const { name } = TRACKS[picks.track], high = tall(), middle = W / 2, spin = calm ? 13 : 13 + Math.floor(clock * 12), prix = type() === 'cup';
+    // One track's picture, or a list of all four with their names, in the order you'll race them
+    const row = high ? clamp(Math.floor((H - 267) / 4), 17, 24) : 24, PW = prix ? 156 : previews.width, PH = prix ? row * 4 : previews.height / TRACKS.length;
     write('READY TO RACE?', middle, high ? 12 : 8, { size: 2, color: '#f8d838' });
-    const room = H - (high ? 80 : 40), x = Math.round(high ? middle - PW / 2 : middle - PW - 6), y = high ? 40 : Math.round(30 + (room - 30 - PH - 40) / 2);
+    const room = H - (high ? 80 : 40), x = Math.round(high ? middle - PW / 2 : prix ? middle - 122 : middle - PW - 6), y = high ? 40 : Math.round(30 + (room - 30 - PH - 40) / 2);
     box({ x: x - 3, y: y - 3, w: PW + 6, h: PH + 7 }, false);
-    if (type() === 'cup') CUPS[picks.cup].tracks.forEach((n, k) => drawPeek(n, x + (k % 2) * (PW / 2 + 1), y + (k >> 1) * (PH / 2 + 1), PW / 2 - 1, PH / 2 - 1));
+    if (prix) CUPS[picks.cup].tracks.forEach((n, k) => { const top = y + k * row; drawPeek(n, x + 1, top + 1, 40, row - 3); pen.drawImage(lettering(TRACKS[n].name, PLAIN, 1), x + 48, Math.round(top + row / 2) - 5); });
     else pen.drawImage(previews, 0, picks.track * PH, PW, PH, x, y, PW, PH);
-    write(type() === 'cup' ? CUPS[picks.cup].name : name, x + PW / 2, y + PH + 9, { color: '#f8d838' });
+    write(prix ? CUPS[picks.cup].name : name, x + PW / 2, y + PH + 9, { color: '#f8d838' });
     const trial = type() === 'trial', c = CLASSES[trial ? 2 : picks.level];
     write(trial ? `${c.name} - ${LAPS} ${TRACKS[picks.track].course ? 'LEGS' : 'LAPS'}` : `${c.name} - ${c.cut}`, x + PW / 2, y + PH + 21);
     // You, and the ghost if there is one
-    const mid = high ? middle : middle + 6 + PW / 2, foot = high ? Math.round((y + PH + 36 + room) / 2) + 24 : y + PH - 2, me = RACERS[picks.cow], mine = KARTS[picks.kart];
+    const mid = high ? middle : prix ? x + PW + 52 : middle + 6 + PW / 2, foot = high ? Math.round((y + PH + 36 + room) / 2) + 24 : y + PH - (prix ? 14 : 2), me = RACERS[picks.cow], mine = KARTS[picks.kart];
     drawShadow(mid - (ghost ? 34 : 0), foot - 2, 24 * me.size);
     drawKart(me.file, mine.file, spin % 32, mid - (ghost ? 34 : 0), foot, 1);
     if (ghost) { pen.globalAlpha = 0.55; drawKart(ghost.row.cow, ghost.row.kart, spin % 32, mid + 34, foot, 1); pen.globalAlpha = 1; }
