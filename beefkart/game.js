@@ -7,14 +7,14 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=120';
-import { createSound } from './sound.js?v=120';
-import { KEYPAD, join, newRoom } from './online.js?v=120';
-import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, paintPads, putBack, randomFrom, turnTo } from './tracks.js?v=120';
-import { drape } from './world.js?v=120';
-import { FIREWORKS, FUSE } from './rodeo.js?v=120'; // (and it adds its track to TRACKS)
-import './cheese.js?v=120'; // (so does this one)
-const VERSION = '?v=120'; // raise them all (here, the seven lines above, sound.js, world.js, rodeo.js and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=121';
+import { createSound } from './sound.js?v=121';
+import { KEYPAD, join, newRoom } from './online.js?v=121';
+import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, paintPads, putBack, randomFrom, turnTo } from './tracks.js?v=121';
+import { drape } from './world.js?v=121';
+import { FIREWORKS, FUSE } from './rodeo.js?v=121'; // (and it adds its track to TRACKS)
+import './cheese.js?v=121'; // (so does this one)
+const VERSION = '?v=121'; // raise them all (here, the seven lines above, sound.js, world.js, rodeo.js and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -167,8 +167,7 @@ export const mount = async (section) => {
     onMap = ({ x, y }) => [(x - left + (most - wide) / 2) / most * MAP, (y - top + (most - high) / 2) / most * MAP];
     const [art, brush] = newCanvas(MAP + 8, MAP + 8), dot = (p, color, w, h) => { const [x, y] = onMap(p); brush.fillStyle = color; brush.fillRect(Math.round(x + 4 - w / 2), Math.round(y + 4 - h / 2), w, h); };
     for (const [color, size] of [['#180c1c', 5], ['#8890b0', 3]]) path.forEach((p, k) => { if (track.roofed(k) && (size > 3 || k % 14 < 8)) dot(p, color, size, size); }); // (a tunnel is a dashed line, under the rest)
-    if (track.levels) for (const p of [...path].sort((a, b) => a.z - b.z)) { dot(p, '#180c1c', 5, 5); for (const o of [pathAt(path.indexOf(p) - 1), pathAt(path.indexOf(p) + 1), p]) dot(o, '#f0e8e0', 3, 3); } // (higher roads go over lower ones)
-    else for (const [color, size] of [['#180c1c', 5], ['#f0e8e0', 3]]) path.forEach((p, k) => { if (!track.roofed(k)) dot(p, color, size, size); });
+    for (const [color, size] of [['#180c1c', 5], ['#f0e8e0', 3]]) path.forEach((p, k) => { if (!track.roofed(k)) dot(p, color, size, size); });
     const across = Math.abs(Math.cos(path[0].angle)) > 0.7;
     dot(path[0], '#d83028', across ? 2 : 6, across ? 6 : 2);
     for (const m of track.marks || []) { const p = path[m], wide = Math.abs(Math.cos(p.angle)) > 0.7; dot(p, m === track.marks[2] ? '#d83028' : '#58a0f8', wide ? 2 : 6, wide ? 6 : 2); }
