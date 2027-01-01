@@ -5,7 +5,7 @@
 // matter what order things are drawn in, and a floor or a wall can never show what's behind it.
 //
 // The karts and items are still flat pictures. "hide" says which part of one is behind something.
-import { LENS, SQUARE, clamp } from './tracks.js?v=119';
+import { LENS, SQUARE, clamp } from './tracks.js?v=120';
 
 const NEAR = 3;      // nothing closer to the camera than this is drawn
 const CELL = 640;    // the world is cut into squares this size, and only those in sight are drawn
@@ -113,7 +113,14 @@ const blockMesh = (() => {
   }
   return { spots: Float32Array.from(spots), tris: Uint16Array.from(tris) };
 })();
-const MESH = { ball: ballMesh(12, 8), small: ballMesh(8, 5), tube: tubeMesh(10), block: blockMesh };
+const wedgeMesh = (() => { // a wedge lying flat, with its point forward
+  const spots = [], tris = [], [A, B, C] = [[1, 0], [-1, 1], [-1, -1]];
+  const face = (corners, n) => { const at = spots.length / 6; for (const c of corners) spots.push(...c, ...n); for (let k = 2; k < corners.length; k++) tris.push(at, at + k - 1, at + k); };
+  face([[...A, 1], [...B, 1], [...C, 1]], [0, 0, 1]); face([[...A, -1], [...C, -1], [...B, -1]], [0, 0, -1]);
+  for (const [[a, b], [c, d], n] of [[A, B, [0.5, 1, 0]], [B, C, [-1, 0, 0]], [C, A, [0.5, -1, 0]]]) face([[a, b, -1], [c, d, -1], [c, d, 1], [a, b, 1]], n);
+  return { spots: Float32Array.from(spots), tris: Uint16Array.from(tris) };
+})();
+const MESH = { wedge: wedgeMesh, ball: ballMesh(12, 8), small: ballMesh(8, 5), tube: tubeMesh(10), block: blockMesh };
 const unit = ([x, y, z]) => { const l = Math.hypot(x, y, z) || 1; return [x / l, y / l, z / l]; };
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 // A shape: which mesh, its middle, three directions and its size along each. "move" puts a corner in place
@@ -129,6 +136,7 @@ const facing = (yaw = 0, pitch = 0, roll = 0) => { // forward, right and up. (pi
   const f = [Math.cos(yaw) * Math.cos(pitch), Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch)], side = [-Math.sin(yaw), Math.cos(yaw), 0], up = cross(f, side), c = Math.cos(roll), s = Math.sin(roll);
   return [f, side.map((v, k) => v * c - up[k] * s), up.map((v, k) => v * c + side[k] * s)];
 };
+export const wedge = (at, size, color, yaw, pitch, roll) => solid('wedge', at, facing(yaw, pitch, roll), size, color);
 export const ball = (at, size, color, yaw, pitch, roll) => solid(Math.max(...size) > 14 ? 'ball' : 'small', at, facing(yaw, pitch, roll), size, color);
 export const block = (at, size, color, yaw, pitch, roll) => solid('block', at, facing(yaw, pitch, roll), size, color);
 export const tube = (a, b, r, color, r2 = r) => {
@@ -266,10 +274,10 @@ export const createView = () => {
     for (const c of inSight) for (let k = 0, n = 0; k < c.data.length; k += FACE, n++) face(c.data, k, world.kinds[c.which[n]], cos, sin, cam, 0);
     // Shapes that move
     const spot = new Float32Array(FACE);
-    for (const { mesh, color, move, at, reach: r } of models) {
+    for (const { mesh, color, move, at, reach: r, part } of models) { // (part: the bigger shape it's a part of)
       const dx = at[0] - cam.x, dy = at[1] - cam.y, far = dx * cos + dy * sin, side = dy * cos - dx * sin;
       if (far < -r || far > reach || Math.abs(side) - far * edge > r * slope) continue;
-      const { spots, tris } = mesh, moved = [], kind = { flat: color, two: false, thin: far - Math.min(r, 40) < 68 }; // (right in front of the camera: see-through, so it can't cover your kart)
+      const { spots, tris } = mesh, moved = [], kind = { flat: color, two: false, thin: (part ? (part.at[0] - cam.x) * cos + (part.at[1] - cam.y) * sin - Math.min(part.reach, 40) : far - Math.min(r, 40)) < 68 }; // (right in front of the camera: see-through, so it can't cover your kart)
       for (let k = 0; k < spots.length; k += 6) moved.push(move(spots, k));
       for (let k = 0; k < tris.length; k += 3) {
         for (let j = 0; j < 3; j++) { const m = moved[tris[k + j]]; spot[j * 5] = m[0]; spot[j * 5 + 1] = m[1]; spot[j * 5 + 2] = m[2]; spot[j * 5 + 3] = m[3]; spot[j * 5 + 4] = 0; }

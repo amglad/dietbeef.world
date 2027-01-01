@@ -7,14 +7,14 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=119';
-import { createSound } from './sound.js?v=119';
-import { KEYPAD, join, newRoom } from './online.js?v=119';
-import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, paintPads, putBack, randomFrom, turnTo } from './tracks.js?v=119';
-import { drape } from './world.js?v=119';
-import { FIREWORKS, FUSE } from './rodeo.js?v=119'; // (and it adds its track to TRACKS)
-import './cheese.js?v=119'; // (so does this one)
-const VERSION = '?v=119'; // raise them all (here, the seven lines above, sound.js, world.js, rodeo.js and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=120';
+import { createSound } from './sound.js?v=120';
+import { KEYPAD, join, newRoom } from './online.js?v=120';
+import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, paintPads, putBack, randomFrom, turnTo } from './tracks.js?v=120';
+import { drape } from './world.js?v=120';
+import { FIREWORKS, FUSE } from './rodeo.js?v=120'; // (and it adds its track to TRACKS)
+import './cheese.js?v=120'; // (so does this one)
+const VERSION = '?v=120'; // raise them all (here, the seven lines above, sound.js, world.js, rodeo.js and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -859,8 +859,8 @@ export const mount = async (section) => {
     if (Math.abs(off) > room) { const m = Math.sign(off) * room - off; camera.x -= Math.sin(p.angle) * m; camera.y += Math.cos(p.angle) * m; }
     camera.at = at;
     const ground = track.heightAt(camera.x, camera.y, p.z), body = (you.z || 0) + Math.max(0, you.up - 14), ease = (fast) => (dt ? 1 - Math.exp(-dt * fast) : 1);
-    camera.z = Math.max((camera.z || 0) + (body * 0.7 + ground * 0.3 - (camera.z || 0)) * ease(14), ground - 16);
-    const tip = clamp((calm ? 0.35 : 0.6) * (EYE * LENS / BEHIND - (EYE + camera.z - body) * LENS / BEHIND), -46, 46);
+    camera.z = Math.max((camera.z || 0) + (Math.max(body * 0.7 + ground * 0.3, body - 20) - (camera.z || 0)) * ease(14), ground - 16); // (never far below it, even high in the air)
+    const tip = clamp((calm ? 0.35 : 0.6) * (EYE * LENS / BEHIND - (EYE + camera.z - body) * LENS / (BEHIND + (camera.back || 0))), -46, 46);
     camera.tip = (camera.tip || 0) + (tip - (camera.tip || 0)) * ease(9);
     camera.tilt = Math.round(camera.tip + (calm ? 0 : Math.sin(beat * 46) * (track.stage?.live.shake || 0)));
   };
@@ -1354,7 +1354,7 @@ export const mount = async (section) => {
     if (pad && ahead > 0) { if (!k.padding) { k.popped = 0; hear('boost', k, 220); sparks(k, 20); } k.boost = Math.max(k.boost, BOOST); ahead = Math.max(ahead, Math.min(topSpeed * 1.15, ahead + 1100 * dt)); }
     k.padding = pad;
     if (k.up === 0 || k.spin > 0) k.leap = 0;
-    if (k.boost > 0) { k.boost -= dt; top = Math.max(top, topSpeed * (k.onRoad || smooth(k) ? 1.22 : 0.9)); }
+    if (k.boost > 0) { k.boost -= dt; top = Math.max(top, topSpeed * (track.stage?.live.hurry || 1) * (k.onRoad || smooth(k) ? 1.22 : 0.9)); }
 
     if (input.brake) ahead = Math.max(ahead - (ahead > 0 ? 430 : 160) * dt, -70);
     else if (input.gas) ahead += ahead < top ? Math.min(k.pickup * (k.boost > 0 ? 3 : k.belt > 0 ? 2.2 : 1) * (1.12 - ahead / top) * dt, top - ahead) : (top - ahead) * (k.bogged > 0 ? 4 : 2.6) * dt;
@@ -2189,7 +2189,8 @@ export const mount = async (section) => {
     // The camera swings around behind your kart a moment late
     const view = front() ? you.angle + Math.PI + Math.sin(beat * 0.25) * 0.9 : mode === 'finish' ? you.angle + Math.PI * 0.86 : you.angle - you.drift * 0.12;
     camera.angle = turnTo(camera.angle + turnTo(view - camera.angle) * (1 - Math.exp(-dt * (mode === 'finish' ? 2.2 : you.drift ? 4.5 : 7))));
-    camera.back = (camera.back || 0) + ((you.grab > 0 ? 70 : 0) - (camera.back || 0)) * (1 - Math.exp(-dt * 5)); // (a step back to see the UFO that has you)
+    const soar = track.hilly && mode !== 'finish' ? clamp((you.up - 45) / 110, 0, 1) * 75 : 0; // (high up in the air)
+    camera.back = (camera.back || 0) + ((you.grab > 0 ? 70 : soar) - (camera.back || 0)) * (1 - Math.exp(-dt * (soar > camera.back ? 4 : 5))); // (a step back to see the UFO that has you, or all of a big jump)
     camera.x = you.x - Math.cos(camera.angle) * (BEHIND + camera.back);
     camera.y = you.y - Math.sin(camera.angle) * (BEHIND + camera.back);
     dip(dt);

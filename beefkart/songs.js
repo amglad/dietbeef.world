@@ -234,7 +234,7 @@ export const SONGS = {
       guitar: '-/12 C4/2 A3/2 | -/8 Ab4/2 F4/2 Db4/4 | -/16 | -/4 E4/2 G4/2 C5/4 G4/4 | -/12 C4/2 A3/2 | -/8 Ab4/2 F4/2 Db4/4 | -/16 | E4/2 E4/1 E4/1 G4/2 E4/2 C#5/8' },
   },
 
-  // Cheddar Works: the machines set the beat (a marimba going around like gears, an anvil, a stamping press) and a
+  // Cheese Factory: the machines set the beat (a marimba going around like gears, an anvil, a stamping press) and a
   // funk band plays along with them. The chorus slides down through one key after another, like cheese down a chute
   cheese: {
     bpm: 122, swing: 0.54, key: 4, gain: 1.13, order: ['I', 'A', 'A2', 'B', 'C', 'A2', 'B', 'B2'], loop: 1,

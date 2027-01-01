@@ -1,16 +1,16 @@
-// ==== 6. Cheddar Works: three laps up on the conveyor belts of a cheese factory ====
+// ==== 6. Cheese Factory: three laps up on the conveyor belts of a cheese factory ====
 // Nobody ever touches the floor. The belts cross over each other and wind up a spiral, so some spots have
 // two roads, one above the other ("levels": see "near" in tracks.js). Drawn by world.js, like Ribeye Rodeo.
 //
 // COURSE is where the belts go and how high. "build" makes the factory, and "stage" is what moves: the workers
 // setting down blocks of cheese and taking them off again, the presses, and everything in the background. On
-// the last lap there's a rush order, and the whole factory speeds up.
-import { AROUND, STEP, TRACKS, clamp, newCanvas, randomFrom, ink, rough } from './tracks.js?v=119';
-import { easel, fan, grit, inks, layCourse, lerp, skinOf, soft } from './rodeo.js?v=119';
-import { ball, block, builder, createView, facing, skin, tube } from './world.js?v=119';
+// the last lap the alarm goes, and the whole factory speeds up, belts and all.
+import { AROUND, STEP, TRACKS, clamp, newCanvas, randomFrom, ink, rough } from './tracks.js?v=120';
+import { easel, fan, grit, inks, layCourse, lerp, skinOf, soft } from './rodeo.js?v=120';
+import { ball, block, builder, createView, facing, skin, tube, wedge } from './world.js?v=120';
 
 const TAU = Math.PI * 2;
-const HALF = 108, RAIL = 122, DEEP = 46; // from the middle of a belt to its edge, to the outside of its rails, and how thick it is
+const HALF = 124, RAIL = 138, DEEP = 46; // from the middle of a belt to its edge, to the outside of its rails, and how thick it is
 const ROOM = { x1: 320, x2: 5800, y1: 640, y2: 4560, high: 1480 };
 const PAD = 12;                          // how long the boost pad before the gap is, in points
 // Each corner or spot: x, y, how round the corner is, how high (the floor is 0). lip, gap: see rodeo.js
@@ -65,33 +65,45 @@ const paintAll = () => {
   }));
   // The round signs that hang over everything, each with an arrow at what it's about
   art.signs = {};
-  for (const words of ['QUALITY/CHECKPOINT', 'CUTTER', 'CHECK/WEIGHER', 'MIND/THE GAP', 'CHEESE/PRESS', 'BLUE OCTOPUS/VACUUM SEALER', 'METAL/DETECTOR', 'HEAT SHRINK/TUNNEL', 'SPIRAL/TOWER', 'DEBAGGER', 'CURD/VATS', 'BIG/DROP'])
+  // A wedge of cheese with its holes, and one painted big on the walls
+  const slice = (p, x, y, size) => {
+    const at = (a, b) => [x + a * size, y + b * size], HOLES = [[0.3, 0.68, 0.1], [0.58, 0.58, 0.075], [0.78, 0.78, 0.11], [0.5, 0.84, 0.06], [0.84, 0.5, 0.05]];
+    for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
+      const u = i / size, v = j / size, top = 0.42 - u * 0.3 + Math.max(0, u - 0.8) * 1.2, rim = 2.5 / size; // (the top slopes away to the rind)
+      if (v > 0.95 || v < top || u > 0.97) continue;
+      const face = v > 0.42, edge = v < top + rim * 1.4 || v > 0.95 - rim || u < rim || u > 0.97 - rim || Math.abs(v - 0.42) < rim * 0.7;
+      const hole = face && HOLES.find(([a, b, c]) => Math.hypot(u - a, v - b) < c);
+      p.dot(Math.round(x + i), Math.round(y + j), edge ? '#a85c10' : hole ? (Math.hypot(u - hole[0] - 0.015, v - hole[1] - 0.02) < hole[2] * 0.78 ? '#c87c14' : '#a86010') : face ? '#f8b828' : '#f8d868');
+    }
+  };
+  art.mural = easel(256, 128, (p) => { p.all((x, y) => (y < 4 || y > 123 || x < 4 || x > 251 ? '#a85c10' : grit(inks('#f0e4c4', '#f4eacc', '#ece0bc'), x, y, 20))); slice(p, 14, 18, 92); p.words('CHEESE', 180, 34, 3, '#a03020'); p.words('FACTORY', 180, 64, 3, '#a03020'); p.rect(120, 96, 120, 3, '#f0a028'); });
+  for (const words of ['QUALITY/CHECKPOINT', 'CUTTER', 'CHECK/WEIGHER', 'MIND/THE GAP', 'CHEESE/PRESS', 'BLUE OCTOPUS/VACUUM SEALER', 'METAL/DETECTOR', 'HEAT SHRINK/TUNNEL', 'SPIRAL/TOWER', 'AGING/ROOM', 'CURD/VATS', 'BIG/DROP'])
     art.signs[words] = easel(256, 256, (p) => {
       p.disc(128, 128, 126, '#a8a498'); p.disc(128, 126, 123, '#f8f6ee'); p.disc(128, 126, 112, '#282830'); p.disc(128, 126, 108, '#f8f6ee');
       const lines = words.split('/'), sizes = lines.map((l) => Math.min(6, Math.floor(196 / (l.length * 6)))), tall = sizes.reduce((a, s) => a + s * 7 + 14, -14);
       let y = 110 - tall / 2; lines.forEach((l, n) => { p.words(l, 128, Math.round(y), sizes[n], '#202028'); y += sizes[n] * 7 + 14; });
       for (let j = 0; j < 44; j++) { const w = 34 * (1 - j / 44), cut = j < 15 ? 34 * (1 - j / 15) : 0; for (let i = -Math.ceil(w); i <= w; i++) if (Math.abs(i) >= cut * 0.95) p.dot(128 + i, 172 + j, Math.abs(Math.abs(i) - w) < 3 || j < 2 ? '#282830' : '#f0a028'); }
     });
-  const screen = (text, color) => easel(256, 64, (p) => { p.all((x, y) => ((x >> 1) + (y >> 1) & 1 ? '#180c14' : '#20101a')); p.frame(0, 0, 256, 64, 5, '#707888'); p.words(text, 128, 18, text.length > 9 ? 3 : 4, color); });
+  const screen = (text, color, more) => easel(256, 64, (p) => { p.all((x, y) => ((x >> 1) + (y >> 1) & 1 ? '#180c14' : '#20101a')); p.frame(0, 0, 256, 64, 5, '#707888'); p.words(text, 128, 18, text.length > 9 ? 3 : 4, color); more?.(p); });
   art.scale = [screen('STEP ON UP', '#f8b020'), screen('PERFECT!', '#58f090'), screen('TOO BEEFY!', '#f84838')]; // what the check weigher thinks
-  art.order = [screen('CHEDDAR', '#f8b020'), screen('RUSH ORDER', '#f84838')];
+  art.order = [screen('CHEDDAR', '#f8b020', (p) => { slice(p, 10, 14, 34); slice(p, 212, 14, 34); })]; // what's being made today
   art.monitor = easel(64, 64, (p) => { p.all(() => '#383c4c'); p.rect(5, 5, 54, 46, '#1c4c88'); for (let k = 0; k < 6; k++) p.rect(9 + k * 8, 46 - (k * 5 % 23) - 6, 5, (k * 5 % 23) + 6, k % 3 ? '#78d0f8' : '#f8c030'); p.rect(9, 9, 30, 3, '#d0f0f8'); });
-  art.banner = easel(512, 64, (p) => { p.all((x, y) => ((x >> 4) + (y >> 4) & 1 ? '#f8f0e8' : '#282430')); p.rect(106, 0, 300, 64, '#180c1c'); p.rect(110, 4, 292, 56, '#f0b028'); for (const [x, y, r] of [[124, 14, 7], [388, 46, 9], [392, 12, 5], [122, 50, 5]]) p.disc(x, y, r, '#c88818'); p.words('CHEDDAR WORKS', 256, 21, 3, '#601818'); });
+  art.banner = easel(512, 64, (p) => { p.all((x, y) => ((x >> 4) + (y >> 4) & 1 ? '#f8f0e8' : '#282430')); p.rect(106, 0, 300, 64, '#180c1c'); p.rect(110, 4, 292, 56, '#f0b028'); for (const [x, y, r] of [[128, 14, 7], [384, 46, 9], [388, 14, 5], [124, 48, 6], [140, 34, 4], [372, 28, 4]]) p.disc(x, y, r, '#c88818'); p.words('CHEESE FACTORY', 256, 21, 3, '#601818'); });
   art.line = skin(256, 32, (x, y) => ((x >> 4) + (y >> 4) & 1 ? ink('#f8f0e8') : ink('#282430')));
   art.curds = skin(128, 128, (x, y) => { const v = rough(x, y, 6); return v > 0.62 ? ink('#f8e8b0') : v > 0.4 ? ink('#f0d488') : ink('#dcb860'); });
   art.carton = easel(64, 64, (p) => { p.all((x, y) => grit(inks('#b8844c', '#c08c54', '#ac7844'), x, y, 9)); p.frame(0, 0, 64, 64, 2, '#845830'); p.rect(27, 0, 10, 64, '#d0a468'); });
   return art;
 };
 
-const CHEESE = '#f4b428', STEEL = '#a0a8b4', DARK = '#5c6474';
+const CHEESE = '#f4b428', HOLE = '#c07c14', WAX = '#c83828', STEEL = '#a0a8b4', DARK = '#5c6474';
 const BLOCK = [37, 31, 23]; // a block of cheese: half its length, width and height
 // Where workers set blocks down and where others take them off again: from and to = how far along (in points), m = how far
 // right of the middle, late = seconds into their turn they are when the race starts. (The worker stands on the same side as the block)
 const LINES = () => { const { at } = course; return [
-  { from: at.start + 78, to: at.start + 158, m: 54, late: 0 }, { from: at.start + 176, to: at.start + 254, m: -54, late: 1.7 },
-  { from: at.low + 4, to: at.low + 92, m: -52, late: 0.8 }, { from: at.low + 34, to: at.low + 122, m: 54, late: 2.9 },
+  { from: at.start + 78, to: at.start + 156, m: 70, late: 0 }, { from: at.start + 180, to: at.start + 254, m: -70, late: 1.7 },
+  { from: at.low + 2, to: at.low + 58, m: -70, late: 0.8 }, { from: at.low + 70, to: at.low + 122, m: 70, late: 2.9 },
 ]; };
-const PRESSES = () => [0, 1, 2, 3].map((n) => ({ at: course.at.press + 20 + n * 31, m: n % 2 ? -56 : 56, late: n * 0.5 + (n > 1 ? 0.22 : 0) }));
+const PRESSES = () => [0, 1, 2, 3].map((n) => ({ at: course.at.press + 20 + n * 31, m: n % 2 ? -64 : 64, late: n * 0.5 + (n > 1 ? 0.22 : 0) }));
 const OCTOPUS = { x: 4420, y: 2020, z: 470 }, VATS = [[1500, 1350], [2420, 1350]], TOWER = { x: 1450, y: 3500 };
 // The other belts, just for cheese: from, to, and how fast
 const OTHERS = [
@@ -99,6 +111,13 @@ const OTHERS = [
   [[2200, 3480, 430], [3330, 3480, 430], 90], [[3760, 3560, 330], [5700, 3560, 330], -100], [[5660, 760, 330], [5660, 4300, 330], 120], [[820, 2420, 300], [3260, 2420, 470], 90], [[2000, 4180, 420], [5600, 4180, 420], 110],
   [[3900, 2780, 960], [5740, 2200, 960], 100], [[4700, 700, 930], [4150, 3000, 930], -90],
 ];
+
+// A wedge of cheese lying down, with holes in its two cut sides and a rind around the back
+const slab = (at, [long, wide, high], yaw) => {
+  const [f, s] = facing(yaw), spot = (a, m, up) => [at[0] + f[0] * a + s[0] * m, at[1] + f[1] * a + s[1] * m, at[2] + up], lean = Math.atan2(wide, long * 2);
+  return [wedge(at, [long, wide, high], skinOf(CHEESE), yaw), block(spot(-long, 0, 0), [long * 0.06, wide * 1.02, high * 1.02], skinOf(WAX), yaw),
+    ...[-1, 1].flatMap((m) => [[-0.55, 0.25, 0.3], [0.05, -0.3, 0.34], [-0.2, 0.55, 0.2]].map(([a, up, r]) => ball(spot(a * long, m * wide * (1 - a) / 2, up * high), [r * high, high * 0.06, r * high], skinOf(HOLE), yaw - m * lean)))];
+};
 
 // ---- Building the factory ----
 const buildFactory = (t) => {
@@ -147,6 +166,7 @@ const buildFactory = (t) => {
     for (let d = 0; d < long; d += 640) w.wall(spot(d), spot(Math.min(long, d + 640)), 0, high, art.wall, { from: d * 0.35, wide: Math.min(640, long - d) * 0.35, high: 256 });
     const wide = n % 2 ? 2400 : 3300, from = (long - wide) / 2; // everyone on the tour, looking down
     w.wall(spot(from, 6), spot(from + wide, 6), 830, 1190, art.gallery[0], { wide: wide / 360 * 128, high: 127.9 });
+    if (n % 2 === 0) for (const d of [from / 2, long - from / 2]) { const half = Math.min(440, from / 2 - 40); w.wall(spot(d - half, 5), spot(d + half, 5), 620, 620 + half, art.mural, { wide: 255.9, high: 127.9 }); }
     w.shape([block([...spot(long / 2, 14), 818], [(n % 2 ? 14 : wide / 2), (n % 2 ? wide / 2 : 14), 12], steel)]);
   });
   // Yellow lines on the floor, girders and pipes under the ceiling
@@ -156,49 +176,50 @@ const buildFactory = (t) => {
   for (const [x, c] of [[1200, '#c8d0d8'], [2760, '#70808c'], [4060, '#c8d0d8'], [5500, '#70808c']]) w.shape([tube([x, y1, 1290], [x, y2, 1290], 14, skinOf(c))]);
 
   // ---- The signs ----
+  const overhead = (x, y, z) => path.reduce((low, p) => (p.z - DEEP > z && Math.hypot(p.x - x, p.y - y) < RAIL + 12 ? Math.min(low, p.z - DEEP) : low), high); // the ceiling, or the underside of a belt
   const sign = (words, [x, y, z], yaw, size = 92) => { // hung from the ceiling, seen from both sides. yaw = the way you drive toward it
     const c = -Math.sin(yaw) * size, s = Math.cos(yaw) * size, a = [x - c, y - s], b = [x + c, y + s];
     w.wall(a, b, z - size, z + size, art.signs[words], { wide: 255.9, high: 255.9 }); w.wall(b, a, z - size, z + size, art.signs[words], { wide: 255.9, high: 255.9 });
-    w.shape([-0.5, 0.5].map((m) => tube([x + c * m, y + s * m, z + size * 0.82], [x + c * m, y + s * m, high], 2.5, black)));
+    w.shape([-0.5, 0.5].map((m) => tube([x + c * m, y + s * m, z + size * 0.82], [x + c * m, y + s * m, overhead(x + c * m, y + s * m, z + size * 0.82)], 2.5, black)));
   };
   const over = (words, k, up = 285, m = 0) => sign(words, on(k, m, up), point(k).angle);
-  over('QUALITY/CHECKPOINT', 34, 300); over('CHECK/WEIGHER', at.leap - 84); over('MIND/THE GAP', at.leap - 4, 270); over('CHEESE/PRESS', at.press + 2, 330, 0); over('BIG/DROP', at.drop - 14, 270); over('METAL/DETECTOR', at.under + 42, 300); over('HEAT SHRINK/TUNNEL', at.oven - 10, 310); over('SPIRAL/TOWER', at.spiral - 4, 245);
-  sign('BLUE OCTOPUS/VACUUM SEALER', [OCTOPUS.x, OCTOPUS.y, 1060], Math.PI / 2, 120); sign('CURD/VATS', [1960, 1350, 760], Math.PI, 110); sign('CUTTER', [2760, 3480, 690], 0, 80); sign('DEBAGGER', [4460, 3560, 700], 0, 100);
+  over('QUALITY/CHECKPOINT', 34, 300); over('CHECK/WEIGHER', at.leap - 84); over('MIND/THE GAP', at.leap - 4, 270); over('CHEESE/PRESS', at.press + 2, 330, 0); over('BIG/DROP', at.drop - 14, 270); over('METAL/DETECTOR', at.under + 56, 300); over('HEAT SHRINK/TUNNEL', at.oven - 10, 310); over('SPIRAL/TOWER', at.spiral - 4, 222);
+  sign('BLUE OCTOPUS/VACUUM SEALER', [OCTOPUS.x, OCTOPUS.y, 1060], Math.PI / 2, 120); sign('CURD/VATS', [1960, 1350, 760], Math.PI, 110); sign('CUTTER', [2760, 3480, 690], 0, 80); sign('AGING/ROOM', [4460, 3560, 700], 0, 100);
 
   // ---- Machines on the road ----
   const box = (k1, k2, m1, m2, low, top, picture, more) => strip(k1, k2, () => [[m1, low], [m1, top], [m2, top], [m2, low]], [{ art: picture, across: [127, 0], ...more }, { art: art.steel, across: [0, 127] }, { art: picture, across: [0, 127], ...more }]);
   { // the heat shrink tunnel: you drive right through it, past the glowing coils
     const k1 = at.oven + 4, k2 = at.oven + 46;
-    strip(k1, k2, () => [[-168, -70], [-168, 196], [168, 196], [168, -70]], [{ art: art.grille, across: [255, 0] }, { art: art.steel, across: [0, 255] }, { art: art.grille, across: [0, 255] }]);
-    strip(k1, k2, () => [[132, 20], [132, 172], [-132, 172], [-132, 20]], [{ art: art.oven, across: [110, 0] }, { art: art.oven, across: [0, 127], light: 6 }, { art: art.oven, across: [0, 110] }]);
-    for (const [k, way] of [[k1, 1], [k2, -1]]) { const face = (m1, m2, z1, z2) => { const a = on(k, m1 * way), b = on(k, m2 * way), z = a[2]; w.wall(a, b, z + z1, z + z2, art.steel); }; face(-168, -122, -70, 196); face(122, 168, -70, 196); face(-122, 122, 148, 196); const [a, b] = [on(k - way * 0.3, -122 * way), on(k - way * 0.3, 122 * way)]; w.wall(a, b, a[2] + 148, a[2] + 166, art.stripes); }
+    strip(k1, k2, () => [[-184, -70], [-184, 196], [184, 196], [184, -70]], [{ art: art.grille, across: [255, 0] }, { art: art.steel, across: [0, 255] }, { art: art.grille, across: [0, 255] }]);
+    strip(k1, k2, () => [[148, 20], [148, 172], [-148, 172], [-148, 20]], [{ art: art.oven, across: [110, 0] }, { art: art.oven, across: [0, 127], light: 6 }, { art: art.oven, across: [0, 110] }]);
+    for (const [k, way] of [[k1, 1], [k2, -1]]) { const face = (m1, m2, z1, z2) => { const a = on(k, m1 * way), b = on(k, m2 * way), z = a[2]; w.wall(a, b, z + z1, z + z2, art.steel); }; face(-184, -138, -70, 196); face(138, 184, -70, 196); face(-138, 138, 148, 196); const [a, b] = [on(k - way * 0.3, -138 * way), on(k - way * 0.3, 138 * way)]; w.wall(a, b, a[2] + 148, a[2] + 166, art.stripes); }
   }
   for (const { at: k } of PRESSES()) { // the presses' frames. (Their plates are in "stage")
     const { angle } = point(k);
-    for (const d of [-9, 9]) { for (const m of [-142, 142]) w.shape([block(on(k + d, m, 130), [9, 9, 196], steel, angle)]); w.shape([block(on(k + d, 0, 316), [11, 152, 14], steel, angle)]); }
-    w.shape([block(on(k, 0, 352), [92, 158, 26], skinOf('#7888a0'), angle), block(on(k, 0, 322), [96, 162, 5], warn, angle)]);
-    for (const m of [-56, 56]) w.shape([tube(on(k, m, 372), on(k, m, 440), 26, steel), tube(on(k, m, 440), on(k, m, 452), 32, dark)]);
+    for (const d of [-9, 9]) { for (const m of [-160, 160]) w.shape([block(on(k + d, m, 130), [9, 9, 196], steel, angle)]); w.shape([block(on(k + d, 0, 316), [11, 170, 14], steel, angle)]); }
+    w.shape([block(on(k, 0, 352), [92, 176, 26], skinOf('#7888a0'), angle), block(on(k, 0, 322), [96, 180, 5], warn, angle)]);
+    for (const m of [-64, 64]) w.shape([tube(on(k, m, 372), on(k, m, 440), 26, steel), tube(on(k, m, 440), on(k, m, 452), 32, dark)]);
   }
   { // the metal detector: an arch with a lamp on top
-    const k = at.under + 48, { angle } = point(k);
-    w.shape([block(on(k, -144, 70), [22, 16, 126], whiteBin, angle), block(on(k, 144, 70), [22, 16, 126], whiteBin, angle), block(on(k, 0, 212), [22, 160, 18], whiteBin, angle), block(on(k, 0, 190), [24, 128, 3], skinOf('#2c5cb8'), angle)]);
+    const k = at.under + 62, { angle } = point(k);
+    w.shape([block(on(k, -160, 70), [22, 16, 126], whiteBin, angle), block(on(k, 160, 70), [22, 16, 126], whiteBin, angle), block(on(k, 0, 212), [22, 176, 18], whiteBin, angle), block(on(k, 0, 190), [24, 144, 3], skinOf('#2c5cb8'), angle)]);
     t.detector = k;
   }
   { // the check weigher: a plate in the road, and a screen over the far end of it
     const k = at.leap - 66, c = [on(k - 5, -HALF, 1), on(k + 5, -HALF, 1), on(k + 5, HALF, 1), on(k - 5, HALF, 1)];
     w.quad(...c, art.steel, [[0, 0], [80, 0], [80, 255], [0, 255]].map(([a, b]) => [b, a]));
-    const a = on(k + 16, -112), b = on(k + 16, 112), z = a[2]; w.wall(a, b, z + 128, z + 184, art.scale[0], { wide: 255.9, high: 63.9 }); w.wall(b, a, z + 128, z + 184, art.steel); w.shape([-132, 132].map((m) => block(on(k + 16, m, 74), [7, 7, 120], steel)));
+    const a = on(k + 16, -128), b = on(k + 16, 128), z = a[2]; w.wall(a, b, z + 128, z + 184, art.scale[0], { wide: 255.9, high: 63.9 }); w.wall(b, a, z + 128, z + 184, art.steel); w.shape([-148, 148].map((m) => block(on(k + 16, m, 74), [7, 7, 120], steel)));
     t.scales = k;
   }
-  // Screens with what's being made today (see "stage"), on the way around
-  for (const k of [120, at.under + 62]) { const a = on(k, -150), b = on(k, 150), z = a[2]; w.wall(a, b, z + 215, z + 290, art.order[0], { wide: 255.9, high: 63.9 }); w.wall(b, a, z + 215, z + 290, art.steel); w.shape([-150, 150].map((m) => block(on(k, m, 130), [6, 6, 176], dark))); }
+  // Screens with what's being made today, on the way around
+  for (const k of [120, at.under + 92]) { const a = on(k, -166), b = on(k, 166), z = a[2]; w.wall(a, b, z + 215, z + 290, art.order[0], { wide: 255.9, high: 63.9 }); w.wall(b, a, z + 215, z + 290, art.steel); w.shape([-166, 166].map((m) => block(on(k, m, 130), [6, 6, 176], dark))); }
 
   // ---- Where the workers stand ----
   t.crew = [];
   const deck = (k, side, { stack = 0, pile = 70 } = {}) => { // a steel platform beside the road, and a pallet of cheese on it
-    const { angle, z } = point(k), low = z - 272, c = on(k, side * 236), [fx, fy] = facing(angle)[0];
+    const { angle, z } = point(k), low = z - 272, c = on(k, side * 250), [fx, fy] = facing(angle)[0];
     w.shape([block([c[0], c[1], low - 9], [190, 108, 9], dark, angle)]);
-    const edge = (a, m, up) => { const p = on(k, side * m); return [p[0] + fx * a, p[1] + fy * a, low + up]; };
+    const edge = (a, m, up) => { const p = on(k, side * (m + 14)); return [p[0] + fx * a, p[1] + fy * a, low + up]; };
     for (const a of [-180, 180]) for (const m of [140, 334]) { const [x, y] = edge(a, m, 0); leg(x, y, low - 18, 7); }
     for (const up of [90, 170]) w.shape([tube(edge(-186, 338, up), edge(186, 338, up), 4, warn), tube(edge(-186, 150, up), edge(-186, 338, up), 4, warn), tube(edge(186, 150, up), edge(186, 338, up), 4, warn)]);
     for (const a of [-186, 0, 186]) w.shape([tube(edge(a, 338, 0), edge(a, 338, 170), 4, warn)]);
@@ -226,10 +247,19 @@ const buildFactory = (t) => {
   { const { x, y } = TOWER; w.shape([tube([x, y, 0], [x, y, 1050], 78, steel), tube([x, y, 1050], [x, y, 1080], 110, skinOf('#2c5cb8')), tube([x, y, 0], [x, y, 30], 130, dark), ...[200, 420, 640, 860].map((z) => tube([x, y, z], [x, y, z + 14], 84, skinOf('#2c5cb8')))]); // the spiral's middle, with an arm out to the belt here and there
     for (let k = at.spiral + 12; k < at.top - 4; k += 22) { const p = point(k), a = on(k, HALF, -DEEP + 8); w.shape([tube([x + (a[0] - x) * 0.3, y + (a[1] - y) * 0.3, p.z - DEEP + 8], a, 8, dark)]); } }
   const cabinet = (x, y, a, b, tall, picture, lamp) => { const c = [[x - a, y - b], [x + a, y - b], [x + a, y + b], [x - a, y + b]]; for (let n = 0; n < 4; n++) w.wall(c[(n + 1) % 4], c[n], 0, tall, picture, { wide: n % 2 ? b * 2 : a * 2, high: 127.9 * Math.max(1, Math.round(tall / 160)) }); w.quad(...c.map((p) => [...p, tall]), art.steel, c); if (lamp) w.shape([tube([x + a * 0.7, y, tall], [x + a * 0.7, y, tall + 50], 7, dark), tube([x + a * 0.7, y, tall + 50], [x + a * 0.7, y, tall + 70], 12, skinOf('#38c860')), tube([x + a * 0.7, y, tall + 70], [x + a * 0.7, y, tall + 90], 12, skinOf('#f8c820')), tube([x + a * 0.7, y, tall + 90], [x + a * 0.7, y, tall + 110], 12, skinOf('#e03828'))]); };
-  for (const [x, y, a, b, tall, lamp] of [[4460, 3560, 210, 150, 520, 1], [2760, 3480, 130, 110, 590, 1], [2000, 2420, 170, 120, 540, 1], [1120, 2420, 110, 120, 450], [4980, 2150, 90, 110, 400, 1], [3900, 2450, 90, 120, 430], [4300, 820, 160, 90, 500, 1], [2100, 820, 200, 90, 500, 1], [5200, 3560, 120, 140, 460, 1], [4700, 4180, 200, 120, 560, 1]]) cabinet(x, y, a, b, tall, art.grille, lamp);
+  for (const [x, y, a, b, tall, lamp] of [[2760, 3480, 130, 110, 590, 1], [4980, 2150, 90, 110, 400, 1], [4300, 820, 160, 90, 500, 1]]) cabinet(x, y, a, b, tall, art.grille, lamp);
+  // Racks of cheese wheels, getting old in peace
+  const rack = (x, y, a, b, tall) => {
+    w.shape([[-a, -b], [a, -b], [a, b], [-a, b]].map(([i, j]) => block([x + i, y + j, tall / 2], [7, 7, tall / 2], dark)));
+    for (let z = 40, j = 0; z < tall; z += 112, j++) {
+      w.shape([block([x, y, z], [a + 8, b + 8, 6], skinOf('#b08850'))]);
+      if (z < tall - 60) for (let i = -a + 52, n = 0; i <= a - 46; i += 100, n++) { const c = (n + j * 2) % 4; if (c === 3) w.shape(slab([x + i, y, z + 36], [46, 38, 30], n * 2 + j)); else w.shape([tube([x + i, y, z + 6], [x + i, y, z + 64], 46, skinOf(c === 1 ? WAX : c === 2 ? '#e09020' : CHEESE))]); }
+    }
+  };
+  for (const [x, y, a, b, tall] of [[2000, 2420, 250, 58, 600], [1120, 2420, 170, 58, 490], [3900, 2450, 90, 58, 380], [4700, 4180, 300, 58, 600], [2100, 820, 260, 58, 600], [4460, 3560, 260, 58, 600], [5200, 3560, 120, 58, 490]]) rack(x, y, a, b, tall);
   // Bins of cheese, pallets of boxes, and screens
   const bin = (x, y, color, up = 0, full = true) => { const c = skinOf(color); w.shape([block([x, y, up + 26], [52, 38, 26], c), block([x, y, up + 53], [58, 44, 4], c)]); if (full) for (let n = 0; n < 4; n++) w.shape([block([x - 26 + n * 17, y + (n % 2 ? 12 : -12), up + 62], [13, 15, 11], yellow, n * 0.7)]); };
-  const pallet = (x, y, high2, cheese) => { w.shape([block([x, y, 9], [96, 80, 9], skinOf('#b08850'))]); for (let j = 0; j < high2; j++) for (const [a, b] of [[-46, -38], [46, -38], [-46, 38], [46, 38]]) if (cheese) w.shape([block([x + a, y + b, 42 + j * 48], [43, 35, 23], yellow)]); else { const c = [[x + a - 44, y + b - 36], [x + a + 44, y + b - 36], [x + a + 44, y + b + 36], [x + a - 44, y + b + 36]], z = 18 + j * 72; for (let n = 0; n < 4; n++) w.wall(c[(n + 1) % 4], c[n], z, z + 71, art.carton, { wide: 63.9, high: 63.9 }); w.quad(...c.map((p) => [...p, z + 71]), art.carton, [[0, 0], [63, 0], [63, 63], [0, 63]]); } };
+  const pallet = (x, y, high2, cheese) => { w.shape([block([x, y, 9], [96, 80, 9], skinOf('#b08850'))]); for (let j = 0; j < high2; j++) for (const [a, b] of [[-46, -38], [46, -38], [-46, 38], [46, 38]]) if (cheese) w.shape(high2 > 2 ? [tube([x + a, y + b, 18 + j * 50], [x + a, y + b, 66 + j * 50], 37, skinOf((j + (a > 0 ? 1 : 0)) % 2 ? WAX : '#e89c20')), ...(j === high2 - 1 ? [tube([x + a, y + b, 66 + j * 50], [x + a, y + b, 68 + j * 50], 31, yellow)] : [])] : [block([x + a, y + b, 42 + j * 48], [43, 35, 23], yellow)]); else { const c = [[x + a - 44, y + b - 36], [x + a + 44, y + b - 36], [x + a + 44, y + b + 36], [x + a - 44, y + b + 36]], z = 18 + j * 72; for (let n = 0; n < 4; n++) w.wall(c[(n + 1) % 4], c[n], z, z + 71, art.carton, { wide: 63.9, high: 63.9 }); w.quad(...c.map((p) => [...p, z + 71]), art.carton, [[0, 0], [63, 0], [63, 63], [0, 63]]); } };
   for (let n = 0; n < 90; n++) {
     const x = x1 + 130 + random() * (x2 - x1 - 260), y = y1 + 130 + random() * (y2 - y1 - 260), what = random();
     if (!free(x, y, 120) || Math.hypot(x - OCTOPUS.x, y - OCTOPUS.y) < 480 || VATS.some(([a, b]) => Math.hypot(a - x, b - y) < 520) || OTHERS.some(([[ax, ay, az], [bx, by]]) => { const u = clamp(((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2), 0, 1); return az < 700 && Math.hypot(ax + (bx - ax) * u - x, ay + (by - ay) * u - y) < 190; })) continue;
@@ -242,25 +272,25 @@ const buildFactory = (t) => {
 
   // ---- What changes as it moves ----
   t.scene = w.finish();
-  const moving = [art.blue, art.rollers, art.mesh, art.climb, art.pads, art.gallery, art.scale, art.order].map((list) => ({ list, kinds: t.scene.kinds.filter((k) => k.art === list[0]) }));
+  const moving = [art.blue, art.rollers, art.mesh, art.climb, art.pads, art.gallery, art.scale].map((list) => ({ list, kinds: t.scene.kinds.filter((k) => k.art === list[0]) }));
   const [light] = [8]; t.show = (list, n) => { for (const m of moving) if (m.list === list) for (const k of m.kinds) k.levels = list[n].lit[light]; };
   t.pictures = art;
   t.view = createView();
 };
 
 // ---- What moves ----
-// Everything goes by the race's clock, so it's the same on every screen. In a rush order the factory's own clock runs faster
-const TURN = 4.2, BELT = 84;      // seconds from one block to the next, and how fast a belt carries them
+// Everything goes by the race's clock, so it's the same on every screen. On the last lap the factory's own clock runs faster
+const TURN = 5.2, BELT = 84;      // seconds from one block to the next, and how fast a belt carries them
 const GRAB = 0.34, SET = 0.62;    // how far into a turn a worker has a block above the belt, and when it's down
 const PRESS = { every: 3.5, warn: 1.0, fall: 1.65, down: 1.78, lift: 2.5, high: 168 };
-const HURRY = 1.5;                // how much faster it all runs in a rush
+const HURRY = 1.5, QUICK = 0.18;  // how much faster it all runs on the last lap, and how much faster the belts carry everyone
 const live = { crowd: 0, shake: 0, rings: [], rockets: [], flash: null, spot: null, hurry: 1, rush: null }; // (what game.js looks at: see rodeo.js)
 
 const stageFactory = (t) => {
   const point = t.pathAt, { N } = t, presses = PRESSES(), gone = new Set();
   const lapped = (k) => ((k % N) + N) % N;
   const where = (k, m, up = 0) => { const n = Math.floor(k), f = k - n, a = point(n), b = point(n + 1); return { x: lerp(a.x, b.x, f) - Math.sin(a.angle) * m, y: lerp(a.y, b.y, f) + Math.cos(a.angle) * m, z: lerp(a.z, b.z, f) + up, angle: a.angle }; };
-  let clock = 0, scale = 0, beeped = 0, told = false, blocks = [], plates = [], phase = [];
+  let clock = 0, scale = 0, beeped = 0, blocks = [], plates = [], phase = [];
   const clockAt = (time) => time + (live.rush === null ? 0 : Math.max(0, time - live.rush) * (HURRY - 1));
 
   // A press: how high its plate is (0 = down), and whether it's about to come down
@@ -272,15 +302,15 @@ const stageFactory = (t) => {
     for (let n = first; n <= last; n++) {
       const down = (n + SET) * TURN + l.late, age = c - down, part = (c - l.late) / TURN - n, side = Math.sign(l.m), key = `${l.n} ${n}`;
       if (gone.has(key)) continue;
-      const pile = where(l.from, side * 262, -120), over = where(l.from, l.m, 128), on = where(l.from, l.m, BLOCK[2]), fwd = [Math.cos(pile.angle) * 120, Math.sin(pile.angle) * 120];
+      const pile = where(l.from, side * 276, -120), over = where(l.from, l.m, 128), on = where(l.from, l.m, BLOCK[2]), fwd = [Math.cos(pile.angle) * 120, Math.sin(pile.angle) * 120];
       if (age < 0) { // in someone's hands
         const a = soft((part - 0.06) / (GRAB - 0.06)), b = clamp((part - GRAB - 0.12) / (SET - GRAB - 0.12), 0, 1) ** 2;
         if (part < 0.06) continue;
-        list.push({ l, key, x: lerp(pile.x + fwd[0], over.x, a), y: lerp(pile.y + fwd[1], over.y, a), z: lerp(lerp(pile.z, over.z, a) + Math.sin(a * Math.PI) * 60, on.z, b), road: on.z - BLOCK[2], angle: on.angle, held: 'down', soon: part > GRAB * 0.7 ? clamp((part - GRAB * 0.7) / (SET - GRAB * 0.7), 0, 1) : 0, at: l.from, m: l.m });
-      } else if (age < TRIP(l)) { const k = l.from + age * BELT / STEP, p = where(k, l.m, BLOCK[2]); list.push({ l, key, ...p, road: p.z - BLOCK[2], at: k, m: l.m }); }
+        list.push({ l, n, key, x: lerp(pile.x + fwd[0], over.x, a), y: lerp(pile.y + fwd[1], over.y, a), z: lerp(lerp(pile.z, over.z, a) + Math.sin(a * Math.PI) * 60, on.z, b), road: on.z - BLOCK[2], angle: on.angle, held: 'down', soon: part > GRAB * 0.7 ? clamp((part - GRAB * 0.7) / (SET - GRAB * 0.7), 0, 1) : 0, at: l.from, m: l.m });
+      } else if (age < TRIP(l)) { const k = l.from + age * BELT / STEP, p = where(k, l.m, BLOCK[2]); list.push({ l, n, key, ...p, road: p.z - BLOCK[2], at: k, m: l.m }); }
       else {
-        const v = (age - TRIP(l)) / TURN, a = soft(v / 0.14), b = soft((v - 0.14) / 0.3), from = where(l.to, l.m, BLOCK[2]), to = where(l.to, side * 262, -150);
-        if (v < 0.44) list.push({ l, key, x: lerp(from.x, to.x + Math.cos(to.angle) * 120, b), y: lerp(from.y, to.y + Math.sin(to.angle) * 120, b), z: lerp(from.z + a * 110, to.z, b), road: from.z - BLOCK[2], angle: from.angle, held: 'up', at: l.to, m: l.m });
+        const v = (age - TRIP(l)) / TURN, a = soft(v / 0.14), b = soft((v - 0.14) / 0.3), from = where(l.to, l.m, BLOCK[2]), to = where(l.to, side * 276, -150);
+        if (v < 0.44) list.push({ l, n, key, x: lerp(from.x, to.x + Math.cos(to.angle) * 120, b), y: lerp(from.y, to.y + Math.sin(to.angle) * 120, b), z: lerp(from.z + a * 110, to.z, b), road: from.z - BLOCK[2], angle: from.angle, held: 'up', at: l.to, m: l.m });
       }
     }
     return list;
@@ -305,7 +335,22 @@ const stageFactory = (t) => {
       list.push(tube(shoulder, elbow, 25, shirt, 20), ball(elbow, [20, 20, 20], sleeve), tube(elbow, hand, 20, sleeve, 15), ball(hand, [18, 18, 16], glove));
     }
   };
-  const cheeseAt = (b, list) => { const [f, s] = facing(b.angle); list.push(block([b.x, b.y, b.z], BLOCK, skinOf(CHEESE), b.angle), block([b.x, b.y, b.z + 1], [BLOCK[0] + 0.8, 5, BLOCK[2] + 0.6], skinOf('#d88c18'), b.angle)); return [f, s]; };
+  // Blocks full of holes, and every third one a wheel in red wax
+  const cheeseAt = (b, list) => {
+    const [f, s] = facing(b.angle), on = (a, m, up) => [b.x + f[0] * a + s[0] * m, b.y + f[1] * a + s[1] * m, b.z + up];
+    const wheel = b.n % 3 === 1, body = wheel ? tube(on(0, 0, -BLOCK[2] + 6), on(0, 0, BLOCK[2] - 6), 35, skinOf(CHEESE)) : block([b.x, b.y, b.z], BLOCK, skinOf(CHEESE), b.angle), more = [], hole = (a, m, up, size, yaw = b.angle) => more.push(ball(on(a, m, up), size, skinOf(HOLE), yaw));
+    for (const [a, m, r] of wheel ? [[14, 11, 6], [-14, 6, 8], [6, -14, 6]] : [[-20, 12, 8], [8, -14, 9], [22, 14, 6], [-10, -12, 5]]) hole(a, m, BLOCK[2], [r, r, 1.5]);
+    if (wheel) { // (the wax is around its two edges)
+      for (const up of [-BLOCK[2], BLOCK[2] - 7]) more.push(tube(on(0, 0, up), on(0, 0, up + 7), 37, skinOf(WAX)));
+      more.push(tube(on(0, 0, BLOCK[2]), on(0, 0, BLOCK[2] + 1), 30, skinOf(CHEESE)));
+      for (let n = 0; n < 7; n++) { const a = n / 7 * TAU + 0.3, r = 5 + n * 3 % 4; hole(Math.cos(a) * 33.5, Math.sin(a) * 33.5, n % 2 ? 5 : -5, [2, r, r], b.angle + a); }
+    } else {
+      for (const end of [-1, 1]) for (const [m, up, r] of [[-15, 7, 8], [9, -6, 9], [18, 12, 5]]) hole(end * BLOCK[0], m, up, [1.5, r, r]);
+      for (const side of [-1, 1]) for (const [a, up, r] of [[-18, -5, 8], [14, 5, 9]]) hole(a, side * BLOCK[1], up, [r, 1.5, r]);
+    }
+    for (const o of more) o.part = body;
+    list.push(body, ...more);
+  };
   // The two on each line: their hands are on the block whenever they've got it, and go back for the next one in between
   const workers = (l, list, near) => {
     const mine = blocks.filter((b) => b.l === l), side = Math.sign(l.m);
@@ -320,15 +365,14 @@ const stageFactory = (t) => {
     }
   };
 
-  const reset = () => { Object.assign(live, { shake: 0, rush: null, hurry: 1 }); gone.clear(); phase = []; scale = beeped = 0; told = false; };
+  const reset = () => { Object.assign(live, { shake: 0, rush: null, hurry: 1 }); gone.clear(); phase = []; scale = beeped = 0; };
   const crumbs = (bits, x, y, z, many, vx = 0, vy = 0) => { for (let n = 0; n < many; n++) { const a = Math.random() * TAU, fast = 40 + Math.random() * 110; bits.push({ x, y, z, up: 8 + Math.random() * 24, rise: 30 + Math.random() * 70, vx: vx + Math.cos(a) * fast, vy: vy + Math.sin(a) * fast, life: 0.45 + Math.random() * 0.4, size: 2 + Math.random() * 3.5, color: t.dust[n % 3] }); } };
   const step = (dt, api) => {
-    const { time, mode, field, tough, spinOut, hear, bounce, you, bits, say, lapOf, calm } = api, going = mode === 'race' || mode === 'finish';
+    const { time, mode, field, tough, spinOut, hear, bounce, you, bits, lapOf, calm } = api, going = mode === 'race' || mode === 'finish';
     live.shake = Math.max(0, live.shake - live.shake * 7 * dt - dt);
-    // A rush order comes in when whoever's first starts the last lap
+    // The alarm goes off when whoever's first starts the last lap
     if (live.rush === null && mode === 'race' && field.some((k) => lapOf(k) >= 3)) { live.rush = time; hear('alarm', you); }
-    if (live.rush !== null && !told && time > live.rush + 2 && mode === 'race') { told = true; say('RUSH ORDER!', '#f86048', 2); }
-    live.hurry = live.rush === null ? 1 : 1 + 0.06 * soft((time - live.rush) / 1.5); // (the belts carry everyone a bit faster)
+    live.hurry = live.rush === null ? 1 : 1 + QUICK * soft((time - live.rush) / 1.5);
     clock = clockAt(time);
     blocks = t.lines.flatMap((l) => onLine(l, clock));
     plates = presses.map((o, n) => {
@@ -382,10 +426,10 @@ const stageFactory = (t) => {
     const lap = lapped(k.at), list = [], speed = Math.max(120, Math.hypot(k.vx, k.vy)), sees = (n) => ((k.size * 731 + n * 0.37 + Math.floor(k.at / N) * 0.61) % 1) < sharp;
     const room = (at) => { const far = at - lap; return far > -5 && far < reach * 2.6 ? far : null; };
     for (const b of blocks) { const far = room(b.at); if (far !== null && b.held !== 'up' && !(b.held && b.soon < 0.1) && sees(b.l.n)) list.push([b.m, BLOCK[1] + 24]); }
-    for (const o of plates) { const far = room(o.at); if (far === null || far < -7 || !sees(o.n + 9)) continue; const u = (o.u + Math.max(0, far) * STEP / speed * (live.rush === null ? 1 : HURRY)) % PRESS.every; if (u > PRESS.fall - 0.4 && u < PRESS.lift + 0.45) list.push([o.m, 74]); }
+    for (const o of plates) { const far = room(o.at); if (far === null || far < -7 || !sees(o.n + 9)) continue; const u = (o.u + Math.max(0, far) * STEP / speed * (live.rush === null ? 1 : HURRY)) % PRESS.every; if (u > PRESS.fall - 0.4 && u < PRESS.lift + 0.45) list.push([o.m, 76]); }
     if (!list.length) return lane;
     let best = lane, cost = 1e9;
-    for (let m = -84; m <= 84; m += 12) { let c = Math.abs(m - lane) * 0.5; for (const [side, wide] of list) c += Math.max(0, wide - Math.abs(m - side)) * 3; if (c < cost) { cost = c; best = m; } }
+    for (let m = -96; m <= 96; m += 12) { let c = Math.abs(m - lane) * 0.5; for (const [side, wide] of list) c += Math.max(0, wide - Math.abs(m - side)) * 3; if (c < cost) { cost = c; best = m; } }
     return best;
   };
 
@@ -399,7 +443,7 @@ const stageFactory = (t) => {
       list.push(block([o.x, o.y, z], [58, 51, 14], skinOf('#c0c8d4'), o.angle), block([o.x, o.y, z + 4], [60, 53, 6], skinOf('#f8c820'), o.angle), block([o.x, o.y, z + 24], [40, 36, 12], skinOf('#7888a0'), o.angle), tube([o.x, o.y, z + 30], [o.x, o.y, o.z + 330], 15, skinOf('#d8e0e8')));
       const lamp = where(o.at - 11, o.m, 300); list.push(ball([lamp.x, lamp.y, lamp.z], [15, 15, 15], skinOf(o.warn || o.high < 0.9 ? '#f83828' : '#38c860')));
     }
-    for (const [n, k] of beacons.entries()) for (const m of [-1, 1]) { const p = where(k, m * (RAIL + 8)); if (near(p.x, p.y, 1900)) list.push(tube([p.x, p.y, p.z - 20], [p.x, p.y, p.z + 52], 4, skinOf(DARK)), ball([p.x, p.y, p.z + 62], [12, 12, 14], skinOf(!rush ? '#f0a030' : blink(n * 0.5 + (m > 0 ? 1 : 0)) ? '#ffe070' : '#d83018'))); }
+    for (const [n, k] of beacons.entries()) for (const m of [-1, 1]) { const p = where(k, m * (RAIL + 8)); if (near(p.x, p.y, 1900)) list.push(tube([p.x, p.y, p.z - 20], [p.x, p.y, p.z + 52], 4, skinOf(DARK)), ball([p.x, p.y, p.z + 62], rush && blink(n * 0.5) ? [17, 17, 19] : [12, 12, 14], skinOf(!rush ? '#f0a030' : blink(n * 0.5) ? '#ff2814' : '#781410'))); }
     { const p = where(t.detector, 0, 240); if (near(p.x, p.y, 2200)) list.push(ball([p.x, p.y, p.z], [18, 18, 16], skinOf(beeped > 0 && Math.floor(beeped * 14) % 2 === 0 ? '#f83828' : '#38c860'))); }
     { // the blue octopus, going around: eight heads, each on its own hose
       const { x, y, z } = OCTOPUS;
@@ -412,7 +456,14 @@ const stageFactory = (t) => {
     for (const [x, y] of VATS) if (near(x, y, 2600)) { const a = clock * 0.7, c = Math.cos(a), s = Math.sin(a); list.push(tube([x, y, 420], [x, y, 545], 16, skinOf('#d8e0e8'))); for (const m of [-1, 1]) { list.push(tube([x, y, 470], [x + c * m * 290, y + s * m * 290, 470], 9, skinOf(STEEL))); for (const r of [110, 200, 285]) list.push(tube([x + c * m * r, y + s * m * r, 470], [x + c * m * r, y + s * m * r, 405], 7, skinOf(STEEL))); } }
     for (const [n, [[ax, ay, az], [bx, by, bz], speed]] of OTHERS.entries()) { // cheese on the other belts
       const long = Math.hypot(bx - ax, by - ay), c = (bx - ax) / long, s = (by - ay) / long, gap = 230 + n * 13, yaw = Math.atan2(s, c);
-      for (let d = (((clock * speed) % gap) + gap) % gap + 40; d < long - 40; d += gap) { const x = ax + c * d, y = ay + s * d; if (near(x, y, 2100)) list.push(block([x, y, az + (bz - az) * d / long + 20], [32, 26, 20], skinOf(CHEESE), yaw)); }
+      const passed = Math.floor(clock * speed / gap);
+      for (let d = (((clock * speed) % gap) + gap) % gap + 40, j = 0; d < long - 40; d += gap, j++) {
+        const x = ax + c * d, y = ay + s * d, z = az + (bz - az) * d / long, kind = (((passed - j) % 3) + 3) % 3; // (each keeps its shape as it goes)
+        if (!near(x, y, 2100)) continue;
+        if (kind === 1) list.push(tube([x, y, z], [x, y, z + 40], 34, skinOf(n % 2 ? WAX : '#e89c20')), tube([x, y, z + 40], [x, y, z + 42], 28, skinOf(CHEESE)));
+        else if (kind === 2) list.push(...slab([x, y, z + 22], [44, 36, 22], yaw + 2.2 + n));
+        else list.push(block([x, y, z + 20], [32, 26, 20], skinOf(CHEESE), yaw));
+      }
     }
     for (const o of t.hands) if (near(o.base[0], o.base[1], 2100)) { const [f, s] = facing(o.yaw), v = clock * 1.6 + o.n * 2; person(o, [-1, 1].map((m) => [o.base[0] + f[0] * (110 + Math.sin(v + m) * 26) + s[0] * m * (50 + Math.cos(v) * 20), o.base[1] + f[1] * (110 + Math.sin(v + m) * 26) + s[1] * m * (50 + Math.cos(v) * 20), o.base[2] + 330 + Math.sin(v * 1.3 + m * 1.5) * 24]), list, { lean: 14, look: Math.sin(clock * 0.5 + o.n) * 0.7, plain: !near(o.base[0], o.base[1], 1300) }); }
     return list;
@@ -424,21 +475,21 @@ const stageFactory = (t) => {
     const n = calm ? 0 : Math.floor((((clock * BELT / 4) % FRAMES) + FRAMES)) % FRAMES;
     for (const list of [art.blue, art.rollers, art.mesh, art.climb]) t.show(list, n);
     t.show(art.pads, calm ? 0 : Math.floor(beat * 24) % FRAMES); t.show(art.gallery, calm ? 0 : Math.floor(beat * 2) % 2);
-    t.show(art.scale, scale > 0 ? live.verdict : 0); t.show(art.order, live.rush !== null && (calm || beat % 0.5 < 0.35) ? 1 : 0);
+    t.show(art.scale, scale > 0 ? live.verdict : 0);
   };
   return { live, step, steer, models, shadows, cheer, reset, RINGS: { reach: 1, time: 1 } };
 };
 
 const plain = (high) => () => { const [canvas] = newCanvas(AROUND, high); return canvas; }; // (no hills or clouds: it's all indoors)
 const WORKS = {
-  id: 'cheese', name: 'CHEDDAR WORKS', road: HALF, unit: 3, rough: 1, course, levels: true, verge: 6, skip: 0.03, still: true,
-  boxRows: [0.032, 0.36, 0.58, 0.94],
+  id: 'cheese', name: 'CHEESE FACTORY', road: HALF, unit: 3, rough: 1, course, levels: true, verge: 6, skip: 0.03, still: true,
+  times: 'cheese-2', boxRows: [0.032, 0.36, 0.58, 0.722], // (the last is just out of the heat tunnel)
   dust: ['#f8c838', '#f8e080', '#e09c20'], clods: ['#f8c838', '#f8e080', '#e09c20'],
   sky: ['#dcd0b0', '#dcd0b0'], hills: plain(4), clouds: plain(4), earth: '#803c34',
   furnish() {},
   build(t) { buildFactory(t); t.stage = stageFactory(t); },
-  // Warm air, a long way off. In a rush order the alarm lights it up red
-  fogAt: () => { const red = live.rush === null ? 0 : 0.5 + 0.5 * Math.sin(performance.now() / 260); return { color: [232 - red * 20, 214 - red * 130, 176 - red * 120], from: live.rush === null ? 1700 : 1000, to: 5600, most: live.rush === null ? 0.5 : 0.55 }; },
+  // Warm air, a long way off. On the last lap the alarm lights it up red
+  fogAt: () => { const red = live.rush === null ? 0 : 0.5 + 0.5 * Math.sin(performance.now() / 260); return { color: [232 - red * 4, 214 - red * 168, 176 - red * 146], from: 1700 - red * 1300, to: 5600 - red * 1200, most: 0.5 + red * 0.16 }; },
   reachAt: () => 5600,
 };
 TRACKS.push(WORKS);
