@@ -7,6 +7,7 @@
 
 const SIZE = 2048;  // every track's ground is a painting this many pixels wide and high.
 // A track can be bigger than that: "unit" is how much ground one pixel covers (1 if left out)
+export const SQUARE = 20; // rolling ground is made of squares this size
 export const EDGE = 60;    // how far the outer fence is from the edge
 export const STEP = 8;     // distance between points along the track
 export const LENS = 200;   // the camera's zoom: bigger = more zoomed in
@@ -150,8 +151,30 @@ const layOut = (plan) => {
   const across = (k, x, y) => { const p = path[k]; return -(x - p.x) * Math.sin(p.angle) + (y - p.y) * Math.cos(p.angle); };
   const isLow = (x, y, was = false) => { const k = lowAt(x, y); return k > tunnel?.down && k < tunnel.up && Math.abs(across(k, x, y)) < tunnel.wall + 6 && (!roofed(k) || was); };
   const depthAt = (x, y) => { const k = lowAt(x, y); if (k < 0) return 0; const p = path[k]; return sink(k + ((x - p.x) * Math.cos(p.angle) + (y - p.y) * Math.sin(p.angle)) / STEP); };
-  // On a track with hills: how high the ground is here (0 on all the others)
+  // Rolling ground, on a track that has "mounds" (an empty list = flat, for now). Each is a smooth hump: where its
+  // middle is, how far it reaches (long = along its angle, wide = across it), how much of that is level on top
+  // (0 to 1), and how high. The heights are worked out once, at the corners of little squares, and the picture is
+  // made of exactly the same squares (see "drape" in world.js), so what you see is what you drive on
+  const land = plan.mounds && (() => {
+    const n = Math.ceil(size / SQUARE), high = new Float32Array((n + 1) ** 2);
+    for (const { x, y, angle = 0, long, wide = long, flat = 0, high: top } of plan.mounds) {
+      const cos = Math.cos(angle), sin = Math.sin(angle);
+      for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) {
+        const dx = i * SQUARE - x, dy = j * SQUARE - y, a = Math.abs(dx * cos + dy * sin) / long, b = Math.abs(dy * cos - dx * sin) / wide;
+        if (a < 1 && b < 1) high[j * (n + 1) + i] += top * [a, b].reduce((v, d) => v * (d < flat ? 1 : (1 + Math.cos((d - flat) / (1 - flat) * Math.PI)) / 2), 1);
+      }
+    }
+    const bumpy = new Uint8Array(n * n); // (squares that aren't level)
+    for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k++) bumpy[k] = [0, 1, n + 1, n + 2].some((o) => high[j * (n + 1) + i + o]) ? 1 : 0;
+    return { n, high, bumpy, any: (x, y) => bumpy[Math.min(n - 1, Math.floor(y / SQUARE)) * n + Math.min(n - 1, Math.floor(x / SQUARE))], at: (x, y) => { // (each square is two triangles)
+      const fx = clamp(x / SQUARE, 0, n - 0.001), fy = clamp(y / SQUARE, 0, n - 0.001), i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j, k = j * (n + 1) + i;
+      const a = high[k], b = high[k + 1], c = high[k + n + 2], d = high[k + n + 1];
+      return u > v ? a + (b - a) * u + (c - b) * v : a + (c - d) * u + (d - a) * v;
+    } };
+  })();
+  // How high the ground is here (0 on a track without hills)
   const heightAt = (x, y, near = -1) => {
+    if (land) return land.at(x, y);
     if (!plan.course) return 0;
     const k = near >= 0 ? near : x >= 0 && y >= 0 && x < size && y < size ? nearest[(y >> 2) * cells + (x >> 2)] : -1;
     if (k < 0) return 0;
@@ -242,21 +265,24 @@ const layOut = (plan) => {
   const boxes = plan.boxRows.flatMap((part) => {
     const k = Math.round(part * N), { half, hole } = pathAt(k), middle = (hole + half) / 2, apart = (half - hole) / 4;
     const spread = hole ? [-middle - apart, -middle + apart, middle - apart, middle + apart] : BOX_LANES.map((side) => side * half); // (two in the middle of each way around a hole)
-    return spread.map((side) => ({ ...beside(k, side), gone: 0, low: sink(k) < 0, z: path[k].z || 0 }));
+    return spread.map((side) => ({ ...beside(k, side), gone: 0, low: sink(k) < 0, z: 0 }));
   });
-  const t = { ...plan, short, tunnel, roofed, sink, isLow, depthAt, heightAt, lowAt, across, unit, size, cells, path, N, pathAt, nearest, offTrack, onRoad, beside, pastEdge, islands, things, solids, fences, pens, gate, boxes, craters: [] }; // (craters: holes that open during the race)
+  const t = { ...plan, land, hilly: Boolean(land || plan.course), short, tunnel, roofed, sink, isLow, depthAt, heightAt, lowAt, across, unit, size, cells, path, N, pathAt, nearest, offTrack, onRoad, beside, pastEdge, islands, things, solids, fences, pens, gate, boxes, craters: [] }; // (craters: holes that open during the race)
   if (plan.pads) {
     const middle = (tunnel.mouth + tunnel.exit) / 2, { gap } = plan.pads;
     t.pads = { ...plan.pads, middle, panels: [[tunnel.mouth, middle - gap / 2], [middle + gap / 2, tunnel.exit]] };
     t.pads.spots = Array.from({ length: Math.floor((tunnel.exit - tunnel.mouth) / 12) }, (_, k) => tunnel.mouth + 6 + k * 12).filter((at) => Math.abs(at - middle) > gap / 2).flatMap((at) => [-1, 1].map((side) => ({ at, side, ...beside(at, side * (plan.pads.from + plan.pads.to) / 2), low: true, z: sink(at) })));
   }
   plan.furnish(t, { place, fence, outerFence, pen, outsides, clear, road });
+  for (const o of boxes) o.z = heightAt(o.x, o.y);
+  if (land) { for (const o of things) o.z = heightAt(o.x, o.y); for (const f of fences) f.push(heightAt(f[0], f[1]), heightAt(f[2], f[3])); }
   return t;
 };
 
 // ---- Painting the ground, seen from above ----
 // Only the track in use is kept, and the next one is painted over it: big pictures
 // add up quickly on a phone.
+const SUNNY = ink('#f8f0a0'), SHADY = ink('#183048');
 const ground = [];
 for (let size = SIZE; size >= 128; size /= 2) ground.push({ size, map: new Uint32Array(size * size), beyond: new Uint32Array((size / 16) ** 2) });
 const paintGround = (t) => {
@@ -296,6 +322,11 @@ const paintGround = (t) => {
     }
   };
   t.paint(map, { along, blob, panel, all, dot, t });
+  // Slopes are lighter toward the sun, and darker away from it
+  if (t.land) for (let j = 0, k = 0; j < SIZE; j++) for (let i = 0; i < SIZE; i++, k++) {
+    const x = i * unit, y = j * unit, lean = t.land.any(x, y) ? (t.land.at(x + 9, y + 9) - t.land.at(x - 9, y - 9)) / 25 : 0;
+    if (Math.abs(lean) > 0.02) map[k] = blend(map[k], lean > 0 ? SUNNY : SHADY, Math.min(0.34, Math.abs(lean) * 0.8));
+  }
   // The start line: cowhide, framed in black
   const s = path[0], white = ink('#f8f0e8'), black = ink('#282430');
   for (let a = -16; a < 16; a += 0.5) for (let b = -s.half + 2; b < s.half - 2; b += 0.5) {
@@ -491,7 +522,8 @@ const FARM = {
   dust: ['#dcac70', '#e8c890', '#b47c48'], clods: ['#3c8c2c', '#88cc48', '#805030'],
   rails: ['#48404c', '#f0e8e0', '#b8b0bc'],
   sky: ['#2058d8', '#2868e0', '#3078e8', '#4088f0', '#5098f0', '#68a8f0', '#80b8f8', '#a0c8f8', '#c0d8f8', '#d8e8f8'],
-  hills: farmHills, clouds: () => paintClouds(),
+  hills: farmHills, clouds: () => paintClouds(), earth: '#50a432',
+  mounds: [],
   furnish(t, { place, outerFence, pen, clear }) {
     const { path, N, size, solids, offTrack, pastEdge, islands } = t, random = randomFrom(12);
     const cow = (x, y, angle, more) => place(random() < 0.5 ? 'cow1' : 'cow2', x, y, { scale: 0.52, angle, ...more });
@@ -694,7 +726,7 @@ const COOKOUT = {
   boxRows: [0.055, 0.59],
   dust: ['#f8f0e8', '#e89890', '#d8c8b8'], clods: ['#f8f0e8', '#c83840', '#e89890'],
   sky: ['#3088e0', '#4098e8', '#50a8f0', '#68b8f0', '#80c8f8', '#98d8f8', '#b0e0f8', '#c8e8f8', '#d8f0f8'],
-  hills: cookoutHorizon, clouds: () => paintClouds(),
+  hills: cookoutHorizon, clouds: () => paintClouds(), earth: '#60a840', mounds: [],
   furnish(t, { place, road }) {
     const { N, beside, solids } = t, random = randomFrom(44);
     t.slicks = SAUCES.map(([part, side, r, sauce]) => ({ ...beside(part * N, side * t.pathAt(part * N).half), r, sauce }));
@@ -1318,7 +1350,7 @@ const spaceBackdrop = () => { // stars and glowing clouds, all the way around an
     if (k % 40 === 0) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) px[(y + b) * AROUND + (x + a + AROUND) % AROUND] = c;
   }
   pen.putImageData(art, 0, 0);
-  return { canvas, pixels: px };
+  return { canvas };
 };
 // On the last lap, meatballs from space crash through the road and take a piece of its edge
 // with them: part of a lap, side, and the size of the hole
@@ -1363,7 +1395,7 @@ const MILKYWAY = {
       place(name, x, y, { scale: 0.7 + random() * 0.7, lift: 8 + random() * 90, bob: 3 + random() * 5 });
     }
   },
-  beyond: () => 0,
+  beyond: () => 0, mounds: [],
   paint(map, { along, t }) {
     map.fill(0); // nothing at all
     const flavors = FLAVORS.map(ink), milk = ink('#f8f8f8'), glow = ink('#80c8f8'), haze = ink('#4060b8'), blue = ink('#a0c8f0'), R = t.road;

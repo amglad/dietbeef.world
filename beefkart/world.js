@@ -1,11 +1,11 @@
-// A small 3D world for the BEEFKART tracks that go up and down. Neo Beef City and the older
-// tracks are flat paintings (see game.js). Here everything solid (road, walls, ceilings, stands,
-// a giant bull) is made of triangles, and for every pixel on the screen we remember how
+// The small 3D world that BEEFKART's tracks are drawn in. (Except Neo Beef City, for now: see game.js.) Most
+// are one big painting of the ground, draped over hills if they have any (see "drape"). Ribeye Rodeo is built piece
+// by piece (see rodeo.js). Either way everything solid (road, walls, ceilings, stands, a giant bull) is made of triangles, and for every pixel on the screen we remember how
 // near the closest one so far is. Whatever is farther is left out, pixel by pixel. So it doesn't
 // matter what order things are drawn in, and a floor or a wall can never show what's behind it.
 //
 // The karts and items are still flat pictures. "hide" says which part of one is behind something.
-import { LENS, clamp } from './tracks.js?v=105';
+import { LENS, SQUARE, clamp } from './tracks.js?v=106';
 
 const NEAR = 3;      // nothing closer to the camera than this is drawn
 const CELL = 640;    // the world is cut into squares this size, and only those in sight are drawn
@@ -137,9 +137,33 @@ export const tube = (a, b, r, color, r2 = r) => {
 };
 export { facing };
 
+// ---- Rolling ground ----
+// A track that's one big painting, draped over its humps (track.land). Level parts are a few big squares
+export const drape = (t) => {
+  const { ground, land: { n, high, bumpy }, unit, size } = t, w = builder(), picture = (levels) => ({ lit: { 8: levels }, levels, holes: Boolean(t.space), w: levels[0].w, h: levels[0].h }), BIG = 8;
+  const art = picture(ground.map(({ map, size: s }) => ({ map, w: s, h: s }))), past = picture(ground.map(({ beyond, size: s }) => ({ map: beyond, w: s / 16, h: s / 16 })));
+  const piece = (i, j, many) => { // (never quite to the painting's last pixel: it would start again)
+    const at = (a, b) => [Math.min(size, a * SQUARE), Math.min(size, b * SQUARE)], corners = [[i, j], [i + many, j], [i + many, j + many], [i, j + many]].map(([a, b]) => [Math.min(n, a), Math.min(n, b)]);
+    w.quad(...corners.map(([a, b]) => [...at(a, b), high[b * (n + 1) + a]]), art, corners.map(([a, b]) => at(a, b).map((v) => Math.min(v / unit, size / unit - 0.02))), { two: true });
+  };
+  for (let j = 0; j < n; j += BIG) for (let i = 0; i < n; i += BIG) {
+    let level = true;
+    for (let b = j; b < Math.min(n, j + BIG); b++) for (let a = i; a < Math.min(n, i + BIG); a++) if (bumpy[b * n + a]) level = false;
+    if (level) piece(i, j, BIG); else for (let b = j; b < Math.min(n, j + BIG); b++) for (let a = i; a < Math.min(n, i + BIG); a++) piece(a, b, 1);
+  }
+  // Past the edge of the painting: a pattern that repeats, as far as you can see. (Or nothing, in space)
+  const FAR = 6400, tiles = 1600;
+  if (!t.space) for (let y = -FAR; y < size + FAR; y = y < 0 ? y + tiles : y < size ? size : y + tiles) for (let x = -FAR; x < size + FAR; x = x < 0 ? x + tiles : x < size ? size : x + tiles) {
+    const x2 = x < 0 ? x + tiles : x < size ? size : x + tiles, y2 = y < 0 ? y + tiles : y < size ? size : y + tiles;
+    if (x === 0 && y === 0) continue;
+    w.quad(...[[x, y], [x2, y], [x2, y2], [x, y2]].map(([a, b]) => [a, b, 0]), past, [[x, y], [x2, y], [x2, y2], [x, y2]].map((p) => p.map((v) => v / unit)), { two: true });
+  }
+  Object.assign(t, { scene: w.finish(), view: createView(), reachAt: () => FAR });
+};
+
 // ---- Drawing it ----
 export const createView = () => {
-  let W = 0, H = 0, near = null, out = null, solidAt = null, image = null, canvas = null, pen = null, cy = 0;
+  let W = 0, H = 0, near = null, out = null, solidAt = null, image = null, canvas = null, pen = null, cy = 0, plain = false;
   const measure = (w, h) => {
     if (W === w && H === h) return;
     W = w; H = h;
@@ -226,9 +250,9 @@ export const createView = () => {
     if (count === 4) fill(put, 0, 10, 15, kind, model, data[k + 15]);
   };
   // Everything solid, as the camera sees it. cam: x, y, z, angle. foot = the horizon's row.
-  // reach = how far to look. models = shapes that move, drawn afresh every time, with a dark outline
-  const draw = (world, cam, { w, h, foot, reach, models = [], fog }) => {
-    measure(w, h);
+  // open = only ground, no walls or ceilings. reach = how far to look. models = shapes that move, drawn afresh every time, with a dark outline
+  const draw = (world, cam, { w, h, foot, reach, models = [], fog, open = false }) => {
+    measure(w, h); plain = open;
     cy = foot; near.fill(0); out.fill(0); solidAt.fill(0);
     const cos = Math.cos(cam.angle), sin = Math.sin(cam.angle), edge = w / 2 / LENS, slope = Math.hypot(1, edge);
     cam.edge = edge * 1.01;
@@ -276,6 +300,8 @@ export const createView = () => {
   const hide = (x1, x2, top, foot, ground, far) => {
     const a = Math.max(0, Math.floor(x1)), b = Math.min(W, Math.ceil(x2)), t = Math.max(0, Math.floor(top)), f = Math.min(H, Math.ceil(foot)), limit = 1 / Math.max(1, far - 9 - far * 0.02), stand = clamp(Math.round(ground) - 1, t, H - 1);
     if (a >= b || t >= f) return 'all';
+    // With nothing but ground, what's lower in the picture is always nearer. So if nothing's in front of its feet, it's all in sight
+    if (plain) { let x = a; while (x < b && near[stand * W + x] <= limit) x++; if (x === b) return null; }
     let hidden = 0, all = 0;
     for (let y = t; y < f; y++) { const row = Math.min(y, stand) * W; for (let x = a; x < b; x++) { all++; if (near[row + x] > limit) hidden++; } }
     if (!hidden) return null;

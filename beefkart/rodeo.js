@@ -5,8 +5,8 @@
 //
 // COURSE is where it goes and how high. "build" makes everything along it, and "stage" is what
 // moves: dropped drinks, the cowboys who dropped them, and the bull.
-import { LETTERS, STEP, TRACKS, clamp, ink, newCanvas, randomFrom, rough, turnTo, AROUND } from './tracks.js?v=105';
-import { ball, block, builder, createView, facing, shades, skin, tube } from './world.js?v=105';
+import { LETTERS, STEP, TRACKS, clamp, ink, newCanvas, randomFrom, rough, turnTo, AROUND } from './tracks.js?v=106';
+import { ball, block, builder, createView, facing, shades, skin, tube } from './world.js?v=106';
 
 const TAU = Math.PI * 2;
 const HALF = 105, SIDE = 150;   // from the middle of the road to its edge, and to the wall or fence beyond
@@ -756,7 +756,7 @@ const RODEO = {
   hills: duskHills, clouds: duskClouds,
   furnish() {},
   build(t) { buildRodeo(t); t.stage = stageRodeo(t); },
-  ground: '#5c3c58', // what's under the horizon, past the end of everything
+  earth: '#5c3c58', // what's under the horizon, past the end of everything
   // Haze, and how far you can see, by where the camera is: outside, in the hall, or in the open air of the stands
   fogAt: (k) => {
     const { gate, stands } = course.at, inside = clamp((k - gate + 30) / 50, 0, 1), [a, b, t] = k < stands - 70 ? [HAZE.lot, HAZE.hall, inside] : [HAZE.hall, HAZE.stands, clamp((k - stands + 70) / 70, 0, 1)], mix = (u, v) => u + (v - u) * t;
