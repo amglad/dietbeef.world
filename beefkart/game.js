@@ -6,12 +6,12 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=101';
-import { createSound } from './sound.js?v=101';
-import { KEYPAD, join, newRoom } from './online.js?v=101';
-import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, paintPads, putBack, randomFrom, turnTo } from './tracks.js?v=101';
-import './rodeo.js?v=101'; // (adds its track to TRACKS)
-const VERSION = '?v=101'; // raise them all (here, the five lines above, sound.js, world.js, rodeo.js and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=102';
+import { createSound } from './sound.js?v=102';
+import { KEYPAD, join, newRoom } from './online.js?v=102';
+import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, paintPads, putBack, randomFrom, turnTo } from './tracks.js?v=102';
+import './rodeo.js?v=102'; // (adds its track to TRACKS)
+const VERSION = '?v=102'; // raise them all (here, the five lines above, sound.js, world.js, rodeo.js and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)

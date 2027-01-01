@@ -5,8 +5,8 @@
 //
 // COURSE is where it goes and how high. "build" makes everything along it, and "stage" is what
 // moves: dropped drinks, the cowboys who dropped them, and the bull.
-import { LETTERS, STEP, TRACKS, blend, clamp, ink, newCanvas, randomFrom, rough, turnTo, AROUND } from './tracks.js?v=101';
-import { ball, block, builder, createView, facing, shades, skin, tube } from './world.js?v=101';
+import { LETTERS, STEP, TRACKS, blend, clamp, ink, newCanvas, randomFrom, rough, turnTo, AROUND } from './tracks.js?v=102';
+import { ball, block, builder, createView, facing, shades, skin, tube } from './world.js?v=102';
 
 const TAU = Math.PI * 2;
 const HALF = 105, SIDE = 150;   // from the middle of the road to its edge, and to the wall or fence beyond
@@ -598,7 +598,7 @@ const stageRodeo = (t) => {
     for (const m of [-1, 1]) list.push(tube(to(4, m * 20), to(-18, m * 72, 28), 16, chaps, 13), tube(to(-18, m * 72, 28), to(-68, m * 82, 10), 13, chaps, 11), ball(to(-76, m * 84, 22), [22, 10, 10], skinOf('#5c3428'), yaw));
   };
 
-  const reset = () => { Object.assign(live, { rings: [], shake: 0, gate: 0, stomped: null, spot: null, guide: null, crowd: 0, out: 0, won: false }); };
+  const reset = () => { Object.assign(live, { rings: [], shake: 0, gate: 0, stomped: null, spot: null, guide: null, crowd: 0, swell: 0, out: 0, won: false }); };
   // A pair of hooves comes down: dust, a jolt, and anyone right under them is flattened
   const stomp = (land, api, strong = 1) => {
     const x = (land[0].x + land[1].x) / 2, y = (land[0].y + land[1].y) / 2, z = t.heightAt(x, y), { you, hear, field, spinOut, tough, bits } = api, far = Math.hypot(you.x - x, you.y - y);
@@ -619,13 +619,14 @@ const stageRodeo = (t) => {
     // The chute's gate swings open as the first one comes down to it
     if (leader.at > at.chute - 95) { if (!live.gate) hear('chute', point(at.chute), 1500); live.gate = Math.min(1, live.gate + dt * 1.7); }
     // Everyone's floodlights flash as they come into the arena
-    if (live.flash !== null) live.flash += dt; else if (going && you.at > at.chute - 6) { live.flash = 0; hear('roar', you, 5000); }
+    if (live.flash !== null) live.flash += dt; else if (going && you.at > at.chute - 6) { live.flash = 0; live.swell = 1; hear('lights', you, 5000); }
     // The crowd: you hear it out on the stands, it's all around you in the arena, and it goes wild at the end
-    live.crowd = !going || you.at < at.stands ? 0 : you.at < at.aisle ? 0.3 : live.spot ? 1 : 0.75;
-    const out = t.passes.filter((p) => you.at > p.at + 50).length; // (another cheer each time you make it out from under the bull)
-    if (going && out > live.out) hear('hooray', you, 5000);
-    live.out = out;
-    if (going && leader.at >= at.finish && !live.won) { live.won = true; if (you.at > at.aisle) hear('roar', you, 5000); }
+    // (It only ever swells and settles: as you come in, each time you make it out from under the bull, and at the finish)
+    const out = t.passes.filter((p) => you.at > p.at + 50).length;
+    if (out > live.out || (going && leader.at >= at.finish && !live.won)) live.swell = 1;
+    live.out = out; live.won = leader.at >= at.finish; live.swell = Math.max(0, live.swell - dt / 3);
+    const loud = (you.at < at.aisle ? 0.3 : live.spot ? 0.75 : 0.65) + 0.25 * soft(live.swell);
+    live.crowd = !going || you.at < at.stands ? 0 : live.crowd + (loud - live.crowd) * (1 - Math.exp(-dt * 2.5)); // (gently: a sudden swell sounds like a whoosh)
     // As first place leaves the ring for the second time, a spotlight finds whoever's in first place, and stays on them
     const first = field.reduce((a, b) => ((b.done ? 1e9 - b.done : b.at) > (a.done ? 1e9 - a.done : a.at) ? b : a));
     if (going && first.at > at.bull2 + 52) {
