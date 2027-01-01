@@ -5,17 +5,19 @@
 //
 // COURSE is where it goes and how high. "build" makes everything along it, and "stage" is what
 // moves: dropped drinks, the cowboys who dropped them, and the bull.
-import { LETTERS, STEP, TRACKS, clamp, ink, newCanvas, randomFrom, rough, turnTo, AROUND } from './tracks.js?v=110';
-import { ball, block, builder, createView, facing, shades, skin, tube } from './world.js?v=110';
+import { LETTERS, STEP, TRACKS, clamp, ink, newCanvas, randomFrom, rough, turnTo, AROUND } from './tracks.js?v=111';
+import { ball, block, builder, createView, facing, shades, skin, tube } from './world.js?v=111';
 
 const TAU = Math.PI * 2;
 const HALF = 105, SIDE = 150;   // from the middle of the road to its edge, and to the wall or fence beyond
 const PIT = { x: 5800, y: 4150, r: 430 };                  // where the bull is
 const RING = { x1: 4370, x2: 7330, y1: 2950, y2: 5230 };   // the arena, wall to wall
 const SHELL = { x1: 2560, x2: 8800, y1: 1130, y2: 6680, high: 900 }; // the stadium, from outside
+const PAD = 12;                 // how long the boost pads before the jumps are, in points
 const NOTCH = [5590, 6160];     // the gap in the south stands, where the chute is
 // Each corner or spot: x, y, how round the corner is (0 = straight on), and how high the road is there.
-// lip = the road ends in mid-air here, and goes on this much lower. name = for the rest of this file
+// lip = the road ends in mid-air here, and goes on this much lower. gap = and there's nothing but fans from
+// here to the next spot. name = for the rest of this file
 const COURSE = [
   [8800, 8500, 0, 0], [8250, 8500, 0, 0, { name: 'start' }], [7150, 8500, 0, 0, { name: 'truck1' }],
   [5300, 8500, 320, 0], [5300, 8180, 0, 0], [5300, 8000, 0, 62], [5300, 7900, 0, 62], [5300, 7720, 0, 0], [5300, 7400, 320, 0],
@@ -26,8 +28,8 @@ const COURSE = [
   [2560, 3500, 0, 170, { name: 'gate' }], [2990, 3500, 300, 170], [2990, 3030, 0, 170], [2990, 2600, 0, 70], [2990, 1900, 0, 70],
   [2990, 1500, 380, 80], [3520, 1500, 0, 90], [4060, 1500, 0, 205], [4400, 1500, 500, 210], [4900, 1720, 500, 214], [5200, 1720, 0, 214], [5680, 1720, 0, 336],
   [5900, 1720, 500, 340], [6400, 1500, 500, 344], [6680, 1500, 0, 346], [7200, 1500, 0, 470], [7900, 1500, 420, 470],
-  [7900, 2640, 0, 470, { name: 'stands' }], [7900, 2800, 0, 470], [7900, 3020, 0, 540], [7900, 3180, 0, 540], [7900, 3420, 0, 470], [7900, 3800, 0, 470], [7900, 4060, 0, 548], [7900, 4200, 0, 548, { lip: 78 }], [7900, 4900, 0, 470],
-  [7900, 5800, 700, 440], [7050, 5800, 0, 405], [6500, 5800, 0, 300], [6160, 5800, 0, 255, { name: 'aisle' }], [5800, 5800, 340, 212], [5800, 5450, 0, 165], [5800, 5250, 0, 92, { lip: 92, name: 'chute' }],
+  [7900, 2640, 0, 470, { name: 'stands' }], [7900, 2860, 0, 470], [7900, 3080, 0, 540, { lip: 70, gap: true }], [7900, 3420, 0, 470], [7900, 3900, 0, 470], [7900, 4140, 0, 545, { lip: 75, gap: true }], [7900, 4480, 0, 470], [7900, 4900, 0, 470],
+  [7900, 5800, 700, 440], [7120, 5800, 0, 420], [6900, 5800, 0, 455, { lip: 120, gap: true }], [6570, 5800, 0, 328], [6160, 5800, 0, 255, { name: 'aisle' }], [5800, 5800, 340, 212], [5800, 5450, 0, 165], [5800, 5250, 0, 92, { lip: 92, name: 'chute' }],
   // The arena: three times through the bull's ring, from three sides, like a star. Every way in is a sixth of the circle from the next
   [5800, 5130, 0, 0, { name: 'arena' }], [5800, 4150, 0, 0, { name: 'bull1' }], [5800, 3130, 330, 0], [6250, 3130, 0, 0], [6390, 3130, 0, 46], [6530, 3130, 0, 0], [7150, 3130, 330, 0],
   [7150, 3560, 0, 0], [7150, 3800, 0, 60], [7150, 3900, 0, 60, { lip: 60 }], [7150, 4929, 330, 0], [5800, 4150, 0, 0, { name: 'bull2' }],
@@ -52,13 +54,14 @@ const course = (() => {
     const N = Math.floor(far.at(-1) / STEP), points = [];
     for (let k = 0, j = 0; k < N; k++) { while (far[j + 1] < k * STEP) j++; const t = (k * STEP - far[j]) / (far[j + 1] - far[j]); points.push({ x: line[j][0] + (line[j + 1][0] - line[j][0]) * t, y: line[j][1] + (line[j + 1][1] - line[j][1]) * t }); }
     // How high each one is. Slopes start and end gently, except where the road just stops
-    const names = {}, raw = new Float32Array(N), lips = [];
+    const names = {}, raw = new Float32Array(N), lips = [], jumps = [];
     spots.forEach((s) => { s.at = Math.round(far[s.on] / STEP); if (s.name) names[s.name] = s.at; if (s.lip) lips.push(s.at); });
+    spots.forEach((s, n) => { if (s.gap) jumps.push({ lip: s.at, land: spots[n + 1].at }); });
     spots.forEach((s, n) => { const next = spots[n + 1]; if (next) for (let k = s.at; k < Math.min(N, next.at); k++) { const from = s.lip && k > s.at ? s.z - s.lip : s.z; raw[k] = from + (next.z - from) * (k - s.at) / (next.at - s.at); } else for (let k = s.at; k < N; k++) raw[k] = s.z; });
     points.forEach((p, k) => {
       let sum = 0, n = 0;
       for (let j = -5; j <= 5; j++) { const i = clamp(k + j, 0, N - 1); if (lips.some((l) => (k <= l) !== (i <= l))) continue; sum += raw[i]; n++; }
-      p.z = lips.includes(k) ? raw[k] : sum / n; p.lip = lips.includes(k);
+      p.z = lips.includes(k) ? raw[k] : sum / n; p.lip = lips.includes(k); p.lands = jumps.some((j) => j.land === k);
       const a = points[Math.max(0, k - 1)], b = points[Math.min(N - 1, k + 1)];
       p.angle = Math.atan2(b.y - a.y, b.x - a.x); p.half = HALF;
     });
@@ -66,10 +69,10 @@ const course = (() => {
     // The first point has to be the starting line. What's before it goes at the end, so counting back from
     // the start still works
     const lead = names.start, turned = (k) => k - lead;
-    made = { path: [...points.slice(lead), ...points.slice(0, lead)], at: Object.fromEntries(Object.entries(names).map(([k, v]) => [k, turned(v)])), end: N - lead - 1, lead };
+    made = { path: [...points.slice(lead), ...points.slice(0, lead)], at: Object.fromEntries(Object.entries(names).map(([k, v]) => [k, turned(v)])), jumps: jumps.map((j) => ({ lip: turned(j.lip), land: turned(j.land) })), end: N - lead - 1, lead };
     return made;
   };
-  return { path: () => lay().path.map((p) => ({ ...p })), get at() { return (made || lay()).at; }, get end() { return (made || lay()).end; }, get lead() { return (made || lay()).lead; } };
+  return { path: () => lay().path.map((p) => ({ ...p })), get at() { return (made || lay()).at; }, get jumps() { return (made || lay()).jumps; }, get end() { return (made || lay()).end; }, get lead() { return (made || lay()).lead; } };
 })();
 
 // ---- Pictures for the walls and floors ----
@@ -119,6 +122,9 @@ const paintAll = () => {
   art.tiles = skin(256, 256, (x, y) => (x % 64 < 1 || y % 64 < 1 ? grout : grit(tile[(x >> 6) + (y >> 6) & 1], x, y, 7)));
   const deck = inks('#7c8498', '#8c94a8', '#687084');
   art.deck = lane((x, y) => (y % 64 < 2 ? deck[2] : (x + y * 2) % 16 < 2 && (x >> 3) % 2 ? deck[1] : grit(deck, x, y, 9)), (x, y) => (y % 32 < 16 ? ink('#d83028') : ink('#f0e8e0')));
+  // Boost pads: chevrons running toward the jump (a few pictures of them, taking turns)
+  const glow = inks('#1c8848', '#48e080'), rim = [ink('#f8f0e8'), ink('#282430')];
+  art.pads = [0, 1, 2, 3].map((n) => skin(256, 128, (x, y) => { const d = Math.min(x, 255 - x); if (d < 10) return rim[y >> 4 & 1]; const v = (((y + Math.abs(x - 128) * 0.9 - n * 16) % 64) + 64) % 64; return v > 28 ? grit(deck, x, y, 9) : glow[v > 6 && v < 22 ? 1 : 0]; }));
   art.deckPlain = skin(64, 64, (x, y) => (y % 64 < 2 ? deck[2] : grit(deck, x, y, 9)));
   const dirt = inks('#b47c50', '#c89060', '#9c6840'), rut = ink('#8c5a38');
   const print = (x, y) => { const i = x % 64 - 32, j = y % 64 - 32, d = Math.hypot(i * 1.3, j); return d > 7 && d < 11 && j > -7 && rough(x >> 6, y >> 6, 0.7) > 0.45; }; // hoofprints
@@ -194,7 +200,7 @@ const buildRodeo = (t) => {
   // of them goes a picture (or nothing), its width stretched over "across" pixels
   const strip = (from, to, lines, skins) => {
     const cuts = [];
-    for (let k = from; k < to; k += 4) { cuts.push(k); for (let j = k; j < Math.min(k + 4, to); j++) if (point(j).lip) cuts.push(j, j + 1); }
+    for (let k = from; k < to; k += 4) { cuts.push(k); for (let j = k; j < Math.min(k + 4, to); j++) { if (point(j).lip) cuts.push(j, j + 1); if (point(j).lands) cuts.push(j); } }
     cuts.push(to);
     const list = [...new Set(cuts)].sort((a, b) => a - b), rib = (k) => { const p = point(k), s = Math.sin(p.angle), c = Math.cos(p.angle); return lines(p, k).map(([m, z]) => [p.x - s * m, p.y + c * m, z]); };
     let was = rib(from);
@@ -381,7 +387,19 @@ const buildRodeo = (t) => {
   { let k = at.stands; while (point(k).y < ay + RIM) k++; strip(at.stands, k, ({ z }) => [[-SIDE, z + 46], [-SIDE, z - 1]], [{ art: art.woodwall, across: [0, 46] }]); } // (and the wall along the road, up to there)
   w.quad([5500, ey, 40], [6260, ey, 40], [6260, 5960, 40], [5500, 5960, 40], art.concrete, [[0, 0], [760, 0], [760, 730], [0, 730]], { light: 5 });
   // The road along the walkway, and down the aisle to the chute
-  strip(at.stands, at.aisle, ({ z }) => [[-SIDE, z], [SIDE, z]], [road(art.deck)]);
+  // It stops three times, with a boost pad up to the edge, and you fly over a pit full of fans
+  t.jumps = t.course.jumps.map((j) => ({ ...j, pad: j.lip - PAD }));
+  const level = ({ z }) => [[-SIDE, z], [SIDE, z]], stops = [at.stands, ...t.jumps.flatMap((j) => [j.pad, j.land]), at.aisle];
+  for (let n = 0; n < stops.length; n += 2) strip(stops[n], stops[n + 1], level, [road(art.deck)]);
+  t.jumps.forEach(({ pad, lip, land }, n) => {
+    strip(pad, lip, level, [road(art.pads[0], { along: 128 / (PAD * STEP) })]);
+    const floor = point(land).z - 116, side = (k, m) => { const q = t.beside(k, m * SIDE); return [q.x, q.y]; }, rows = 6, long = land - lip;
+    w.wall(side(lip, 1), side(lip, -1), floor, point(lip).z, art.steel); // (the two ends, then the sides and the floor)
+    w.wall(side(land, -1), side(land, 1), point(land).z - 16, point(land).z, art.curb, { high: 31.9 });
+    w.wall(side(land, -1), side(land, 1), floor, point(land).z - 16, art.boards[(n * 2 + 1) % 4], { wide: 256, high: 63.9 });
+    strip(lip + 1, land, ({ z }) => [[1 - SIDE, z + 46], [1 - SIDE, z], [1 - SIDE, floor], [SIDE - 1, floor], [SIDE - 1, z], [SIDE - 1, z + 22]], [{ art: art.woodwall, across: [0, 46] }, { art: art.concrete, across: [0, 127] }, road(art.tread), { art: art.concrete, across: [127, 0] }, { art: art.steel, across: [22, 0] }]);
+    for (let j = 0; j < rows; j++) { const k = lip + long * (j + 0.6) / rows, [a, b] = [side(k, -0.985), side(k, 0.985)], z = floor + j % 2 * 7, u = j * 110 + n * 50; w.quad([...a, z + 98], [...b, z + 98], [...b, z], [...a, z], art.crowd[(j + n) % 3], [[u, 0], [u + 196, 0], [u + 196, 63.9], [u, 63.9]], { two: true, light: 7 }); }
+  });
   strip(at.aisle, at.chute, ({ z }) => [[-SIDE - 16, 0], [-SIDE - 16, z + 56], [-SIDE, z + 56], [-SIDE, z], [SIDE, z], [SIDE, z + 56], [SIDE + 16, z + 56], [SIDE + 16, 0]],
     [{ art: art.concrete, across: [255, 0] }, { art: art.curbTop, across: [15, 0] }, { art: art.woodwall, across: [0, 56] }, road(art.planks), { art: art.woodwall, across: [56, 0] }, { art: art.curbTop, across: [0, 15] }, { art: art.concrete, across: [0, 255] }]);
   { const p = point(at.chute); w.wall([p.x + SIDE + 16, p.y], [p.x - SIDE - 16, p.y], 0, p.z, art.woodwall, { high: 64 });
@@ -434,6 +452,7 @@ const buildRodeo = (t) => {
   t.crowds = t.scene.kinds.filter((k) => art.crowd.includes(k.art)).map((k) => ({ kind: k, n: art.crowd.indexOf(k.art) }));
   t.crowds.forEach((c) => { c.light = Number(Object.entries(c.kind.art.lit).find(([, v]) => v === c.kind.levels)[0]); });
   t.cheers = Object.fromEntries([...new Set(t.crowds.map((c) => c.light))].map((l) => [l, art.crowd.map((a) => a.lit[l])]));
+  t.chase = t.scene.kinds.filter((k) => k.art === art.pads[0]); t.chevrons = art.pads.map((a) => a.levels);
   t.view = createView();
 };
 
@@ -479,7 +498,7 @@ const stageRodeo = (t) => {
   const ORDER = ['can', 'beer', 'can', 'can', 'bottle', 'can', 'beer', 'can', 'soda', 'can', 'bottle', 'can', 'beer'];
   // When each one is dropped, by whom, worked out ahead for a whole race. They all roll equally fast, so two that come down level
   // with each other stay side by side: nobody drops one unless there's this much hall (in points) in front of it and behind it
-  const APART = 50;
+  const APART = 105, BY = 92, NEARBY = 75; // BY = how far to the side they keep, passing a cowboy on the other side, from this far away (in points)
   const drops = () => {
     const list = [], last = WALKERS.map((_, w) => -75 + w * 2.3);
     for (let then = -70; then < 1200; then += 0.25) WALKERS.forEach((o, w) => {
@@ -487,7 +506,7 @@ const stageRodeo = (t) => {
       const hand = stroll(o, w, then), line = hand.k + then * CUPS.speed / STEP;
       for (let k = list.length - 1; k >= 0 && list[k].then > then - 60; k--) if (Math.abs(list[k].line - line) < APART) return;
       last[w] = then;
-      const n = list.length; list.push({ then, line, hand, n, kind: ORDER[n % ORDER.length], lane: [-62, 40, -8, 72, -36, 12][n % 6] });
+      const n = list.length; list.push({ then, line, hand, n, kind: ORDER[n % ORDER.length], lane: [-74, 56, -30, 80, -58, 34][n % 6] });
     });
     return list;
   };
@@ -498,7 +517,10 @@ const stageRodeo = (t) => {
       if (then > time) break;
       const age = time - then, k = line - time * CUPS.speed / STEP, { r, wide } = DRINKS[kind];
       if (k < CUPS.to) continue;
-      const m = lerp(hand.m, lane, soft(age / 3)) + Math.sin(age * 0.9) * 14, p = where(k, m), fell = age < 0.5 ? 130 * (1 - (age / 0.5) ** 2) : Math.abs(Math.sin((age - 0.5) * 3)) * (6 + 26 * Math.exp(-(age - 0.5) * 2));
+      // It rolls wide of any cowboy in the way, so there's always room for a kart between the two of them, or past one
+      let to = lane + Math.sin(age * 0.9) * 10;
+      WALKERS.forEach((o, w) => { const by = soft(1.4 * (1 - Math.abs(stroll(o, w, time).body - k) / NEARBY)); to = lerp(to, -Math.sign(o.m) * BY, by); });
+      const m = lerp(hand.m, to, soft(age / 2.2)), p = where(k, m), fell = age < 0.5 ? 130 * (1 - (age / 0.5) ** 2) : Math.abs(Math.sin((age - 0.5) * 3)) * (6 + 26 * Math.exp(-(age - 0.5) * 2));
       live.cups.push({ ...p, at: k, m, r, wide, kind, turn: -age * CUPS.speed / r, hop: fell, n, small: Math.min(1, (k - CUPS.to) / 6), vx: -Math.cos(p.angle) * CUPS.speed, vy: -Math.sin(p.angle) * CUPS.speed });
     }
   };
@@ -514,16 +536,16 @@ const stageRodeo = (t) => {
     }
   };
 
-  // Cowboys on the way back to their seats, walking down the hall. Their boots are what you see most of
+  // Cowboys on the way back to their seats, walking up and down the hall (they never leave it), each along one wall. Their boots are what you see most of
   const STRIDE = 150, PACE = 1.05; // how far a step goes, and how long it takes
-  const WALKERS = [{ from: at.gate + 190, to: at.gate + 330, m: 52, shirt: '#38508c', hat: '#d8b070', pants: '#4868a0', boots: '#8c4c2c' }, { from: at.gate + 470, to: at.gate + 640, m: -48, shirt: '#b03038', hat: '#383040', pants: '#54445c', boots: '#a87838' }, { from: at.gate + 760, to: at.gate + 900, m: 44, shirt: '#d8a030', hat: '#f0e8e0', pants: '#3c5480', boots: '#6c3440' }, { from: at.gate + 1010, to: at.gate + 1130, m: -40, shirt: '#38904c', hat: '#8c5838', pants: '#5c5468', boots: '#c08848' }];
+  const WALKERS = [{ from: at.gate + 170, to: at.gate + 300, m: 76, shirt: '#38508c', hat: '#d8b070', pants: '#4868a0', boots: '#8c4c2c' }, { from: at.gate + 400, to: at.gate + 540, m: -76, shirt: '#b03038', hat: '#383040', pants: '#54445c', boots: '#a87838' }, { from: at.gate + 630, to: at.gate + 750, m: 76, shirt: '#d8a030', hat: '#f0e8e0', pants: '#3c5480', boots: '#6c3440' }, { from: at.stands - 165, to: at.stands - 55, m: -76, shirt: '#38904c', hat: '#8c5838', pants: '#5c5468', boots: '#c08848' }];
   const PAUSE = 3; // (steps' worth of turning around at each end, on the spot: feet, body and all)
   // Where one is at some moment: how far along the hall, which way around (0 = down the road, 1 = turned back, 2 = and around again)
   const stroll = (o, n, time) => {
     const steps = Math.floor((o.to - o.from) * STEP / STRIDE), lap = steps + PAUSE, t2 = (time + 60 + n * 5.3) / PACE, c = ((t2 % (lap * 2)) + lap * 2) % (lap * 2), back = c >= lap, q = back ? c - lap : c;
     const turned = (back ? 1 : 0) + soft((q - steps - 1) / (PAUSE - 1)), spotAt = (s) => { const r = ((s % (lap * 2)) + lap * 2) % (lap * 2), b = r >= lap, v = Math.min(b ? r - lap : r, steps); return b ? o.to - v * STRIDE / STEP : o.from + v * STRIDE / STEP; };
-    const yaw = turned * Math.PI, step = Math.floor(t2);
-    return { t2, turned, yaw, spotAt, k: (spotAt(step) + spotAt(step + 1)) / 2, m: o.m + Math.cos(yaw) * 38 };
+    const yaw = turned * Math.PI, step = Math.floor(t2), mid = (s) => (spotAt(s) + spotAt(s + 1)) / 2;
+    return { body: lerp(mid(step - 1), mid(step), t2 - step), t2, turned, yaw, spotAt, k: (spotAt(step) + spotAt(step + 1)) / 2, m: o.m + Math.cos(yaw) * 38 };
   };
   const walk = (time) => {
     live.folk = WALKERS.map((o, n) => {
@@ -618,6 +640,7 @@ const stageRodeo = (t) => {
     // (It only ever swells and settles: as you come in, each time you make it out from under the bull, and at the finish)
     const out = t.passes.filter((p) => you.at > p.at + 50).length;
     if (out > live.out || (going && leader.at >= at.finish && !live.won)) live.swell = 1;
+    if (you.up > 15 && t.jumps.some((j) => you.at > j.lip && you.at < j.land)) live.swell = Math.max(live.swell, 0.9); // (and they love a jump)
     live.out = out; live.won = leader.at >= at.finish; live.swell = Math.max(0, live.swell - dt / 3);
     // Coming out of the hall, everyone's on their feet for you, and there are fireworks past the stadium. (It starts
     // a moment before the way out, so you hear them from inside. hail = how long ago that was)
@@ -732,7 +755,7 @@ const stageRodeo = (t) => {
     for (const c of live.cups) list.push([c.x, c.y, 30, 0.8]);
     return list;
   };
-  const cheer = (time, calm) => { const n = calm ? 0 : Math.floor(time * (live.spot ? 5 : 2.6)); for (const c of t.crowds) { const levels = t.cheers[c.light][(c.n + n) % 3]; if (levels) c.kind.levels = levels; } };
+  const cheer = (time, calm) => { const n = calm ? 0 : Math.floor(time * (live.spot ? 5 : 2.6)); for (const c of t.crowds) { const levels = t.cheers[c.light][(c.n + n) % 3]; if (levels) c.kind.levels = levels; } for (const k of t.chase) k.levels = t.chevrons[calm ? 0 : Math.floor(time * 12) % 4]; };
   return { live, step, steer, models, shadows, cheer, reset, RINGS };
 };
 
@@ -760,7 +783,7 @@ const duskClouds = () => {
 
 const HAZE = { lot: { color: [200, 104, 112], from: 2600, to: 7000, most: 0.6 }, hall: { color: [40, 24, 36], from: 700, to: 2400, most: 0.8 }, stands: { color: [104, 60, 88], from: 2000, to: 5200, most: 0.5 } };
 const RODEO = {
-  id: 'rodeo', finale: 'arena', times: 'rodeo-2', name: 'RIBEYE RODEO', road: HALF, unit: 4.5, rough: 0.62, course, verge: SIDE - HALF, skip: 0.03, still: true,
+  id: 'rodeo', finale: 'arena', times: 'rodeo-3', name: 'RIBEYE RODEO', road: HALF, unit: 4.5, rough: 0.62, course, verge: SIDE - HALF, skip: 0.03, still: true,
   get boxRows() { return [180, 593, 1032, 1548, 2167, 2683, 3173].map((k) => k / (course.end + course.lead + 1)); }, // (and a big circle of them in the bull's ring)
   dust: ['#c89060', '#e0b080', '#a06c44'], clods: ['#8c7468', '#a08878', '#6c5850'],
   sky: ['#382050', '#482858', '#5c3060', '#743868', '#90446c', '#ac5070', '#c86470', '#e07c6c', '#f0986c', '#f8b878'],
