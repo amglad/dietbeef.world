@@ -5,8 +5,8 @@
 //
 // COURSE is where it goes and how high. "build" makes everything along it, and "stage" is what
 // moves: dropped drinks, the cowboys who dropped them, and the bull.
-import { LETTERS, STEP, TRACKS, clamp, ink, newCanvas, randomFrom, rough, turnTo, AROUND } from './tracks.js?v=111';
-import { ball, block, builder, createView, facing, shades, skin, tube } from './world.js?v=111';
+import { LETTERS, STEP, TRACKS, clamp, ink, newCanvas, randomFrom, rough, turnTo, AROUND } from './tracks.js?v=112';
+import { ball, block, builder, createView, facing, shades, skin, tube } from './world.js?v=112';
 
 const TAU = Math.PI * 2;
 const HALF = 105, SIDE = 150;   // from the middle of the road to its edge, and to the wall or fence beyond
@@ -28,8 +28,8 @@ const COURSE = [
   [2560, 3500, 0, 170, { name: 'gate' }], [2990, 3500, 300, 170], [2990, 3030, 0, 170], [2990, 2600, 0, 70], [2990, 1900, 0, 70],
   [2990, 1500, 380, 80], [3520, 1500, 0, 90], [4060, 1500, 0, 205], [4400, 1500, 500, 210], [4900, 1720, 500, 214], [5200, 1720, 0, 214], [5680, 1720, 0, 336],
   [5900, 1720, 500, 340], [6400, 1500, 500, 344], [6680, 1500, 0, 346], [7200, 1500, 0, 470], [7900, 1500, 420, 470],
-  [7900, 2640, 0, 470, { name: 'stands' }], [7900, 2860, 0, 470], [7900, 3080, 0, 540, { lip: 70, gap: true }], [7900, 3420, 0, 470], [7900, 3900, 0, 470], [7900, 4140, 0, 545, { lip: 75, gap: true }], [7900, 4480, 0, 470], [7900, 4900, 0, 470],
-  [7900, 5800, 700, 440], [7120, 5800, 0, 420], [6900, 5800, 0, 455, { lip: 120, gap: true }], [6570, 5800, 0, 328], [6160, 5800, 0, 255, { name: 'aisle' }], [5800, 5800, 340, 212], [5800, 5450, 0, 165], [5800, 5250, 0, 92, { lip: 92, name: 'chute' }],
+  [7900, 2640, 0, 470, { name: 'stands' }], [7900, 2860, 0, 470], [7900, 3080, 0, 540, { lip: 70, gap: true }], [7900, 3420, 0, 470], [7900, 4490, 0, 470], [7900, 4726, 0, 545, { lip: 75, gap: true }], [7900, 5066, 0, 470],
+  [7900, 5800, 700, 440], [7190, 5800, 0, 425], [7036, 5800, 0, 462, { lip: 120, gap: true }], [6700, 5800, 0, 336], [6160, 5800, 0, 255, { name: 'aisle' }], [5800, 5800, 340, 212], [5800, 5450, 0, 165], [5800, 5250, 0, 92, { lip: 92, name: 'chute' }],
   // The arena: three times through the bull's ring, from three sides, like a star. Every way in is a sixth of the circle from the next
   [5800, 5130, 0, 0, { name: 'arena' }], [5800, 4150, 0, 0, { name: 'bull1' }], [5800, 3130, 330, 0], [6250, 3130, 0, 0], [6390, 3130, 0, 46], [6530, 3130, 0, 0], [7150, 3130, 330, 0],
   [7150, 3560, 0, 0], [7150, 3800, 0, 60], [7150, 3900, 0, 60, { lip: 60 }], [7150, 4929, 330, 0], [5800, 4150, 0, 0, { name: 'bull2' }],
@@ -498,7 +498,10 @@ const stageRodeo = (t) => {
   const ORDER = ['can', 'beer', 'can', 'can', 'bottle', 'can', 'beer', 'can', 'soda', 'can', 'bottle', 'can', 'beer'];
   // When each one is dropped, by whom, worked out ahead for a whole race. They all roll equally fast, so two that come down level
   // with each other stay side by side: nobody drops one unless there's this much hall (in points) in front of it and behind it
-  const APART = 105, BY = 92, NEARBY = 75; // BY = how far to the side they keep, passing a cowboy on the other side, from this far away (in points)
+  const APART = 105;
+  // Each one rolls dead straight, along one of these lines (by who dropped it): wherever it meets the other cowboys on
+  // its way, there's room for a kart beside it. (Those from further up have more of them to pass, so they keep to the middle)
+  const LANES = [[-88, 62, -30, 20], [-92, 6, -50, -14], [14, -14, 2], [-12, 12, 0]], TOSS = 0.7; // TOSS = seconds in the air, on the way from the hand to there
   const drops = () => {
     const list = [], last = WALKERS.map((_, w) => -75 + w * 2.3);
     for (let then = -70; then < 1200; then += 0.25) WALKERS.forEach((o, w) => {
@@ -506,7 +509,7 @@ const stageRodeo = (t) => {
       const hand = stroll(o, w, then), line = hand.k + then * CUPS.speed / STEP;
       for (let k = list.length - 1; k >= 0 && list[k].then > then - 60; k--) if (Math.abs(list[k].line - line) < APART) return;
       last[w] = then;
-      const n = list.length; list.push({ then, line, hand, n, kind: ORDER[n % ORDER.length], lane: [-74, 56, -30, 80, -58, 34][n % 6] });
+      const n = list.length; list.push({ then, line, hand, n, kind: ORDER[n % ORDER.length], lane: LANES[w][Math.round(then * 4) % LANES[w].length] });
     });
     return list;
   };
@@ -517,10 +520,7 @@ const stageRodeo = (t) => {
       if (then > time) break;
       const age = time - then, k = line - time * CUPS.speed / STEP, { r, wide } = DRINKS[kind];
       if (k < CUPS.to) continue;
-      // It rolls wide of any cowboy in the way, so there's always room for a kart between the two of them, or past one
-      let to = lane + Math.sin(age * 0.9) * 10;
-      WALKERS.forEach((o, w) => { const by = soft(1.4 * (1 - Math.abs(stroll(o, w, time).body - k) / NEARBY)); to = lerp(to, -Math.sign(o.m) * BY, by); });
-      const m = lerp(hand.m, to, soft(age / 2.2)), p = where(k, m), fell = age < 0.5 ? 130 * (1 - (age / 0.5) ** 2) : Math.abs(Math.sin((age - 0.5) * 3)) * (6 + 26 * Math.exp(-(age - 0.5) * 2));
+      const m = lerp(hand.m, lane, Math.min(1, age / TOSS)), p = where(k, m), fell = age < TOSS ? 130 * (1 - (age / TOSS) ** 2) : Math.abs(Math.sin((age - TOSS) * 3)) * (6 + 26 * Math.exp(-(age - TOSS) * 2));
       live.cups.push({ ...p, at: k, m, r, wide, kind, turn: -age * CUPS.speed / r, hop: fell, n, small: Math.min(1, (k - CUPS.to) / 6), vx: -Math.cos(p.angle) * CUPS.speed, vy: -Math.sin(p.angle) * CUPS.speed });
     }
   };
@@ -538,14 +538,14 @@ const stageRodeo = (t) => {
 
   // Cowboys on the way back to their seats, walking up and down the hall (they never leave it), each along one wall. Their boots are what you see most of
   const STRIDE = 150, PACE = 1.05; // how far a step goes, and how long it takes
-  const WALKERS = [{ from: at.gate + 170, to: at.gate + 300, m: 76, shirt: '#38508c', hat: '#d8b070', pants: '#4868a0', boots: '#8c4c2c' }, { from: at.gate + 400, to: at.gate + 540, m: -76, shirt: '#b03038', hat: '#383040', pants: '#54445c', boots: '#a87838' }, { from: at.gate + 630, to: at.gate + 750, m: 76, shirt: '#d8a030', hat: '#f0e8e0', pants: '#3c5480', boots: '#6c3440' }, { from: at.stands - 165, to: at.stands - 55, m: -76, shirt: '#38904c', hat: '#8c5838', pants: '#5c5468', boots: '#c08848' }];
+  const WALKERS = [{ from: at.gate + 170, to: at.gate + 300, m: 94, shirt: '#38508c', hat: '#d8b070', pants: '#4868a0', boots: '#8c4c2c' }, { from: at.gate + 400, to: at.gate + 540, m: -94, shirt: '#b03038', hat: '#383040', pants: '#54445c', boots: '#a87838' }, { from: at.gate + 630, to: at.gate + 750, m: 94, shirt: '#d8a030', hat: '#f0e8e0', pants: '#3c5480', boots: '#6c3440' }, { from: at.stands - 165, to: at.stands - 55, m: -94, shirt: '#38904c', hat: '#8c5838', pants: '#5c5468', boots: '#c08848' }];
   const PAUSE = 3; // (steps' worth of turning around at each end, on the spot: feet, body and all)
   // Where one is at some moment: how far along the hall, which way around (0 = down the road, 1 = turned back, 2 = and around again)
   const stroll = (o, n, time) => {
     const steps = Math.floor((o.to - o.from) * STEP / STRIDE), lap = steps + PAUSE, t2 = (time + 60 + n * 5.3) / PACE, c = ((t2 % (lap * 2)) + lap * 2) % (lap * 2), back = c >= lap, q = back ? c - lap : c;
     const turned = (back ? 1 : 0) + soft((q - steps - 1) / (PAUSE - 1)), spotAt = (s) => { const r = ((s % (lap * 2)) + lap * 2) % (lap * 2), b = r >= lap, v = Math.min(b ? r - lap : r, steps); return b ? o.to - v * STRIDE / STEP : o.from + v * STRIDE / STEP; };
-    const yaw = turned * Math.PI, step = Math.floor(t2), mid = (s) => (spotAt(s) + spotAt(s + 1)) / 2;
-    return { body: lerp(mid(step - 1), mid(step), t2 - step), t2, turned, yaw, spotAt, k: (spotAt(step) + spotAt(step + 1)) / 2, m: o.m + Math.cos(yaw) * 38 };
+    const yaw = turned * Math.PI, step = Math.floor(t2);
+    return { t2, turned, yaw, spotAt, k: (spotAt(step) + spotAt(step + 1)) / 2, m: o.m + Math.cos(yaw) * 38 };
   };
   const walk = (time) => {
     live.folk = WALKERS.map((o, n) => {
@@ -783,7 +783,7 @@ const duskClouds = () => {
 
 const HAZE = { lot: { color: [200, 104, 112], from: 2600, to: 7000, most: 0.6 }, hall: { color: [40, 24, 36], from: 700, to: 2400, most: 0.8 }, stands: { color: [104, 60, 88], from: 2000, to: 5200, most: 0.5 } };
 const RODEO = {
-  id: 'rodeo', finale: 'arena', times: 'rodeo-3', name: 'RIBEYE RODEO', road: HALF, unit: 4.5, rough: 0.62, course, verge: SIDE - HALF, skip: 0.03, still: true,
+  id: 'rodeo', finale: 'arena', times: 'rodeo-4', name: 'RIBEYE RODEO', road: HALF, unit: 4.5, rough: 0.62, course, verge: SIDE - HALF, skip: 0.03, still: true,
   get boxRows() { return [180, 593, 1032, 1548, 2167, 2683, 3173].map((k) => k / (course.end + course.lead + 1)); }, // (and a big circle of them in the bull's ring)
   dust: ['#c89060', '#e0b080', '#a06c44'], clods: ['#8c7468', '#a08878', '#6c5850'],
   sky: ['#382050', '#482858', '#5c3060', '#743868', '#90446c', '#ac5070', '#c86470', '#e07c6c', '#f0986c', '#f8b878'],
