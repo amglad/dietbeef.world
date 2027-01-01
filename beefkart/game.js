@@ -7,13 +7,13 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=117';
-import { createSound } from './sound.js?v=117';
-import { KEYPAD, join, newRoom } from './online.js?v=117';
-import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, paintPads, putBack, randomFrom, turnTo } from './tracks.js?v=117';
-import { drape } from './world.js?v=117';
-import { FIREWORKS, FUSE } from './rodeo.js?v=117'; // (and it adds its track to TRACKS)
-const VERSION = '?v=117'; // raise them all (here, the six lines above, sound.js, world.js, rodeo.js and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=118';
+import { createSound } from './sound.js?v=118';
+import { KEYPAD, join, newRoom } from './online.js?v=118';
+import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, paintPads, putBack, randomFrom, turnTo } from './tracks.js?v=118';
+import { drape } from './world.js?v=118';
+import { FIREWORKS, FUSE } from './rodeo.js?v=118'; // (and it adds its track to TRACKS)
+const VERSION = '?v=118'; // raise them all (here, the six lines above, sound.js, world.js, rodeo.js and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -3398,9 +3398,9 @@ export const mount = async (section) => {
       const left = x + 3 + (k % 2) * (w + 4), top = y + 3 + (k >> 1) * (h + 16), words = lettering(TRACKS[n].name, PLAIN, 1);
       drawPeek(n, left, top, w, h); pen.drawImage(words, Math.round(left + (w - words.width) / 2), top + h + 3);
     });
-    const middle = Math.round((y + deep + end) / 2), side = high ? Math.round(W / 2) - 104 : x + wide + 8, line = high ? middle - 16 : y + 1;
+    const middle = Math.round((y + deep + end) / 2), side = high ? Math.round(W / 2) - 100 : x + wide + 8, line = high ? middle - 16 : y + 1;
     drawSprite(art, 0, side + 17, line + 32, 0.5);
-    [name, c.name, c.cut].forEach((words, k) => pen.drawImage(lettering(words, k ? '#f8f8f8' : '#f8d838', 1), side + 36, line + k * 11));
+    [name, c.name].forEach((words, k) => pen.drawImage(lettering(words, k ? '#f8f8f8' : '#f8d838', 1), side + 36, line + 6 + k * 12));
     const mid = high ? Math.round(W / 2) + 52 : side + 46, foot = high ? middle + 15 : y + deep - 31;
     drawShadow(mid, foot - 2, 24 * me.size);
     drawKart(me.file, KARTS[picks.kart].file, spin % 32, mid, foot, 1);
@@ -3415,7 +3415,7 @@ export const mount = async (section) => {
     pen.drawImage(previews, 0, picks.track * PH, PW, PH, x, y, PW, PH);
     write(name, x + PW / 2, y + PH + 9, { color: '#f8d838' });
     const trial = type() === 'trial', c = CLASSES[trial ? 2 : picks.level];
-    write(trial ? `${c.name} - ${LAPS} ${TRACKS[picks.track].course ? 'LEGS' : 'LAPS'}` : `${c.name} - ${c.cut}`, x + PW / 2, y + PH + 21);
+    write(trial ? `${c.name} - ${LAPS} ${TRACKS[picks.track].course ? 'LEGS' : 'LAPS'}` : c.name, x + PW / 2, y + PH + 21);
     // You, and the ghost if there is one
     const mid = high ? middle : middle + 6 + PW / 2, foot = high ? Math.round((y + PH + 36 + room) / 2) + 24 : y + PH - 2, me = RACERS[picks.cow], mine = KARTS[picks.kart];
     drawShadow(mid - (ghost ? 34 : 0), foot - 2, 24 * me.size);
