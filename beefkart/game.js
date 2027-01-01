@@ -6,12 +6,12 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=102';
-import { createSound } from './sound.js?v=102';
-import { KEYPAD, join, newRoom } from './online.js?v=102';
-import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, paintPads, putBack, randomFrom, turnTo } from './tracks.js?v=102';
-import './rodeo.js?v=102'; // (adds its track to TRACKS)
-const VERSION = '?v=102'; // raise them all (here, the five lines above, sound.js, world.js, rodeo.js and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=103';
+import { createSound } from './sound.js?v=103';
+import { KEYPAD, join, newRoom } from './online.js?v=103';
+import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, paintPads, putBack, randomFrom, turnTo } from './tracks.js?v=103';
+import './rodeo.js?v=103'; // (adds its track to TRACKS)
+const VERSION = '?v=103'; // raise them all (here, the five lines above, sound.js, world.js, rodeo.js and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -488,6 +488,7 @@ export const mount = async (section) => {
     for (const u of track.saucers || []) { const { vol, pan } = from(u, 520), now = beaming(u); sound.hold(`beam ${u.side}`, now === 2 ? 0.22 * vol : 0, 1.25, pan); }
     const wild = (kind, reach) => Math.max(0, ...flying.filter((f) => f.kind === kind && !f.done).map((f) => from(f, reach).vol));
     sound.hold('hooves', Math.max(0.6 * loudest((k) => k.herd > 0), 0.75 * wild('bull', 700)));
+    if (track.place) sound.place(track.place(you.at));
     sound.hold('crowd', track.stage ? 0.85 * track.stage.live.crowd * (mode === 'finish' ? 0.6 : 1) : 0);
     sound.hold('buzz', 0.4 * wild('drone', 600));
     sound.ring(0.8 * loudest((k) => k.bell > 0 && k !== you));

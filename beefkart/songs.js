@@ -22,6 +22,9 @@
 //   bass already has the root.
 // layer: the part only plays when the game asks for at least that much. The menus add one
 //   on every screen, and the winning and losing songs grow with how well or badly it went.
+// places: the same song, played differently in each part of a track. as: other instruments (and how
+//   much louder, and how many half steps up; null = silent). hits: other drums. tone: everything above
+//   this pitch is duller. room: how much you hear the walls. echo: more or less of it than usual. vol.
 
 export const SONGS = {
   // The home screen: an easygoing shuffle for a brass section
@@ -195,10 +198,14 @@ export const SONGS = {
   // Ribeye Rodeo: a showdown in the parking lot. A lone whistle over a galloping band and a
   // twangy guitar. When the stadium opens up, so does the harmony: whole worlds apart (F to Db), and back
   rodeo: {
-    bpm: 126, key: 2, gain: 1.02, order: ['I', 'A', 'A2', 'B', 'C', 'A2', 'D', 'B2'], loop: 1,
+    bpm: 126, key: 2, gain: 1.02, order: ['I', 'A', 'A2', 'B', 'A2', 'D', 'B2'], loop: 1,
     parts: {
-      lead: { on: 'whistle', vol: 0.62, echo: 0.45 }, sing: { on: 'ooh', vol: 0.3, pan: -0.2, play: 'copy', echo: 0.35 }, guitar: { on: 'twang', vol: 0.62, pan: 0.3, echo: 0.3 }, horns: { on: 'brass', vol: 0.46, pan: -0.15, echo: 0.25 }, low: { on: 'trombone', vol: 0.34, pan: -0.4, play: 'harmony' }, harp: { on: 'harmonica', vol: 0.5, pan: -0.2, echo: 0.35 },
+      lead: { on: 'whistle', vol: 0.62, echo: 0.45 }, sing: { on: 'ooh', vol: 0.3, pan: -0.2, play: 'copy', echo: 0.35 }, guitar: { on: 'twang', vol: 0.62, pan: 0.3, echo: 0.3 }, horns: { on: 'brass', vol: 0.46, pan: -0.15, echo: 0.25 }, low: { on: 'trombone', vol: 0.34, pan: -0.4, play: 'harmony' },
       pad: { on: 'strings', vol: 0.3, pan: -0.3, play: 'chord', voices: 3 }, strum: { on: 'uke', vol: 0.42, pan: 0.45, play: 'chord', voices: 3 }, bass: { on: 'finger', vol: 0.56, play: 'bass' }, drums: { vol: 0.5, play: 'drums' },
+    },
+    places: { // the cowboy band out in the parking lot, the ballpark's organ down a concrete hall, and a marching band up in the stands
+      hall: { as: { lead: ['organ', 1.15], horns: ['organ', 1.35], low: ['organ', 1], guitar: ['marimba', 1.5], strum: null, bass: ['upright', 1] }, hits: { g: 'c' }, tone: 5500, room: 0.5, echo: 1.3, vol: 1 },
+      stands: { as: { lead: ['brass', 0.75], sing: ['choir', 1.5, -12], bass: ['tuba', 1.3] }, hits: { z: 's' }, tone: 18000, room: 0.12, echo: 1.6, vol: 1 },
     },
     patterns: { bass: 'R..R8.R.R..R5.l.', strum: 'x.xxx.xxx.xxx.xx', drums: { k: 'x.....x.x.......', g: '....x.......x...', z: 'o.oo..oo..oo..oo', w: '..............o.' } },
     I: { louder: 1.45, chords: 'Dm | Dm | Bb | A7', lead: '', strum: '................',
@@ -212,10 +219,7 @@ export const SONGS = {
     B: { louder: 1.3, chords: 'F | Db | Bbm7 | C | F | Db | Eb | A7', low: 'horns', pad: 'x---------------', bass: 'R.R.R.8.R.R.5.l.', drums: { k: 'x...x...x...x...', g: '....x.......x...', h: 'x.x.x.x.x.x.x.x.', x: 'x...............|................|................|................' },
       horns: 'C5/4 F5/4 A5/8 | Ab5/12 F5/4 | Db5/4 F5/4 Bb5/8 | G5/12 -/4 | C5/4 F5/4 C6/8 | Ab5/12 F5/4 | G5/4 Bb5/4 Eb6/8 | C#6/12 -/4',
       guitar: '-/12 C4/2 A3/2 | -/8 Ab4/2 F4/2 Db4/4 | -/16 | -/4 E4/2 G4/2 C5/4 G4/4 | -/12 C4/2 A3/2 | -/8 Ab4/2 F4/2 Db4/4 | -/16 | -/4 E4/2 G4/2 C#5/2 G4/2 A4/4' },
-    C: { louder: 1.75, chords: 'Gm | Gm | Dm | Dm | Bb | C | Dm | A7', bass: 'R.....R.8.....l.', strum: '....x.......x...', drums: { k: 'x.....x.........', r: '....x.......x...', z: 'o.oo..oo..oo..oo' }, // just the gang at the fence, passing a tune around
-      harp: 'D5/2 F5/2 G5/8 F5/4 | D5/12 -/4 | -/16 | -/16 | D5/2 F5/2 Bb5/8 A5/4 | G5/12 -/4 | -/16 | -/16',
-      guitar: '-/16 | -/16 | A4/2 C5/2 D5/8 C5/4 | A4/12 -/4 | -/16 | -/8 E4/4 G4/4 | F4/2 D4/1 D4/1 F4/2 G4/2 A4/8 | E4/4 G4/4 C#5/8' },
-    D: { louder: 1.2, chords: 'Bbmaj7 | F/A | Gm7 | Ebmaj7 | Bbmaj7 | F/A | E7 | A7', pad: 'x---------------', bass: 'R.......R.......', strum: '................', drums: { k: 'x.......x.......', r: '........x.......', z: '..............oo' }, // wide open country
+    D: { louder: 1.2, chords: 'Bbmaj7 | F/A | Gm7 | Ebmaj7 | Bbmaj7 | F/A | E7 | A7', pad: 'x---------------', bass: 'R.....R.8.....5.', drums: { k: 'x.....x.x.......', g: '........x.......', z: 'o.oo..oo..oo..oo' }, // wide open country
       lead: 'D5/8 F5/8 | C6/16 | Bb5/8 A5/4 F5/4 | G5/16 | D5/8 F5/8 | C6/12 D6/4 | B5/8 G#5/8 | A5/12 -/4',
       guitar: '-/16 | -/4 F4/2 A4/2 C5/8 | -/16 | -/4 G4/2 Bb4/2 D5/8 | -/16 | -/4 F4/2 A4/2 C5/8 | -/16 | A3/2 C#4/2 E4/2 G4/2 A4/8' },
     B2: { louder: 1.3, chords: 'F | Db | Bbm7 | C | F | Db | Eb | A7', low: 'horns', pad: 'x---------------', bass: 'R.R.R.8.R.R.5.l.', drums: { k: 'x...x...x...x...', g: '....x.......x...', h: 'x.x.x.x.x.x.x.x.', x: 'x...............|................|................|................' },

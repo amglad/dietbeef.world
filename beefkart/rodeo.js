@@ -5,8 +5,8 @@
 //
 // COURSE is where it goes and how high. "build" makes everything along it, and "stage" is what
 // moves: dropped drinks, the cowboys who dropped them, and the bull.
-import { LETTERS, STEP, TRACKS, blend, clamp, ink, newCanvas, randomFrom, rough, turnTo, AROUND } from './tracks.js?v=102';
-import { ball, block, builder, createView, facing, shades, skin, tube } from './world.js?v=102';
+import { LETTERS, STEP, TRACKS, blend, clamp, ink, newCanvas, randomFrom, rough, turnTo, AROUND } from './tracks.js?v=103';
+import { ball, block, builder, createView, facing, shades, skin, tube } from './world.js?v=103';
 
 const TAU = Math.PI * 2;
 const HALF = 105, SIDE = 150;   // from the middle of the road to its edge, and to the wall or fence beyond
@@ -435,6 +435,7 @@ const buildRodeo = (t) => {
   over(at.gate + 3, art.banners.check); line(at.gate + 3, art.line);
   over(at.aisle + 1, art.banners.check); line(at.aisle + 1, art.line); // (where the road turns to wood)
   over(at.finish, art.banners.finish); line(at.finish, art.hide);
+  t.place = (k) => (k < at.gate ? 'lot' : k < at.stands ? 'hall' : 'stands'); // (the song changes with it)
   t.marks = [at.gate + 3, at.aisle + 1, at.finish];
 
   // Is this triangle's part of the crowd cheering? Its three pictures take turns (see "stage")
