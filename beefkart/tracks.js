@@ -14,7 +14,8 @@ export const LENS = 200;   // the camera's zoom: bigger = more zoomed in
 export const AROUND = Math.round(LENS * Math.PI * 2); // width of the scenery on the horizon, once around
 export const SPACE = 600;  // height of the starry backdrop, half above the horizon and half below
 export const PIECE = 4;           // the tunnel is built of pieces this many track points long
-const BOX_LANES = [-0.72, -0.36, 0, 0.36, 0.72]; // five item boxes across the road
+// Item boxes across the road: six, or five where six would be closer together than BOX_APART
+const SIX = [-0.76, -0.456, -0.152, 0.152, 0.456, 0.76], FIVE = [-0.72, -0.36, 0, 0.36, 0.72], BOX_APART = 22;
 
 const TAU = Math.PI * 2;
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -264,7 +265,7 @@ const layOut = (plan) => {
   for (const g of gate) solids.push({ ...g, r: 4 });
   const boxes = plan.boxRows.flatMap((part) => {
     const k = Math.round(part * N), { half, hole } = pathAt(k), middle = (hole + half) / 2, apart = (half - hole) / 4;
-    const spread = hole ? [-middle - apart, -middle + apart, middle - apart, middle + apart] : BOX_LANES.map((side) => side * half); // (two in the middle of each way around a hole)
+    const spread = hole ? [-middle - apart, -middle + apart, middle - apart, middle + apart] : ((SIX[1] - SIX[0]) * half < BOX_APART ? FIVE : SIX).map((side) => side * half); // (two in the middle of each way around a hole)
     return spread.map((side) => ({ ...beside(k, side), gone: 0, low: sink(k) < 0, z: 0 }));
   });
   const t = { ...plan, land, hilly: Boolean(land || plan.course), short, tunnel, roofed, sink, isLow, depthAt, heightAt, lowAt, across, unit, size, cells, path, N, pathAt, nearest, offTrack, onRoad, beside, pastEdge, islands, things, solids, fences, pens, gate, boxes, craters: [] }; // (craters: holes that open during the race)
