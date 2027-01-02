@@ -5,18 +5,19 @@
 // "buildStudio" makes the cassette and everything around it, and "stageStudio" is what moves. Whatever bounces
 // along with the music gets it from sound.js ("pulse"): every channel on the mixing desk is one part of the song,
 // and the keys that light up on the synths are the notes you hear. On the last lap somebody presses FAST FORWARD.
-import { AROUND, LETTERS, STEP, TRACKS, clamp, newCanvas, ink, turnTo } from './tracks.js?v=125';
-import { SONGS, channelOf, compile, listen } from './songs.js?v=125';
-import { lerp, skinOf, soft } from './rodeo.js?v=125';
-import { ball, block, builder, createView, skin, tube } from './world.js?v=125';
+import { AROUND, LETTERS, STEP, TRACKS, clamp, newCanvas, ink, turnTo } from './tracks.js?v=126';
+import { SONGS, channelOf, compile, listen } from './songs.js?v=126';
+import { lerp, skinOf, soft } from './rodeo.js?v=126';
+import { ball, block, builder, createView, skin, tube } from './world.js?v=126';
 
 const TAU = Math.PI * 2;
 const HALF = 130;                       // from the middle of the road to its edge
 const X = 2048, Y = 1990;               // where the road crosses itself
 const APART = 489, ROUND = 345;         // from there to the middle of each reel, and from a reel to the middle of the road around it
 const TAPE = { x1: X - 1150, x2: X + 1150, y1: 1315, y2: 2785 }; // the cassette
-const FOOT = { y: 2550, top: 690, low: 760, high: 18 };          // the thicker part along its bottom edge
+const FOOT = { y: 2550, top: 690, low: 760, high: 30 };          // the thicker part along its bottom edge
 const DESK = -276, HUB = 118;           // how far down the desk is, and how big the reels' hubs are
+const WOUND = [204, 156], PACK = 24;    // how much tape is on each of them, and how high it stands out
 const REELS = [[X - APART, Y], [X + APART, Y]];
 const LAPS = 5, SPEEDUP = 0.1;          // how much faster the last lap is
 
@@ -96,6 +97,7 @@ const paintCassette = () => {
   rect(pen, TAPE.x1, TAPE.y1, W * FINE, H * FINE, '#302c38');
   pen.strokeStyle = '#48424f'; pen.lineWidth = 5; pen.strokeRect(TAPE.x1 + 22, TAPE.y1 + 22, wide - 44, tall - 44);
   pen.strokeStyle = '#1c1820'; pen.lineWidth = 4; pen.strokeRect(TAPE.x1 + 27, TAPE.y1 + 27, wide - 54, tall - 54);
+  for (const x of [TAPE.x1 + 210, TAPE.x2 - 290]) { rect(pen, x, TAPE.y1 + 4, 80, 26, '#0c0810'); rect(pen, x + 6, TAPE.y1 + 10, 68, 17, '#584e58'); } // the little tabs you break off, so nobody records over it
   // The paper label: stripes across it, lines to write on, and what's written there
   const L = { x: X - 1062, y: 1368, w: 2124, h: 1160 };
   pen.save(); rounded(pen, L.x, L.y, L.w, L.h, 96, '#f0e4c8'); pen.clip();
@@ -113,7 +115,7 @@ const paintCassette = () => {
   pen.strokeStyle = '#181418'; pen.lineCap = 'round'; pen.lineWidth = 470; pen.beginPath(); pen.moveTo(...REELS[0]); pen.lineTo(...REELS[1]); pen.stroke();
   pen.strokeStyle = '#584e58'; pen.lineWidth = 446; pen.stroke();
   REELS.forEach(([x, y], n) => {
-    const much = n ? 158 : 206;
+    const much = WOUND[n];
     disc(pen, x, y, much, '#3c2018'); for (let r = much - 3; r > HUB; r -= 7) ring(pen, x, y, r, 3, r % 3 < 1 ? '#6c4030' : '#54301f');
     pen.fillStyle = 'rgb(255 220 190 / 0.14)'; for (const a of [-0.9, 2.24]) { pen.beginPath(); pen.moveTo(x, y); pen.arc(x, y, much, a, a + 0.42); pen.fill(); } // light on the tape
   });
@@ -126,8 +128,6 @@ const paintCassette = () => {
   pen.lineWidth = HALF * 2; pen.strokeStyle = '#f4ece0'; pen.stroke(); pen.setLineDash([dash, dash]); pen.strokeStyle = '#d03028'; pen.stroke(); pen.setLineDash([]);
   pen.lineWidth = HALF * 2 - 30; pen.strokeStyle = '#4c3028'; pen.stroke();
   for (const [off, wide, color] of [[-88, 10, '#58392f'], [-52, 20, '#543529'], [-14, 7, '#5f4034'], [22, 16, '#452a23'], [60, 9, '#5a3b30'], [94, 12, '#432921']]) { way(off); pen.closePath(); pen.lineWidth = wide; pen.strokeStyle = color; pen.stroke(); } // the shine along it
-  // A big red record button where it crosses, under the circle of items
-  disc(pen, X, Y, 166, '#201418'); disc(pen, X, Y, 158, '#f4ece0'); disc(pen, X, Y, 146, '#a82420'); disc(pen, X, Y, 132, '#d03028');
   // Arrows, so it's plain to see that you go straight across
   const long = Math.sqrt(APART ** 2 - ROUND ** 2), arc = course.lap / 2 - long * 2;
   const arrow = (d, color) => { const [x, y] = course.spot(d), [x2, y2] = course.spot(d + 2), a = Math.atan2(y2 - y, x2 - x); pen.save(); pen.translate(x, y); pen.rotate(a); pen.fillStyle = color; pen.beginPath(); for (const [i, j] of [[26, 0], [-12, 46], [-34, 46], [4, 0], [-34, -46], [-12, -46]]) pen.lineTo(i, j); pen.fill(); pen.restore(); };
@@ -152,6 +152,9 @@ const paintAll = () => {
   art.foot = paint(1024, 256, (pen) => { rect(pen, 0, 0, 1024, 256, '#383440'); rect(pen, 0, 0, 1024, 5, '#5c5664'); for (const x of [180, 844]) { disc(pen, x, 140, 46, '#1c1820'); disc(pen, x, 143, 40, '#08060c'); } for (const x of [350, 674]) { rounded(pen, x - 36, 104, 72, 72, 16, '#1c1820'); rounded(pen, x - 30, 112, 60, 60, 12, '#08060c'); } disc(pen, 512, 130, 27, '#141018'); disc(pen, 512, 130, 23, '#a8b0bc'); rect(pen, 496, 127, 32, 7, '#404450'); rect(pen, 508, 114, 7, 32, '#404450'); });
   // The reels' hubs: a white ring with six teeth
   art.hub = spin(10, 128, TAU / 6, (pen, r) => { disc(pen, 0, 0, r, '#c8c4bc'); disc(pen, 0, 0, r - 3, '#f4f0e8'); ring(pen, 0, 0, r * 0.76, 2, '#c8c4bc'); for (let k = 0; k < 6; k++) { const a = k / 6 * TAU; disc(pen, Math.cos(a) * r * 0.79, Math.sin(a) * r * 0.79, 4, '#a8a49c'); } disc(pen, 0, 0, r * 0.56, '#141018'); for (let k = 0; k < 6; k++) { pen.save(); pen.rotate(k / 6 * TAU); rect(pen, r * 0.33, -5, r * 0.27, 10, '#f4f0e8'); pen.restore(); } });
+  art.white = paint(32, 32, (pen) => { rect(pen, 0, 0, 32, 32, '#d8d4cc'); rect(pen, 0, 0, 32, 6, '#f8f4ec'); rect(pen, 14, 0, 4, 32, '#a8a49c'); });
+  art.wound = paint(32, 32, (pen) => { for (let y = 0; y < 32; y += 4) { rect(pen, 0, y, 32, 4, '#6c4030'); rect(pen, 0, y + 2, 32, 2, '#3c2018'); } rect(pen, 0, 0, 32, 3, '#a87050'); });
+  art.pack = paint(128, 128, (pen) => { disc(pen, 64, 64, 64, '#3c2018'); for (let r = 62; r > 20; r -= 3) ring(pen, 64, 64, r, 1.5, r % 2 ? '#7c4c38' : '#5c3424'); pen.fillStyle = 'rgb(255 220 190 / 0.2)'; for (const a of [-0.9, 2.24]) { pen.beginPath(); pen.moveTo(64, 64); pen.arc(64, 64, 64, a, a + 0.42); pen.fill(); } });
   // The tape machine's big reels: three holes, with the tape behind them
   art.reel = spin(16, 128, TAU / 3, (pen, r) => { disc(pen, 0, 0, r, '#e0e4ec'); disc(pen, 0, 0, r - 2, '#a8b0bc'); disc(pen, 0, 0, r - 4, '#c8d0d8'); pen.fillStyle = '#4c2c20'; for (let k = 0; k < 3; k++) { const a = k / 3 * TAU; pen.beginPath(); pen.arc(0, 0, r * 0.86, a + 0.2, a + 1.55); pen.arc(0, 0, r * 0.4, a + 1.4, a + 0.35, true); pen.fill(); } disc(pen, 0, 0, r * 0.25, '#404450'); disc(pen, 0, 0, r * 0.12, '#d83028'); });
   art.desk = paint(256, 256, (pen) => { for (let y = 0; y < 256; y++) { const v = Math.sin(y * 0.21) + Math.sin(y * 0.083 + 1.7) * 1.4; rect(pen, 0, y, 256, 1, v > 1.1 ? '#885838' : v < -1.2 ? '#60381f' : '#744830'); } for (let k = 0; k < 40; k++) rect(pen, k * 97 % 256, k * 53 % 256, 30, 1, '#543018'); rect(pen, 0, 0, 2, 256, '#543018'); });
@@ -244,11 +247,18 @@ const buildStudio = (t) => {
     face([...a, high], [...b, high], [...c, high], [...d, high], art.foot, { cut: 420 });
     for (const [p, q] of [[b, a], [c, b], [a, d]]) w.wall(p, q, 0, high, art.bridge, { wide: 63.9, high: 30 });
     t.pens.push([X - (top + low) / 2, y, X + (top + low) / 2, y2]); }
-  for (const [x, y] of REELS) {
-    const spot = (a, r, z) => [x + Math.cos(a) * r, y + Math.sin(a) * r, z];
-    for (let k = 0; k < 24; k++) { const a = k / 24 * TAU, b = (k + 1) / 24 * TAU, uv = (v, r) => [64 + Math.cos(v) * r * 63.5, 64 + Math.sin(v) * r * 63.5]; w.wall(spot(b, HUB, 0).slice(0, 2), spot(a, HUB, 0).slice(0, 2), 0, 14, art.bridge, { wide: 8, high: 8 }); w.quad([x, y, 14], spot(a, HUB, 14), spot(b, HUB, 14), [x, y, 14], art.hub[0], [[64, 64], uv(a, 1), uv(b, 1), [64, 64]]); }
-    t.solids.push({ x, y, r: HUB });
-  }
+  // The two reels: the tape wound up on each, and a white hub with teeth standing out of it
+  REELS.forEach(([x, y], n) => {
+    const spot = (a, r, z) => [x + Math.cos(a) * r, y + Math.sin(a) * r, z], much = WOUND[n];
+    for (let k = 0; k < 32; k++) {
+      const a = k / 32 * TAU, b = (k + 1) / 32 * TAU, round = (r, z1, z2, side, top, out) => { const uv = (v, q) => [64 + Math.cos(v) * q / r * 63.5, 64 + Math.sin(v) * q / r * 63.5]; w.wall(spot(b, r, 0).slice(0, 2), spot(a, r, 0).slice(0, 2), z1, z2, side, { wide: 32, high: 31.9 }); if (out) w.quad(spot(a, out, z2), spot(a, r, z2), spot(b, r, z2), spot(b, out, z2), top, [uv(a, out), uv(a, r), uv(b, r), uv(b, out)]); else w.quad([x, y, z2], spot(a, r, z2), spot(b, r, z2), [x, y, z2], top, [[64, 64], uv(a, r), uv(b, r), [64, 64]]); };
+      round(much, 0, PACK, art.wound, art.pack, HUB); round(HUB, PACK, PACK + 13, art.white, art.hub[0]);
+    }
+    t.solids.push({ x, y, r: much });
+  });
+  // Ribs along both ends, to hold it by, and a screw in each corner
+  for (const m of [-1, 1]) for (let y = y1 + 150; y < y2 - 140; y += 62) solid([block([X + m * (1150 - 48), y, 5], [30, 13, 8], skinOf('#5c5664'))]);
+  for (const x of [x1 + 58, x2 - 58]) for (const y of [y1 + 58, y2 - 58]) { solid([tube([x, y, 0], [x, y, 10], 30, skinOf('#98a0ac')), block([x, y, 10], [20, 4, 2], skinOf('#282430'), 0.6), block([x, y, 10], [4, 20, 2], skinOf('#282430'), 0.6)]); }
   // A filled-in circle of item boxes where the road crosses
   for (const n of [0, 1, 2]) for (let k = 0; k < Math.max(1, n * 6); k++) { const a = Math.PI / 12 + k / (n * 6 || 1) * TAU; t.boxes.push({ x: X + Math.cos(a) * n * 64, y: Y + Math.sin(a) * n * 64, gone: 0, low: false, z: 0 }); }
   // The start: a banner between two pencils' worth of posts
@@ -302,14 +312,15 @@ const buildStudio = (t) => {
 
   // ---- In the corners ----
   const steel = skinOf('#b8c0cc'), dark = skinOf('#282430');
-  // A drum machine, a big microphone on an arm, and a mug
+  // A drum machine, a big microphone on its stand, and a mug
   { const on = place(X - 620, 2050 - 820, N); face(on(520, -620, 290), on(520, 620, 290), on(190, 620, -30), on(190, -620, -30), art.steps.art, { cut: 420 }); for (const m of [-1, 1]) solid([block(on(355, m * 640, 0), [170, 20, 276], skinOf('#484250'), N)]); upright(on, 190, -620, 620, DESK, -30, art.bridge, { u: [0, 300] }); }
-  { const x = X + 1420, y = 2050 - 1120; solid([tube([x, y, 330], [x, y, 620], 88, steel), ball([x, y, 330], [92, 92, 60], skinOf('#788090')), tube([x, y, 340], [x, y, 352], 94, dark), tube([x, y, 470], [x, y, 486], 93, skinOf('#d8a848')), tube([x, y, 620], [x, y, 660], 60, dark), tube([x, y, 650], [x + 620, y - 560, 980], 16, dark), tube([x + 620, y - 560, 980], [x + 620, y - 560, DESK], 22, dark), ball([x + 620, y - 560, 980], [40, 40, 40], steel)]); for (let k = 0; k < 3; k++) solid([tube([x, y, 370 + k * 30], [x, y, 376 + k * 30], 90, skinOf('#8890a0'))]); }
+  { const x = X + 1420, y = 2050 - 1100, pole = skinOf('#8890a0'), yaw = Math.atan2(y - Y, x - X), c = Math.cos(yaw), q = Math.sin(yaw), arm = (m, z) => [x - q * m * 128, y + c * m * 128, z];
+    solid([tube([x, y, DESK], [x, y, DESK + 34], 230, dark, 200), tube([x, y, DESK + 30], [x, y, 250], 24, pole), tube([x, y, 40], [x, y, 90], 36, dark), // a heavy foot, a pole with a knob to set its height,
+      tube(arm(-1, 262), arm(1, 262), 15, pole), ...[-1, 1].flatMap((m) => [tube(arm(m, 255), arm(m, 430), 15, pole), tube(arm(m * 1.12, 430), arm(m * 0.66, 430), 26, dark)]), // a fork that holds it on both sides,
+      tube([x, y, 300], [x, y, 500], 88, steel), tube([x, y, 290], [x, y, 302], 70, dark), tube([x, y, 500], [x, y, 520], 94, skinOf('#d8a848')), tube([x, y, 520], [x, y, 650], 88, skinOf('#788090')), ball([x, y, 650], [88, 88, 52], skinOf('#788090')), ...[0, 1, 2, 3].map((k) => tube([x, y, 538 + k * 30], [x, y, 545 + k * 30], 91, steel))]); } // and the microphone
   const round = (x, y, r1, z1, z2, picture) => { for (let k = 0; k < 16; k++) { const [a, b] = [k, k + 1].map((v) => v / 16 * TAU), p = (v) => [x + Math.cos(v) * r1, y + Math.sin(v) * r1]; w.wall(p(b), p(a), z1, z2, picture, { from: 256 - (k + 1) * 16, wide: 15.9, high: 127.9 }); } };
   { const x = X - 1560, y = 2050 - 1000; round(x, y, 165, DESK, 190, art.mug); solid([tube([x, y, 150], [x, y, 168], 158, skinOf('#4c2c1c')), ...[0, 1, 2, 3, 4].map((k) => { const at = (v) => [x - Math.sin(v) * 130 * 0.7 - 150, y + Math.sin(v) * 20, -40 + Math.cos(v) * 130]; return tube(at(k * 0.62), at((k + 1) * 0.62), 22, skinOf('#f4f0e8')); })]); t.mug = [x, y, 200]; }
-  // A metronome, and another beer
-  { const x = X + 1500, y = 2050 + 1080, c = (r, z, a) => [x + Math.cos(a) * r, y + Math.sin(a) * r, z], yaw = Math.atan2(y - Y, x - X); t.metronome = { x, y, yaw };
-    for (let k = 0; k < 4; k++) { const a = yaw + Math.PI / 4 + k * Math.PI / 2, b = a + Math.PI / 2; w.quad(c(85, 560, b), c(85, 560, a), c(235, DESK, a), c(235, DESK, b), art.wood, [[20, 0], [44, 0], [63, 63], [0, 63]], { light: 8 - k % 2 }); } solid([block([x, y, 570], [70, 70, 14], skinOf('#704020'), yaw)]); }
+  // Another beer
   { const x = X + 1180, y = 2050 + 1230; solid([tube([x, y, DESK], [x, y, DESK + 30], 120, skinOf('#e8f0f8')), tube([x, y, DESK + 30], [x, y, 170], 122, skinOf('#f09828'), 172), tube([x, y, 170], [x, y, 262], 176, skinOf('#f8f4e8'), 180), ...[0, 1, 2, 3, 4, 5].map((k) => ball([x + Math.cos(k * 1.05) * 100, y + Math.sin(k * 1.05) * 100, 264], [66, 66, 34], skinOf('#f8f4e8')))]); }
   // The cassette's own case, and headphones
   { const yaw = Math.atan2(1, -1.15), on = place(X - 1330, 2050 + 960, yaw); face(on(190, -560, 420), on(190, 560, 420), on(40, 560, -150), on(40, -560, -150), art.cover.art, { cut: 420 }); solid([block(on(160, 0, 125), [22, 590, 320], skinOf('#a8c0d0'), yaw, -0.25), block(on(180, 0, DESK + 50), [180, 500, 62], skinOf('#685040'), yaw)]); }
@@ -334,7 +345,7 @@ const readSong = () => {
 
 const stageStudio = (t) => {
   const art = t.pictures, song = readSong();
-  let clock = 20, wound = 0, tick = 0, music = null, swing = 0;
+  let clock = 20, wound = 0, tick = 0, music = song.pretend(20);
   const slow = {}, ease = (id, to, dt, up = 26, down = 6) => (slow[id] = lerp(slow[id] ?? 0, to, 1 - Math.exp(-dt * (to > (slow[id] ?? 0) ? up : down)))); // (needles and lights jump up and sink back)
   const level = (id) => clamp(music.parts[id] || 0, 0, 1);
 
@@ -369,7 +380,6 @@ const stageStudio = (t) => {
     live.hurry = 1 + SPEEDUP * fast;
     clock += dt; wound += dt * (0.22 + 0.5 * fast);
     music = pulse || song.pretend(clock); // (before there's any sound, it keeps time by itself)
-    swing = Math.sin(music.step / 4 * Math.PI) * 0.42;
     t.turnHubs(calm ? 0 : wound * 6); t.turnReels(calm ? 0 : wound * 1.9);
     tick++;
     if (!calm || tick < 20) SCREENS.forEach(([p, draw], n) => { waits[n] += dt; if (tick > 20 && (tick + n) % 3) return; p.clear(); draw(p, waits[n]); p.done(); waits[n] = 0; }); // (a third of them each time)
@@ -378,12 +388,13 @@ const stageStudio = (t) => {
     for (const k of field) { // the rim around the cassette
       if (k.far || k.grab || k.rescue) continue;
       const r = 7 * k.size + 10, { x1, x2, y1, y2 } = TAPE;
-      if (k.x < x1 + r) bounce(k, 1, 0, x1 + r - k.x); else if (k.x > x2 - r) bounce(k, -1, 0, k.x - x2 + r);
+      const e = r + 72; // (the ribs)
+      if (k.x < x1 + e) bounce(k, 1, 0, x1 + e - k.x); else if (k.x > x2 - e) bounce(k, -1, 0, k.x - x2 + e);
       if (k.y < y1 + r) bounce(k, 0, 1, y1 + r - k.y); else if (k.y > y2 - r) bounce(k, 0, -1, k.y - y2 + r);
     }
   };
 
-  const yellow = skinOf('#f0b030'), white = skinOf('#f0ece4'), dark = skinOf('#282430'), brass = skinOf('#d8a848');
+  const yellow = skinOf('#f0b030'), white = skinOf('#f0ece4'), dark = skinOf('#282430');
   const models = () => {
     const list = [], [px, py] = REELS[1], a = wound * TAU * 0.9;
     // A pencil in the right reel, winding it by hand: three flat blocks make a shape with six sides
@@ -392,7 +403,6 @@ const stageStudio = (t) => {
     t.faders.forEach((at, n) => { const id = CHANNELS[n][1], [x, y, z] = at(ease(`fader ${id}`, level(id), 1 / 60, 9, 2)); list.push(block([x, y, z], [46, 32, 18], n % 4 === 3 ? skinOf('#d83028') : white, 0), block([x, y, z + 15], [6, 33, 5], dark, 0)); });
     const push = ease('cone', Math.max(level('k'), level('bass') * 0.6), 1 / 60, 40, 9) * 34;
     for (const cone of t.cones) { const [front, back, cap] = cone(push); list.push(tube(back, front, 262, white, 236), ball(cap, [26, 92, 92], skinOf('#383840'))); }
-    { const { x, y, yaw } = t.metronome, c = Math.cos(yaw), s = Math.sin(yaw), at = (up, out = 190) => [x - c * out - s * Math.sin(swing) * up, y - s * out + c * Math.sin(swing) * up, -130 + Math.cos(swing) * up]; list.push(tube(at(0), at(640, 110), 9, skinOf('#d8dce4')), block(at(430, 136), [16, 42, 32], brass, yaw)); }
     return list;
   };
   return { live, step, steer: (k, lane) => lane, models, shadows: () => [], cheer() {}, reset, RINGS: { reach: 1, time: 1 } };
@@ -402,6 +412,7 @@ const plain = (high) => () => { const [canvas] = newCanvas(AROUND, high); return
 const BEEFTAPE = {
   id: 'tape', name: 'BEEF TAPE', laps: LAPS, road: HALF, unit: 2, rough: 0.66, course, still: true,
   frenzy: true, // items come up quicker, and the computer's cows don't sit on theirs
+  intro: { song: 'tapeIntro', long: 4.2, x: X, y: 2050, angle: -Math.PI / 2, wide: 2300 * 1.14, tall: 1470 * 1.3 }, // from above, before the countdown. (Online, relay.js waits for it too: INTROS)
   boxRows: course.turns, // one row at the far end of each turn. (And the circle in the middle: see buildStudio)
   dust: ['#8c6450', '#b08868', '#6c4838'], clods: ['#e8dcc0', '#c8b898', '#a89878'],
   sky: ['#241c30', '#241c30'], hills: plain(4), clouds: plain(4), earth: '#241c30',

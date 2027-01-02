@@ -293,6 +293,17 @@ export const SONGS = {
       brass: '-/16 | -/8 C5/2 C5/2 Eb5/4 | -/16 | -/8 F5/2 F5/2 Ab5/4 | -/16 | -/8 Eb5/2 Eb5/2 G5/4 | -/16 | -/12 A4/2 A4/2' },
   },
 
+  // Beef Tape from above, while the camera comes down: two bars that build, one hit, and then a breath for 3, 2, 1
+  tapeIntro: {
+    bpm: 148, swing: 0.55, key: 2, tape: true, gain: 1.2, order: ['A', 'Z'], loop: 1,
+    parts: { brass: { on: 'brass', vol: 0.42, pan: -0.25, echo: 0.3 }, robot: { on: 'pulse', vol: 0.36, pan: 0.2, echo: 0.4 }, clav: { on: 'clav', vol: 0.42, pan: -0.4, play: 'chord', voices: 3 }, keys: { on: 'epiano', vol: 0.46, pan: 0.35, play: 'chord', voices: 4, echo: 0.3 }, bass: { on: 'slap', vol: 0.56, play: 'bass' }, drums: { vol: 0.54, play: 'drums' }, perc: { vol: 0.34, pan: 0.25, play: 'drums', echo: 0.2 } },
+    patterns: {},
+    A: { louder: 1.6, chords: 'Dm9 | Bbmaj7 | Dm9', clav: '................|..x..x....x..x..|x---............', keys: '................|................|x-------........', bass: 'R..R..8...5.R.l.|R..R..8...5.5.7.|R-----..........',
+      drums: { k: 'x..x....x.x.....|x..x....x.x.....|x...............', g: '................|....x.......x.xx|................', h: 'x.x.x.x.x.x.x.xo|x.x.x.x.x.x.x.x.|................' }, perc: { y: '..o...x...o..x..|..o...x...o..x..|................' },
+      robot: '-/16 | -/8 D5/2 F5/2 A5/2 C6/2 | -/16', brass: '-/16 | -/16 | D5/6 -/10' },
+    Z: { chords: 'Dm9', clav: null, keys: null, bass: null, drums: null, perc: null },
+  },
+
   // Finishing well. First place gets all of it, second and third a smaller band
   win: {
     bpm: 117, shuffle: 0.58, gain: 1.25, order: ['I', 'A'], loop: 1,

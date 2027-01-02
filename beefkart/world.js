@@ -5,7 +5,7 @@
 // matter what order things are drawn in, and a floor or a wall can never show what's behind it.
 //
 // The karts and items are still flat pictures. "hide" says which part of one is behind something.
-import { LENS, SQUARE, clamp } from './tracks.js?v=125';
+import { LENS, SQUARE, clamp } from './tracks.js?v=126';
 
 const NEAR = 3;      // nothing closer to the camera than this is drawn
 const CELL = 640;    // the world is cut into squares this size, and only those in sight are drawn
@@ -238,6 +238,7 @@ export const createView = () => {
     for (let j = 0; j < 3; j++) {
       const dx = data[k + j * 5] - cam.x, dy = data[k + j * 5 + 1] - cam.y, o = j * 5;
       cut[o] = dy * cos - dx * sin; cut[o + 1] = dx * cos + dy * sin; cut[o + 2] = data[k + j * 5 + 2]; cut[o + 3] = data[k + j * 5 + 3]; cut[o + 4] = data[k + j * 5 + 4];
+      if (dive) { const flat = cut[o + 1], down = cam.z - cut[o + 2]; cut[o + 1] = flat * level + down * dive; cut[o + 2] = cam.z - down * level + flat * dive; } // (looking down: what's below is ahead too)
       if (cut[o + 1] < NEAR) behind++;
     }
     if (behind === 3) return;
@@ -258,16 +259,17 @@ export const createView = () => {
     if (count === 4) fill(put, 0, 10, 15, kind, model, data[k + 15]);
   };
   // Everything solid, as the camera sees it. cam: x, y, z, angle. foot = the horizon's row.
-  // open = only ground, no walls or ceilings. reach = how far to look. models = shapes that move, drawn afresh every time, with a dark outline
+  // pitch = how far it looks down. open = only ground, no walls or ceilings. reach = how far to look. models = shapes that move, drawn afresh every time, with a dark outline
+  let dive = 0, level = 1; // how far the camera looks down (cam.pitch), as a sine and a cosine
   const draw = (world, cam, { w, h, foot, reach, models = [], fog, open = false }) => {
     measure(w, h); plain = open;
     cy = foot; near.fill(0); out.fill(0); solidAt.fill(0);
     const cos = Math.cos(cam.angle), sin = Math.sin(cam.angle), edge = w / 2 / LENS, slope = Math.hypot(1, edge);
-    cam.edge = edge * 1.01;
+    cam.edge = edge * 1.01; dive = Math.sin(cam.pitch || 0); level = Math.cos(cam.pitch || 0);
     const inSight = [];
     for (const c of world.cells) {
       const dx = c.x - cam.x, dy = c.y - cam.y, far = dx * cos + dy * sin, side = dy * cos - dx * sin;
-      if (far < -c.r || far - c.r > reach || Math.abs(side) - far * edge > c.r * slope) continue;
+      if (!dive && (far < -c.r || far - c.r > reach || Math.abs(side) - far * edge > c.r * slope)) continue;
       c.far = far; inSight.push(c);
     }
     inSight.sort((a, b) => a.far - b.far); // (nearest first, so there's less to paint over)
@@ -276,8 +278,8 @@ export const createView = () => {
     const spot = new Float32Array(FACE);
     for (const { mesh, color, move, at, reach: r, part } of models) { // (part: the bigger shape it's a part of)
       const dx = at[0] - cam.x, dy = at[1] - cam.y, far = dx * cos + dy * sin, side = dy * cos - dx * sin;
-      if (far < -r || far > reach || Math.abs(side) - far * edge > r * slope) continue;
-      const { spots, tris } = mesh, moved = [], kind = { flat: color, two: false, thin: (part ? (part.at[0] - cam.x) * cos + (part.at[1] - cam.y) * sin - Math.min(part.reach, 40) : far - Math.min(r, 40)) < 68 }; // (right in front of the camera: see-through, so it can't cover your kart)
+      if (!dive && (far < -r || far > reach || Math.abs(side) - far * edge > r * slope)) continue;
+      const { spots, tris } = mesh, moved = [], kind = { flat: color, two: false, thin: !dive && (part ? (part.at[0] - cam.x) * cos + (part.at[1] - cam.y) * sin - Math.min(part.reach, 40) : far - Math.min(r, 40)) < 68 }; // (right in front of the camera: see-through, so it can't cover your kart)
       for (let k = 0; k < spots.length; k += 6) moved.push(move(spots, k));
       for (let k = 0; k < tris.length; k += 3) {
         for (let j = 0; j < 3; j++) { const m = moved[tris[k + j]]; spot[j * 5] = m[0]; spot[j * 5 + 1] = m[1]; spot[j * 5 + 2] = m[2]; spot[j * 5 + 3] = m[3]; spot[j * 5 + 4] = 0; }

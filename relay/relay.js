@@ -15,13 +15,14 @@ const LONGEST = 2000;      // characters in a message
 const FASTEST = 40;        // messages a second from one player, before some are ignored
 const EMPTY = 10 * 60e3;   // how long an empty room is kept
 const COUNTDOWN = 5000;    // from someone pressing start to MOOO!
+const INTROS = { 6: 3000 }; // and longer for a track that's shown from above first (its `intro`, less the time there was to spare)
 
 const allowed = (site, env) => SITES.includes(site) || (env.LOCAL && /^http:\/\/localhost(:\d+)?$/.test(site || ''));
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url), site = request.headers.get('Origin');
-    if (url.pathname === '/') return new Response('The BEEFKART relay is running. (11)');
+    if (url.pathname === '/') return new Response('The BEEFKART relay is running. (12)');
     if (!allowed(site, env)) return new Response('Not from here', { status: 403 });
     const headers = { 'Access-Control-Allow-Origin': site, Vary: 'Origin' };
 
@@ -116,7 +117,7 @@ export class Room extends DurableObject {
     } else if (message?.t === 'start') {
       const crew = this.crew();
       if (crew.length < 2 || crew[0].place !== place || crew.some((p) => p.racing)) return; // only the host, once everyone's back
-      const race = { at: now + COUNTDOWN, track: number(message.track, TRACKS), level: number(message.level, SPEEDS), players: crew.map(({ place, cow, kart, name }) => ({ place, cow, kart, name })) };
+      const race = { at: now + COUNTDOWN + (INTROS[message.track] || 0), track: number(message.track, TRACKS), level: number(message.level, SPEEDS), players: crew.map(({ place, cow, kart, name }) => ({ place, cow, kart, name })) };
       for (const s of this.sockets()) s.serializeAttachment({ ...s.deserializeAttachment(), ready: false, racing: true });
       await this.ctx.storage.put('race', race);
       this.send(JSON.stringify({ t: 'race', race }));
