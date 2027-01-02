@@ -7,9 +7,9 @@
 // behind the syrup falls (they pour out of a giant jug), 5 over the top of a pancake stack and off its edge, 6 the
 // narrow part, where blueberries roll across from one cave to another. On the last lap it all melts: streams of
 // butter run down the road, very fast to drive on, and lumps of it come off the cliffs.
-import { AROUND, STEP, TRACKS, clamp, ink, newCanvas, randomFrom, rough } from './tracks.js?v=133';
-import { easel, fan, grit, inks, layCourse, lerp, skinOf, soft } from './rodeo.js?v=133';
-import { ball, block, builder, createView, facing, inLight, skin, tube } from './world.js?v=133';
+import { AROUND, STEP, TRACKS, clamp, ink, newCanvas, randomFrom, rough } from './tracks.js?v=134';
+import { easel, fan, grit, inks, layCourse, lerp, skinOf, soft } from './rodeo.js?v=134';
+import { ball, block, builder, createView, facing, inLight, skin, tube } from './world.js?v=134';
 
 const TAU = Math.PI * 2;
 const HALF = 112, SIDE = 146;  // from the middle of the road to its edge, and to the foot of the cliffs
@@ -108,7 +108,7 @@ const paintAll = () => {
   art.cave = skin(128, 128, (x, y) => { const d = y < 64 ? Math.hypot(x - 64, y - 64) : Math.abs(x - 64), e = d + (rough(x, y, 9) - 0.5) * 7; return e > 63 ? 0 : e > 54 ? pale : e > 49 ? deep : e > 40 ? ink('#704018') : ink('#381c14'); });
   // Words: the banner over the start, and wrapped sticks of butter with their tablespoons marked
   art.line = skin(256, 32, (x, y) => ((x >> 4) + (y >> 4) & 1 ? ink('#f8f0e8') : ink('#4c2810')));
-  art.banner = easel(512, 64, (p) => { p.all((x, y) => grit(butter, x, y, 9)); p.frame(0, 0, 512, 64, 4, '#a06820'); p.frame(4, 4, 504, 56, 2, '#fcf0b0'); p.words('BUTTER CANYON', 256, 15, 5, '#7c3410', '#fcf0b0'); });
+  art.banner = easel(512, 64, (p) => { p.all((x, y) => grit(butter, x, y, 9)); p.frame(0, 0, 512, 64, 4, '#a06820'); p.frame(4, 4, 504, 56, 2, '#fcf0b0'); p.words('BIG BUTTER CANYON', 256, 18, 4, '#7c3410', '#fcf0b0'); });
   art.wrap = easel(512, 128, (p) => { p.all((x, y) => (y < 10 || y > 117 ? '#3868c0' : grit(inks('#f8f4e8', '#fcfaf2', '#ece6d8'), x, y, 30))); p.rect(0, 12, 512, 2, '#3868c0'); for (let k = 1; k < 8; k++) { p.rect(k * 64, 84, 2, 34, '#d83028'); p.words(`${k} TBSP`, k * 64, 74, 1, '#d83028'); } p.words('DIET BUTTER', 256, 24, 6, '#3868c0'); });
   art.wrapEnd = easel(128, 128, (p) => { p.all((x, y) => (x + y) % 128 < 4 || (x - y + 128) % 128 < 4 ? '#c8c0b0' : '#f4efe2'); p.disc(64, 64, 34, '#3868c0'); p.disc(64, 64, 30, '#f8f4e8'); p.words('1/4', 64, 46, 2, '#3868c0'); p.words('LB', 64, 66, 2, '#3868c0'); });
   art.wrapTop = easel(64, 64, (p) => p.all((x, y) => (x % 64 < 2 ? '#d8d0c0' : '#f8f4e8')));
@@ -222,16 +222,17 @@ const buildCanyon = (t) => {
   // ---- Pancakes ----
   const stack = (x, y, z, r, many, { thick = 46, around = 20, pat = true, drip = true, neat = 1 } = {}) => {
     const spot = (cx, cy, a, rr, up) => [cx + Math.cos(a) * rr, cy + Math.sin(a) * rr, up];
-    let cx = x, cy = y, rr = r;
+    const hang = Math.min(128, many * thick * (many * thick < 60 ? 0.65 : 1)); let cx = x, cy = y, rr = r;
     for (let j = 0; j < many; j++) {
       const last = j === many - 1; cx = x + (last ? 0 : (random() - 0.5) * r * 0.09 * neat); cy = y + (last ? 0 : (random() - 0.5) * r * 0.09 * neat); rr = r * (last ? 1 : 0.97 + random() * 0.07);
       const low2 = z + j * thick, up = low2 + thick;
       for (let n = 0; n < around; n++) {
         const a = n / around * TAU, b = (n + 1) / around * TAU, u1 = n * 1024 / around, u2 = (n + 1) * 1024 / around, light = clamp(Math.round(7.2 + Math.cos((a + b) / 2 - 3.8) * 1.5), 5, 9);
         for (const [z1, z2, r1, r2, v1, v2] of [[low2, low2 + thick / 2, 0.97, 1, 63, 32], [low2 + thick / 2, up, 1, 0.97, 32, 0]]) w.quad(spot(cx, cy, b, rr * r2, z2), spot(cx, cy, a, rr * r2, z2), spot(cx, cy, a, rr * r1, z1), spot(cx, cy, b, rr * r1, z1), art.cakeSide, [[u2, v2], [u1, v2], [u1, v1], [u2, v1]], { light });
+        if (thick > 20 && j) w.quad(spot(cx, cy, a, rr * 0.97, low2), spot(cx, cy, b, rr * 0.97, low2), spot(cx, cy, b, rr * 0.7, low2), spot(cx, cy, a, rr * 0.7, low2), art.cakeSide, [[u1, 62], [u2, 62], [u2, 40], [u1, 40]], { light: 4, two: true }); // (its underside, where it sticks out)
         const uv = (q, d) => [128 + Math.cos(q) * d, 128 + Math.sin(q) * d];
         w.quad([cx, cy, up], spot(cx, cy, a, rr * 0.97, up), spot(cx, cy, b, rr * 0.97, up), [cx, cy, up], art.cakeTop, [[128, 128], uv(a, 127), uv(b, 127), [128, 128]]);
-        if (last && drip) w.quad(spot(cx, cy, b, rr * 1.012, up + 1), spot(cx, cy, a, rr * 1.012, up + 1), spot(cx, cy, a, rr * 1.03, up - Math.min(128, many * thick)), spot(cx, cy, b, rr * 1.03, up - Math.min(128, many * thick)), art.drip, [[u2 * 0.5, 0], [u1 * 0.5, 0], [u1 * 0.5, 127], [u2 * 0.5, 127]]);
+        if (last && drip) w.quad(spot(cx, cy, b, rr * 1.012, up + 1), spot(cx, cy, a, rr * 1.012, up + 1), spot(cx, cy, a, rr * 1.03, up - hang), spot(cx, cy, b, rr * 1.03, up - hang), art.drip, [[u2 * 0.5, 0], [u1 * 0.5, 0], [u1 * 0.5, 127], [u2 * 0.5, 127]]);
       }
     }
     const top = z + many * thick;
@@ -239,9 +240,28 @@ const buildCanyon = (t) => {
   };
   stack(CAKE.x, CAKE.y, CAKE.high - 3 - CAKE.many * 47, CAKE.r, CAKE.many, { thick: 47, around: 36, pat: false, neat: 0.6 });
   t.cake = { k1: at.cake, k2: at.drop };
-  // Berries along both sides of the road on top of it, and a pat of butter on each side to drive between
-  const BERRIES = ['#3c50a8', '#d83038', '#3c50a8', '#4860b8'];
-  for (const m of [-1, 1]) { for (let k = at.cake + 4, n = 0; k < at.drop - 1; k += 4, n++) { const [x, y, z] = on(k, m * (SIDE + 15)); w.shape(BERRIES[n % 4] === '#d83038' ? [ball([x, y, z + 15], [15, 15, 17], skinOf('#d83038')), ball([x, y, z + 31], [9, 9, 3], skinOf('#48a040'))] : [ball([x, y, z + 14], [15, 15, 14], skinOf(BERRIES[n % 4])), tube([x, y, z + 27], [x, y, z + 30], 5, skinOf('#283068'), 7)]); }
+  // What goes on top of pancakes. A blueberry has its little crown, turned toward whoever's driving; a strawberry stands on its tip, leaves up
+  const BLUE = skinOf('#4058b8'), BLOOM = skinOf('#8098e0'), INKY = skinOf('#20285c'), RED = skinOf('#d83038'), LEAF = skinOf('#48a040'), SEED = skinOf('#f8d870'), CREAM = skinOf('#fcf4e0');
+  const blueberry = (x, y, z, r, yaw) => { // (yaw: which way its crown looks)
+    const n = [Math.cos(yaw) * 0.8, Math.sin(yaw) * 0.8, 0.6], c = [x, y, z + r * 0.92], q = (far) => c.map((v, k) => v + n[k] * r * far);
+    const side = [-Math.sin(yaw), Math.cos(yaw), 0], up = [n[1] * side[2] - n[2] * side[1], n[2] * side[0] - n[0] * side[2], n[0] * side[1] - n[1] * side[0]];
+    const star = [0, 1, 2, 3, 4].map((m) => { const b = m / 5 * TAU, out = (far, wide) => c.map((v, k) => v + (n[k] * far + (side[k] * Math.sin(b) + up[k] * Math.cos(b)) * wide) * r); return tube(out(0.93, 0.2), out(0.99, 0.6), r * 0.2, BLOOM, r * 0.03); });
+    w.shape([ball(c, [r, r, r * 0.92], BLUE, yaw), ...star, tube(q(0.85), q(1.07), r * 0.27, INKY, r * 0.24)]);
+  };
+  const strawberry = (x, y, z, r) => {
+    const top = z + r * 1.7, parts = [tube([x, y, z], [x, y, top - r * 0.2], r * 0.35, RED, r * 0.98), ball([x, y, top - r * 0.2], [r, r, r * 0.55], RED), tube([x, y, top + r * 0.36], [x, y, top + r * 0.75], r * 0.14, LEAF, r * 0.1)];
+    for (let n = 0; n < 5; n++) { const b = n / 5 * TAU; parts.push(tube([x, y, top + r * 0.4], [x + Math.cos(b) * r * 1.1, y + Math.sin(b) * r * 1.1, top + r * 0.12], r * 0.32, LEAF, r * 0.05)); }
+    for (let n = 0; n < 8; n++) { const b = n / 8 * TAU, h = n % 2 ? 0.55 : 1.05, m = (0.35 + 0.63 * h / 1.5) * r; parts.push(block([x + Math.cos(b) * m, y + Math.sin(b) * m, z + h * r], [r * 0.12, r * 0.12, r * 0.15], SEED, b)); }
+    w.shape(parts);
+  };
+  const cream = (x, y, z, r) => w.shape([ball([x, y, z + r * 0.2], [r, r, r * 0.42], CREAM), ball([x, y, z + r * 0.62], [r * 0.7, r * 0.7, r * 0.34], CREAM), tube([x, y, z + r * 0.8], [x, y, z + r * 1.35], r * 0.42, CREAM, r * 0.04)]);
+  // Along both sides of the road up here: little stacks, cream with a strawberry in it, and handfuls of blueberries
+  for (const m of [-1, 1]) { for (let k = at.cake + 5, n = m > 0 ? 0 : 2; k < at.drop - 3; k += 7, n++) {
+    const put = (along, out) => on(k + along / STEP, m * (SIDE + out)), back = point(k).angle + Math.PI + m * 0.6;
+    if (n % 4 === 0) { const [x, y, z] = put(0, 26); stack(x, y, z - 1, 27, 4, { thick: 9, around: 10, pat: false }); w.shape([block([x, y, z + 39], [10, 10, 4], PALE, k)]); }
+    else if (n % 4 === 2) { const [x, y, z] = put(0, 24); cream(x, y, z, 25); strawberry(x, y, z + 12, 15); }
+    else for (const [along, out, r, up] of [[-15, 17, 14.5, 0], [14, 19, 15, 0], [0, 38, 15, 0], [0, 25, 14.5, 21]]) blueberry(...put(along, out).map((v, i) => (i === 2 ? v + up : v)), r, back + along * 0.03);
+  }
     const c = on((at.cake + at.drop) / 2, m * 290); w.shape([ball([c[0], c[1], CAKE.high], [130, 110, 6], BUTTER, 0.3), block([c[0], c[1], CAKE.high + 26], [66, 66, 26], PALE, 0.4 * m)]); }
   const free = (x, y, r) => roadAt(x, y) > SIDE + r + 60 && wetAt(x, y) > r + 40 && Math.hypot(x - CAKE.x, y - CAKE.y) > CAKE.r + 260 + r;
   t.stacks = [];
@@ -314,12 +334,17 @@ const buildCanyon = (t) => {
   // People and cows up on the rim, come to watch, near the start and over the narrow part
   t.watching = [[at.end - 92, -1, 9], [at.start + 20, 1, 9], [at.start + 112, 1, 7], [at.caves + 26, 1, 7], [at.last + 24, 1, 7]];
   for (const [k0, side, many] of t.watching) for (let n = 0; n < many; n++) { const [k, e] = [k0 + n * 4, k0 + n * 4 + 4], spot = (q) => on(q, side * (SIDE + 72)), [p, q] = side < 0 ? [spot(k), spot(e)] : [spot(e), spot(k)], u = (side < 0 ? n : many - n) * 48 + k0 * 32, z1 = plateau(p[0], p[1]) - 8, z2 = plateau(q[0], q[1]) - 8; w.quad([p[0], p[1], z1 + 66], [q[0], q[1], z2 + 66], [q[0], q[1], z2], [p[0], p[1], z1], art.crowd[(n >> 2) % 3], [[u, 0], [u + 48, 0], [u + 48, 63.9], [u, 63.9]], { two: true }); }
-  // Berries and crumbs at the foot of the cliffs and along the ledges
-  for (let k = 14; k < N; k += 13) for (const side of [-1, 1]) {
-    if (random() < 0.5 || inBridge(k - 6) || inBridge(k + 6) || (k > at.cake - 8 && k < at.drop + 8) || (side > 0 && atFalls(k)) || low(k, side)) continue;
-    const [x, y, z] = on(k, side * (SIDE - 1 + random() * 8)), kind = random(), r = 9 + random() * 9;
-    if (kind < 0.35) w.shape([ball([x, y, z + r * 0.8], [r, r, r * 0.94], skinOf('#3c50a8')), tube([x, y, z + r * 1.6], [x, y, z + r * 1.8], r * 0.3, skinOf('#283068'), r * 0.45)]);
-    else if (kind < 0.75) w.shape([block([x, y, z + r * 0.5], [r * 1.5, r * 1.2, r * 0.9], kind < 0.55 ? PALE : RICH, random() * 3, 0.2), block([x + 18, y + 12, z + 4], [8, 7, 7], BUTTER, random() * 3)]);
+  // Crumbs at the foot of the cliffs, and now and then some topping that slid off: blueberries and a strawberry, in a spoonful of cream
+  for (let k = 14, n = 0; k < N; k += 13) for (const side of [-1, 1]) {
+    if (inBridge(k - 6) || inBridge(k + 6) || (k > at.cake - 8 && k < at.drop + 8) || (side > 0 && atFalls(k)) || low(k, side)) continue;
+    if (++n % 15 === 7 && !CROSSINGS().some((o) => Math.abs(o.at - k) < 16)) {
+      const put = (along, out) => on(k + along / STEP, side * (SIDE + out)), back = point(k).angle + Math.PI + side * 0.6, [x, y, z] = put(0, 2);
+      w.shape([ball([x, y, z + 1], [34, 24, 7], CREAM, point(k).angle), ball([...put(12, 8).slice(0, 2), z + 5], [18, 15, 10], CREAM)]); strawberry(...put(14, 4).slice(0, 2), z + 8, 13);
+      for (const [along, out, r] of [[-20, 0, 12], [-3, -10, 11], [-6, 9, 12]]) blueberry(...put(along, out).slice(0, 2), z + 5, r, back); continue;
+    }
+    if (random() < 0.62) continue;
+    const [x, y, z] = on(k, side * (SIDE - 1 + random() * 8)), r = 9 + random() * 9;
+    if (random() < 0.7) w.shape([block([x, y, z + r * 0.5], [r * 1.5, r * 1.2, r * 0.9], random() < 0.5 ? PALE : RICH, random() * 3, 0.2), block([x + 18, y + 12, z + 4], [8, 7, 7], BUTTER, random() * 3)]);
     else w.shape([block([x, y, z + r * 0.4], [r, r * 0.8, r * 0.6], skinOf(TOAST), random() * 3, 0.3)]);
   }
   // Arrows on the outside of the corners
@@ -334,7 +359,9 @@ const buildCanyon = (t) => {
 
   // ---- Flat on the road ----
   t.puddles = PUDDLES().map((o) => ({ ...o, ...t.beside(o.at, o.m) }));
-  const lay = (k1, k2, m1, m2, picture, u, v, up = 0.9) => { for (let k = k1; k < k2; k += 2) { const e = Math.min(k2, k + 2), a = (k - k1) / (k2 - k1), b = (e - k1) / (k2 - k1); w.quad(on(k, m1, up), on(e, m1, up), on(e, m2, up), on(k, m2, up), picture, v ? [[0, a * v], [0, b * v], [u, b * v], [u, a * v]] : [[0, k * STEP], [0, e * STEP], [u, e * STEP], [u, k * STEP]]); } };
+  const starts = [0, at.over, at.drop + 1, N + 1], rib = (k) => { const n = starts.findIndex((v) => v > k) - 1, a = starts[n] + Math.floor((k - starts[n]) / 4) * 4; return [a, Math.min(a + 4, starts[n + 1] - 1)]; }; // (the road's made of flat pieces, four points long: whatever lies on it has to bend where they do, or it sinks in on a slope)
+  const flatOn = (k, m, up) => { const [a, b] = rib(k), p = on(a, m, up), q = on(b, m, up), f = b > a ? (k - a) / (b - a) : 0; return p.map((v, n) => lerp(v, q[n], f)); };
+  const lay = (k1, k2, m1, m2, picture, u, v, up = 0.9) => { for (let k = k1; k < k2 - 1e-6;) { const e = Math.min(k2, rib(k)[1] > k ? rib(k)[1] : k + 1), a = (k - k1) / (k2 - k1), b = (e - k1) / (k2 - k1); w.quad(flatOn(k, m1, up), flatOn(e, m1, up), flatOn(e, m2, up), flatOn(k, m2, up), picture, v ? [[0, a * v], [0, b * v], [u, b * v], [u, a * v]] : [[0, k * STEP], [0, e * STEP], [u, e * STEP], [u, k * STEP]]); k = e; } };
   for (const o of t.puddles) { const d = o.r / STEP; lay(o.at - d, o.at + d, o.m - o.r, o.m + o.r, art.puddle, 127.9, 127.9); }
   t.streams = STREAMS();
   for (const o of t.streams) lay(o.from, o.to, o.m - o.wide, o.m + o.wide, art.melt[0], 127.9, 0, 1.1);
@@ -479,7 +506,7 @@ const cream = () => {
 };
 
 const CANYON = {
-  id: 'butter', name: 'BUTTER CANYON', times: 'butter-1', road: HALF, unit: 2.75, rough: 0.72, course, verge: SIDE - HALF, skip: 0.03, still: true,
+  id: 'butter', name: 'BIG BUTTER CANYON', times: 'butter-1', road: HALF, unit: 2.75, rough: 0.72, course, verge: SIDE - HALF, skip: 0.03, still: true,
   boxRows: [0.13, 0.4, 0.7],
   dust: ['#d8a860', '#f0d090', '#b87440'], clods: ['#f8e078', '#f4d458', '#fcf0b0'],
   sky: ['#4c9ce8', '#64acf0', '#80bcf4', '#a0d0f8', '#c4e4f8'], hills: mesas, clouds: cream, earth: '#f0d068',
