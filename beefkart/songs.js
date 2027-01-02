@@ -263,6 +263,43 @@ export const SONGS = {
       sing: '-/16 | -/8 G5/4 A5/4 | -/16 | -/8 F5/4 G5/4 | -/16 | -/8 Eb5/4 F5/4 | G5/16 | D#5/12 -/4' },
   },
 
+  // Butter Canyon: warm desert soul, as smooth as what it's driven through. The tune is one phrase that slips down
+  // with the chords under it (G to F, and back up), and the chorus opens onto Bb, a long way from home
+  butter: {
+    bpm: 108, swing: 0.57, key: -5, gain: 1.3, order: ['I', 'A', 'A2', 'B', 'C', 'A3', 'D', 'B2'], loop: 1,
+    parts: {
+      lead: { on: 'twang', vol: 0.66, pan: 0.1, echo: 0.35 }, top: { on: 'whistle', vol: 0.5, pan: -0.1, echo: 0.45 }, flute: { on: 'flute', vol: 0.42, pan: 0.4, echo: 0.45 }, brass: { on: 'brass', vol: 0.4, pan: -0.25, echo: 0.2 }, low: { on: 'trombone', vol: 0.34, pan: -0.4, play: 'harmony' },
+      keys: { on: 'epiano', vol: 0.5, pan: -0.3, play: 'chord', voices: 4, echo: 0.15 }, sing: { on: 'ooh', vol: 0.3, pan: 0.25, play: 'chord', voices: 3, echo: 0.35 }, clav: { on: 'clav', vol: 0.36, pan: 0.45, play: 'chord', voices: 3 },
+      drops: { on: 'kalimba', vol: 0.4, pan: 0.35, play: 'arp', echo: 0.5 }, bass: { on: 'finger', vol: 0.53, play: 'bass' }, drums: { vol: 0.5, play: 'drums' }, hands: { vol: 0.4, pan: 0.3, play: 'drums', echo: 0.15 },
+    },
+    places: { // behind the falls it's all echo and drips. Up on the pancakes the sky opens, and a choir joins in
+      falls: { as: { lead: [['twang', 0.7], ['marimba', 0.7]], brass: [['brass', 0.6], ['ooh', 0.7]], keys: [['epiano', 0.8], ['glass', 0.3, 12]] }, hits: { s: [['s', 0.6], ['f', 0.7]] }, tone: 5600, room: 0.32, echo: 1.35, door: 2000 },
+      mesa: { as: { lead: [['twang', 0.8], ['whistle', 0.55, 12]], sing: [['choir', 1.1]], brass: [['brass', 0.9], ['strings', 0.45, 12]] }, room: 0.08, echo: 1.35 },
+    },
+    patterns: { keys: 'x-----..x---....', bass: 'R.....R.8...5.l.', drums: { k: 'x.....x...x.....', s: '....x.......x...', h: 'x.x.x.x.x.x.x.xo' }, hands: { y: '......o...o.....', z: '..............o.' } },
+    I: { louder: 1.75, chords: 'Gmaj9 | Fmaj9 | Gmaj9 | Fmaj9', bass: '................|................|R.....R.8...5.l.', drums: { k: '................|................|x.....x...x.....', f: '....x.......x...' }, drops: '0.....2.....4...' },
+    A: { louder: 1.15, chords: 'Gmaj9 | Fmaj9 | Gmaj9 | Fmaj9 | Em9 | Ebmaj9 | Am9 | D9sus4', hands: { y: '......o...o.....', z: '..............o.' },
+      lead: 'D5/6 B4/2 A4/8 | C5/6 A4/2 G4/8 | D5/4 G5/4 F#5/8 | E5/12 -/4 | G5/6 F#5/2 D5/8 | G5/6 F5/2 D5/8 | E5/4 C5/4 B4/8 | A4/12 -/4',
+      flute: '-/16 | -/16 | -/16 | -/8 G5/2 A5/2 C6/4 | -/16 | -/16 | -/16 | -/6 E5/2 G5/2 A5/2 D6/4' },
+    A2: { chords: 'Gmaj9 | Fmaj9 | Gmaj9 | Bbmaj9 | Ebmaj9 | Dm9 | Cm9 | D9sus4', sing: 'x---------------',
+      lead: 'D5/6 B4/2 A4/8 | C5/6 A4/2 G4/8 | D5/4 G5/4 B5/8 | A5/12 F5/4 | G5/6 Bb5/2 D5/8 | F5/6 A5/2 C5/8 | Eb5/4 D5/4 G4/8 | A4/12 -/4',
+      brass: '-/16 | -/12 C5/2 E5/2 | -/16 | -/16 | -/12 D5/2 F5/2 | -/16 | -/16 | -/8 G4/2 A4/2 C5/4' },
+    B: { louder: 1.05, chords: 'Bbmaj9 | Am7 | Abmaj9 | Gm9 | Cmaj9 | Bm7 | Ebmaj9 | D7#9', low: 'brass', sing: 'x---------------', keys: 'x---------x-----', bass: 'R..R..8.R...5.l.', drums: { k: 'x.....x.x.......', s: '....x.......x...', h: 'x.x.x.x.x.x.x.x.', x: 'x...............|................|................|................' }, // over the top, and the whole canyon's in view
+      brass: 'F5/6 D5/2 C5/8 | E5/6 C5/2 G4/8 | Eb5/4 G5/4 Bb5/8 | A5/12 -/4 | G5/6 E5/2 D5/8 | F#5/6 D5/2 A4/8 | G5/4 Bb5/4 D6/8 | C6/4 A5/4 F#5/8',
+      lead: '-/16 | -/8 G4/2 C5/2 E5/4 | -/16 | -/4 G4/2 Bb4/2 D5/8 | -/16 | -/8 A4/2 D5/2 F#5/4 | -/16 | -/16' },
+    C: { louder: 1.3, chords: 'Em7 | Em7 | A9 | A9 | Em7 | Em7 | Cmaj9 | D9sus4', keys: null, clav: '..x...x...x..x..', bass: 'R..R....8.R.5.R.|R..R....8...5.l.', drums: { k: 'x..x......x.....', s: '....x.......x...', h: 'x.xxx.x.x.xxx.x.' }, hands: { y: '..o...o.o...o...', z: '.......o......o.' }, // just a few of them, trading licks
+      lead: 'E4/2 G4/2 A4/4 B4/2 A4/6 | -/16 | E4/2 G4/2 A4/4 C#5/2 B4/6 | -/16 | E4/2 G4/2 A4/4 B4/2 D5/6 | -/16 | E5/6 D5/2 B4/8 | C5/8 A4/8',
+      flute: '-/16 | -/2 E5/2 G5/2 B5/2 A5/4 F#5/4 | -/16 | -/2 E5/2 G5/2 B5/2 C#6/8 | -/16 | -/2 G5/2 B5/2 D6/2 B5/4 A5/4 | -/16 | -/16' },
+    A3: { chords: 'Gmaj9 | Fmaj9 | Gmaj9 | Bbmaj9 | Ebmaj9 | Dm9 | Cm9 | D9sus4', sing: 'x---------------', drops: '0.....2.....4...', // the tune, whistled, and the guitar wanders around it
+      top: 'D5/6 B4/2 A4/8 | C5/6 A4/2 G4/8 | D5/4 G5/4 B5/8 | A5/12 F5/4 | G5/6 Bb5/2 D5/8 | F5/6 A5/2 C5/8 | Eb5/4 D5/4 G5/8 | A5/12 -/4',
+      lead: '-/16 | -/8 C4/2 E4/2 A4/4 | -/16 | -/12 D5/2 C5/2 | -/16 | -/8 A4/2 F4/2 D4/4 | -/16 | D4/2 G4/2 A4/2 C5/2 E5/8' },
+    D: { louder: 1.15, chords: 'Ebmaj9 | Ebmaj9 | Gmaj9 | Gmaj9 | Dbmaj9 | Dbmaj9 | Am9 | D9sus4', keys: 'x---------------', sing: 'x---------------', drops: '0..1..2..3..4...', bass: 'R-------....5-..|8-----..R---....', hands: null, drums: { k: 'x...............|........x.......', f: '........x.......', t: 'x.,.x.,.x.,.x.,.' }, // it all melts
+      top: 'Bb5/12 G5/4 | F5/16 | B5/12 G5/4 | F#5/16 | Ab5/12 F5/4 | Eb5/12 C5/4 | E5/8 G5/8 | A5/12 -/4' },
+    B2: { louder: 1.05, chords: 'Bbmaj9 | Am7 | Abmaj9 | Gm9 | Cmaj9 | Bm7 | Ebmaj9 | D9sus4', low: 'brass', sing: 'x---------------', keys: 'x---------x-----', bass: 'R..R..8.R...5.l.', drums: { k: 'x.....x.x.....x.', s: '....x.......x...', h: 'x.x.x.x.x.x.x.x.', x: 'x...............|................|................|................' }, // higher, and home again
+      brass: 'F5/6 D5/2 C5/8 | E5/6 G5/2 C6/8 | Bb5/4 G5/4 Eb5/8 | D5/12 -/4 | G5/6 E5/2 D5/8 | F#5/6 A5/2 D6/8 | C6/4 Bb5/4 G5/8 | A5/12 -/4',
+      flute: '-/16 | -/16 | -/16 | -/4 G5/2 Bb5/2 D6/8 | -/16 | -/16 | -/16 | -/4 G5/2 A5/2 C6/2 E6/2 D6/4' },
+  },
+
   // Beef Tape: jungle and drum and bass. The drums and the pads are the song: chopped up breaks that never do the
   // same thing for long, over wide chords that open and close. The stabs (a whole chord on every key, like a
   // sampler) only come in for a chorus, S, and there they take turns with the drums, a bar each

@@ -5,10 +5,10 @@
 // "buildStudio" makes the cassette and everything around it, and "stageStudio" is what moves. Whatever bounces
 // along with the music gets it from sound.js ("pulse"): every channel on the mixing desk is one part of the song,
 // and the keys that light up on the synths are the notes you hear. On the last lap somebody presses FAST FORWARD.
-import { AROUND, LETTERS, STEP, TRACKS, clamp, newCanvas, ink, turnTo } from './tracks.js?v=132';
-import { SONGS, channelOf, compile, listen } from './songs.js?v=132';
-import { lerp, skinOf, soft } from './rodeo.js?v=132';
-import { ball, block, builder, createView, skin, tube } from './world.js?v=132';
+import { AROUND, LETTERS, STEP, TRACKS, clamp, newCanvas, ink, turnTo } from './tracks.js?v=133';
+import { SONGS, channelOf, compile, listen } from './songs.js?v=133';
+import { lerp, skinOf, soft } from './rodeo.js?v=133';
+import { ball, block, builder, createView, skin, tube } from './world.js?v=133';
 
 const TAU = Math.PI * 2;
 const HALF = 130;                       // from the middle of the road to its edge
@@ -196,7 +196,7 @@ const paintAll = () => {
   art.mug = paint(256, 128, (pen) => { rect(pen, 0, 0, 256, 128, '#f4f0e8'); pen.fillStyle = '#282430'; for (const [x, y, a, b] of [[20, 40, 22, 17], [66, 96, 26, 18], [110, 30, 18, 24], [150, 100, 20, 15], [200, 44, 26, 20], [236, 104, 16, 14]]) { pen.beginPath(); pen.ellipse(x, y, a, b, x, 0, TAU); pen.fill(); } rect(pen, 0, 0, 256, 5, '#d8d4cc'); });
   // Three of Diet Beef's records, in their sleeves. (Just a color until the pictures are here)
   art.albums = ['#3868d8', '#58b0f8', '#a848b0'].map((color) => screen(256, 256, (pen) => rect(pen, 0, 0, 256, 256, color)));
-  { const covers = new Image(); covers.src = new URL('./albums.webp?v=132', import.meta.url);
+  { const covers = new Image(); covers.src = new URL('./albums.webp?v=133', import.meta.url);
     covers.onload = () => art.albums.forEach((album, n) => { const [, pen] = newCanvas(256, 256); pen.drawImage(covers, n * -256, 0); album.still.set(shrinkColors(pen.getImageData(0, 0, 256, 256).data)); album.clear(); album.done(); }); }
   art.vinyl = ['#c83828', '#f0a030', '#38a8b8'].map((label) => paint(128, 128, (pen) => { rect(pen, 0, 0, 128, 128, '#16141c'); for (let r = 61; r > 22; r -= 3) ring(pen, 64, 64, r, 1, '#302c3a'); pen.fillStyle = 'rgb(200 210 240 / 0.28)'; for (const a of [-0.9, 2.24]) { pen.beginPath(); pen.moveTo(64, 64); pen.arc(64, 64, 62, a, a + 0.36); pen.fill(); } disc(pen, 64, 64, 21, label); disc(pen, 64, 64, 3, '#16141c'); }));
   art.card = paint(16, 16, (pen) => rect(pen, 0, 0, 16, 16, '#e8e4dc'));

@@ -18,6 +18,7 @@ const SCENES = {
   rodeo: { at: 3520, side: -20, turn: -0.03, sky: 38, eye: 18, cast: [{ cow: 'dietbeef', kart: 'classic', far: 140, across: -8, face: -0.5 }, { cow: 'tbone', kart: 'hay', far: 280, across: 66, face: 0.4 }] },
   cheese: { at: 30, eye: 20, cast: [{ cow: 'dietbeef', kart: 'classic', far: 140, across: 4, face: -0.5 }, { cow: 'brisket', kart: 'grill', far: 280, across: -50, face: 0.4 }] },
   tape: { at: 200, turn: -0.06, sky: 39, eye: 20, cast: [{ cow: 'dietbeef', kart: 'classic', far: 140, across: 26, face: -0.5 }, { cow: 'slider', kart: 'milk', far: 280, across: -54, face: 0.4 }] },
+  butter: { at: 448, turn: -0.2, sky: 41, eye: 20, cast: [{ cow: 'dietbeef', kart: 'classic', far: 140, across: -26, face: 0.5 }, { cow: 'patty', kart: 'burger', far: 280, across: 20, face: -0.4 }] },
 };
 const browser = await chromium.launch(), page = await browser.newPage({ viewport: { width: 1000, height: 760 } });
 await page.goto('http://localhost:8123/site.webmanifest'); // any page at this address will do
@@ -30,7 +31,7 @@ const url = await page.evaluate(async (scenes) => {
   sheet.width = w; sheet.height = h * Object.keys(scenes).length;
   let k = 0;
   for (const [id, { comet, ...scene }] of Object.entries(scenes)) {
-    if (!['farm', 'rodeo', 'cheese', 'tape'].includes(id)) { debug.fetchSheet({ id, sheet: true }); await wait(() => debug.sheets[id]); }
+    if (!['farm', 'rodeo', 'cheese', 'tape', 'butter'].includes(id)) { debug.fetchSheet({ id, sheet: true }); await wait(() => debug.sheets[id]); }
     for (const { cow, kart } of scene.cast) await wait(() => debug.pairing(cow, kart));
     debug.useTrack(id);
     if (id === 'tape') await new Promise((r) => setTimeout(r, 800)); // (its album covers are still on their way)

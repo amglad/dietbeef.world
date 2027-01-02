@@ -1,7 +1,7 @@
 // ==== BEEFKART's sound: every instrument, effect and moo is made here, with no recordings ====
 // Works like a 16-bit console: short waves made up front, played back at different speeds,
 // through one shared echo. The songs themselves are in songs.js.
-import { SONGS, compile, listen } from './songs.js?v=132'; // (raise this along with the others: see the top of game.js)
+import { SONGS, compile, listen } from './songs.js?v=133'; // (raise this along with the others: see the top of game.js)
 
 const RATE = 32000, TAU = Math.PI * 2, LOW = 0.0001;
 const hz = (note) => 440 * 2 ** ((note - 69) / 12);
@@ -267,6 +267,12 @@ const EFFECTS = {
   putback: (p) => run(p, [60, 64, 67, 72, 76], 0.05, 'marimba', 0.5, 0.1),
   smash: (p) => { p.noise(0, { f: 5200, to: 2400, time: 0.25, vol: 0.5 }); run(p, [98, 93, 101, 95, 90], 0.035, 'bell', 0.4, 0.15); p.drum(0, 'k', 0.6); }, // crockery
   squish: (p) => { p.noise(0, { f: 420, to: 1500, time: 0.22, vol: 0.5, q: 3 }); p.tone(0, { f: 240, to: 560, time: 0.2, vol: 0.16, wave: 'sine', wave2: 24 }); },
+  // Butter Canyon
+  melt: (p) => { p.noise(0, { f: 300, to: 1300, time: 1.1, vol: 0.5, q: 1.2, a: 0.3 }); p.tone(0, { f: 520, to: 150, time: 1, vol: 0.2, wave: 'sine', wave2: 6 }); for (const [at, f] of [[0.5, 700], [0.72, 560], [0.9, 820], [1.06, 640]]) p.tone(at, { f, to: f * 1.9, time: 0.06, vol: 0.2, wave: 'sine' }); }, // the whole canyon goes soft, and starts to drip
+  splat: (p) => { p.drum(0, 'm', 0.9); p.noise(0, { f: 800, to: 200, time: 0.24, vol: 0.7, q: 0.9 }); p.tone(0.04, { f: 330, to: 120, time: 0.2, vol: 0.2, wave: 'sine' }); }, // a soft lump landing
+  glide: (p) => { p.noise(0, { f: 500, to: 2600, time: 0.5, vol: 0.4, q: 1.4, a: 0.08 }); p.tone(0, { f: 330, to: 880, time: 0.42, vol: 0.14, wave: 'sine', a: 0.05 }); },
+  berryhit: (p) => { p.drum(0, 'k', 0.9); p.tone(0, { f: 190, to: 620, time: 0.26, vol: 0.3, wave: 'sine', wave2: 16 }); p.noise(0.03, { f: 1200, to: 400, time: 0.2, vol: 0.5, q: 1.5 }); }, // boing, and some juice
+  splathit: (p) => { p.noise(0, { f: 1000, to: 220, time: 0.4, vol: 0.7, q: 0.8 }); p.tone(0, { f: 620, to: 160, time: 0.45, vol: 0.26, wave: 'sine', wave2: 10 }); p.drum(0, 'm', 0.8); },
   splash: (p) => { p.noise(0, { f: 1500, to: 600, time: 0.4, vol: 0.5, q: 0.8 }); for (let n = 0; n < 3; n++) p.tone(0.08 + n * 0.09, { f: 500 + n * 120, to: 1000 + n * 150, time: 0.06, vol: 0.2, wave: 'sine' }); },
   // Item boxes
   box: (p) => { p.noise(0, { f: 5000, to: 1500, time: 0.18, vol: 0.4 }); run(p, [84, 88, 91, 96], 0.03, 'bell', 0.4, 0.2); },
@@ -355,6 +361,7 @@ const EFFECTS = {
 };
 const LEVELS = { // evens them out: how loud each one should be in the game
   stomp: 0.6, stomphit: 0.95, cuphit: 2, boothit: 1.4, boot: 1, chute: 0.9, firework: 0.5, lights: 0.9,
+  melt: 1.2, splat: 0.85, glide: 1.3, berryhit: 1.1, splathit: 0.85,
   press: 0.75, thud: 1.4, cheesehit: 2.1, presshit: 1, slice: 0.9, slicehit: 1.2, weighed: 0.9, heavy: 2, alarm: 0.8, wind: 0.8,
   gas: 1.5, stink: 1.3, clang: 1.3, clanghit: 0.9, clanged: 1,
   honk: 1.1, carhit: 0.9, pad: 2.1, bog: 1.3, swap: 1.9,

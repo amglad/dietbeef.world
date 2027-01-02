@@ -5,7 +5,7 @@
 // matter what order things are drawn in, and a floor or a wall can never show what's behind it.
 //
 // The karts and items are still flat pictures. "hide" says which part of one is behind something.
-import { LENS, SQUARE, clamp } from './tracks.js?v=132';
+import { LENS, SQUARE, clamp } from './tracks.js?v=133';
 
 const NEAR = 3;      // nothing closer to the camera than this is drawn
 const CELL = 640;    // the world is cut into squares this size, and only those in sight are drawn
@@ -29,7 +29,7 @@ export const skin = (w, h, paint) => {
   }
   return { lit: { 8: levels }, levels, holes, w, h };
 };
-const inLight = (art, light) => (art.lit[light] ||= art.levels.map(({ map, w, h }) => ({ w, h, map: map.map((c) => (c ? shine(c, light / 8) : 0)) })));
+export const inLight = (art, light) => (art.lit[light] ||= art.levels.map(({ map, w, h }) => ({ w, h, map: map.map((c) => (c ? shine(c, light / 8) : 0)) })));
 const shine = (c, much) => (255 << 24 | Math.min(255, (c >>> 16 & 255) * (much * 0.86 + 0.14)) << 16 | Math.min(255, (c >>> 8 & 255) * much) << 8 | Math.min(255, (c & 255) * much)) >>> 0; // (shadows are a little blue)
 
 // Five flat shades of a color, dark to light, like the ones in make-sprites.mjs
