@@ -7,15 +7,15 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=126';
-import { createSound } from './sound.js?v=126';
-import { KEYPAD, join, newRoom } from './online.js?v=126';
-import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, paintPads, putBack, randomFrom, turnTo } from './tracks.js?v=126';
-import { drape } from './world.js?v=126';
-import { FIREWORKS, FUSE } from './rodeo.js?v=126'; // (and it adds its track to TRACKS)
-import './cheese.js?v=126'; // (so does this one)
-import './tape.js?v=126'; // (and this one)
-const VERSION = '?v=126'; // raise them all (here, the eight lines above, sound.js, world.js, rodeo.js, cheese.js, tape.js and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=127';
+import { createSound } from './sound.js?v=127';
+import { KEYPAD, join, newRoom } from './online.js?v=127';
+import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, paintPads, putBack, randomFrom, turnTo } from './tracks.js?v=127';
+import { drape } from './world.js?v=127';
+import { FIREWORKS, FUSE } from './rodeo.js?v=127'; // (and it adds its track to TRACKS)
+import './cheese.js?v=127'; // (so does this one)
+import './tape.js?v=127'; // (and this one)
+const VERSION = '?v=127'; // raise them all (here, the eight lines above, sound.js, world.js, rodeo.js, cheese.js, tape.js and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -823,7 +823,7 @@ export const mount = async (section) => {
       settle(k, false);
     });
     bits = []; spills = []; clouds = []; clangs = []; flying = []; shower = []; lastDrone = 0; raceTime = 0; record = null; tape = []; calmStorm();
-    for (const b of boxes) { b.gone = 0; settle(b); } news = null; wrongWay = 0;
+    skyLuck = online ? online.at % 1e6 : Math.floor(Math.random() * 1e6); for (const b of boxes) { b.gone = b.sky === undefined ? 0 : 1e9; b.round = -1; settle(b); } news = null; wrongWay = 0;
     rank(); if (camera.rest) land();
     Object.assign(camera, { angle: you.angle, x: you.x - Math.cos(you.angle) * BEHIND, y: you.y - Math.sin(you.angle) * BEHIND });
     track.stage?.reset(); stageTime = -3;
@@ -1147,11 +1147,31 @@ export const mount = async (section) => {
     sink(f, wasZ, dt);
   };
   const crack = (b, k) => { // an item box
-    b.gone = 1.36; // seconds until it's back
+    b.gone = b.sky === undefined ? 1.36 : 1e9; // seconds until it's back. (One from the sky is only good once)
     hear('box', k, 300);
     for (let n = 0; n < 14; n++) bits.push({ x: b.x, y: b.y, up: 6, rise: 20 + Math.random() * 50, vx: k.vx * 0.6 + (Math.random() - 0.5) * 90, vy: k.vy * 0.6 + (Math.random() - 0.5) * 90, life: 0.3 + Math.random() * 0.4, size: 1.6 + Math.random() * 1.6, color: ['#2c68d8', '#f8f4ec', '#d83028'][n % 3] }); // plastic, milk and caps
   };
+  // Boxes that drop out of the sky (track.boxRain), a few at a time, each somewhere else on the road every time.
+  // It all follows from the race's clock and one number, so online they're in the same places for everybody
+  let skyLuck = 0;
+  const FALL = 1.15, rainBoxes = () => {
+    const { many, every, first, stay } = track.boxRain;
+    for (const b of boxes) if (b.sky !== undefined) {
+      const since = raceTime - first - b.sky * every, round = Math.floor(since / (many * every)), age = since - round * many * every;
+      if (round < 0) continue;
+      if (b.round !== round) {
+        const random = randomFrom(skyLuck + b.sky * 977 + round * 7919);
+        for (let tries = 0; tries < 12; tries++) { const p = pathAt(Math.floor(random() * N)), side = (random() * 2 - 1) * (p.half - 28); b.x = p.x - Math.sin(p.angle) * side; b.y = p.y + Math.cos(p.angle) * side; if (!boxes.some((o) => o !== b && o.gone < 9 && Math.hypot(o.x - b.x, o.y - b.y) < 110)) break; } // (not on top of the others)
+        Object.assign(b, { round, gone: 0, down: false }); settle(b);
+      }
+      const t = age - FALL;
+      b.up = t < 0 ? 460 * (1 - (age / FALL) ** 2) : 20 * Math.abs(Math.sin(t * 7)) * Math.exp(-t * 3.5); // down it comes, and bounces
+      if (t >= 0 && !b.down) { b.down = true; if (b.gone <= 0) { hear('land', b, 420); for (let n = 0; n < 8; n++) { const a = n / 8 * TAU; bits.push({ x: b.x, y: b.y, z: b.z, up: 2, rise: 14 + Math.random() * 14, vx: Math.cos(a) * 55, vy: Math.sin(a) * 55, life: 0.4, size: 2.2, color: track.dust[n % 3] }); } } }
+      if (age > stay) b.gone = 1e9; else b.blink = age > stay - 1.5; // (nobody wanted it)
+    }
+  };
   const moveItems = (dt) => {
+    if (track.boxRain && (mode === 'race' || mode === 'finish')) rainBoxes();
     for (const k of field) {
       k.sauced += dt;
       if (k.flat > 0 && (k.flat -= dt) <= 0) { // out from under the cleaver, and up it goes
@@ -1167,7 +1187,7 @@ export const mount = async (section) => {
         if (o.far) { o.ring--; shout('spent', karts.indexOf(k), karts.indexOf(o)); } else spend(o);
       }
       if (k.roll > 0 && (k.roll -= dt) <= 0) { hold(k, deal(k)); k.wait = (0.6 + Math.random() * 2.5) / level.engine * (track.frenzy ? 0.5 : 1); }
-      for (const b of boxes) if (b.gone <= 0 && Math.hypot(b.x - k.x, b.y - k.y) < 9 + 7 * k.size && level2(b, k)) {
+      for (const b of boxes) if (b.gone <= 0 && !(b.up > 34) && Math.hypot(b.x - k.x, b.y - k.y) < 9 + 7 * k.size && level2(b, k)) {
         crack(b, k);
         shout('box', karts.indexOf(k), boxes.indexOf(b));
         if (!k.item && k.roll <= 0 && k.herd <= 0 && !k.done) k.roll = rules().items === 1 || track.frenzy ? 0.8 : 1.2; // one item at a time
@@ -1508,6 +1528,10 @@ export const mount = async (section) => {
       if (!level2(s, k)) continue;
       const dx = s.x - k.x, dy = s.y - k.y, front = dx * cos + dy * sin, side = dy * cos - dx * sin;
       if (front > 0 && front < 40 + 60 * level.engine && Math.abs(side) < 20) lane += (side > 0 ? -1 : 1) * 24;
+    }
+    if (track.boxRain && !k.item && k.roll <= 0) for (const b of boxes) if (b.sky !== undefined && b.gone <= 0 && b.up < 120) { // and they go for a box that fell nearby
+      const dx = b.x - k.x, dy = b.y - k.y, front = dx * cos + dy * sin, side = dy * cos - dx * sin;
+      if (front > 10 && front < 240 && Math.abs(side) < 90) { lane += side; break; }
     }
     for (const c of clouds) { // half of them see a gas cloud coming
       const dx = c.x - k.x, dy = c.y - k.y, front = dx * cos + dy * sin, side = dy * cos - dx * sin;
@@ -3052,7 +3076,8 @@ export const mount = async (section) => {
     const { row, place, ghost: rival } = record, high = tall(), middle = W / 2, best = place === 0, color = best ? '#f8d838' : '#f8f8f8';
     write(best ? 'NEW RECORD!' : place > 0 ? `${PLACES[place]} BEST` : 'FINISH!', middle, high ? 26 : 7, { size: 2, color });
     write(timeText(row.time), middle, high ? 54 : 29, { size: 3, color });
-    write(row.laps.length > 3 ? row.laps.map(lapText).join(' ') : row.laps.map((t) => timeText(t)).join('  '), middle, high ? 90 : 59, { color: '#d0d8e8' });
+    if (row.laps.length > 5) [row.laps.slice(0, 4), row.laps.slice(4)].forEach((some, n) => write(some.map(lapText).join(' '), middle, (high ? 86 : 54) + n * 10, { color: '#d0d8e8' }));
+    else write(row.laps.length > 3 ? row.laps.map(lapText).join(' ') : row.laps.map((t) => timeText(t)).join('  '), middle, high ? 90 : 59, { color: '#d0d8e8' });
     const wide = Math.min(W - 16, 200), left = Math.round((W - wide) / 2), top = high ? 128 : 88, step = high ? 25 : Math.min(19, Math.floor((H - top - 33) / 5));
     if (rival) { const by = rival.time - row.time; write(by > 0 ? `YOU BEAT THE GHOST BY ${by.toFixed(2)}` : by < 0 ? `THE GHOST WON BY ${(-by).toFixed(2)}` : 'A TIE WITH THE GHOST!', middle, top - 14, { color: by > 0 ? '#70d048' : '#f8f8f8' }); }
     else write('BEST TIMES', middle, top - 14, { color: '#f8d838' });
@@ -3645,7 +3670,7 @@ export const mount = async (section) => {
     // Items: spills lie flat, so they go under everything
     for (const s of spills) { const [side, far] = see(s.x, s.y); if (far > 14 && far < 900) { if (s.low) list.push({ far: far + s.r, side, milk: s, real: far }); else if (base > 1) { eye = track.scene ? eyeOver(s.x, s.y, far, side, s.z) : base; if (eye < 9e4 && eye > 1) drawSpill(s, far, side); eye = base; } } }
     const spinning = performance.now() / 1000;
-    for (const b of boxes) if (b.gone <= 0) { const [side, far] = see(b.x, b.y); if (far > 24 && (far < 1300 || pitch)) list.push({ far, side, prop: { name: 'box', frame: calm ? 2 : Math.floor(spinning * 14) % 16, scale: 0.52 / 1.7, lift: 3 + Math.sin(spinning * 4 + b.x) * 1.5 }, on: b }); }
+    for (const b of boxes) if (b.gone <= 0 && !(b.blink && Math.floor(spinning * 7) % 2)) { const [side, far] = see(b.x, b.y); if (far > 24 && (far < 1300 || pitch)) list.push({ far, side, prop: { name: 'box', frame: calm ? 2 : Math.floor(spinning * 14) % 16, scale: 0.52 / 1.7, lift: 3 + Math.sin(spinning * 4 + b.x) * 1.5 + (b.up || 0), ...(b.up > 1 && { shadow: 5 + 6 * Math.max(0, 1 - b.up / 460) }) }, on: b }); }
     for (const f of flying) {
       const [side, far] = see(f.x, f.y);
       if (f.kind === 'bull') { if (far > 16) list.push({ far, side, prop: { name: 'bull', frame: (((Math.round((f.angle - Math.atan2(f.y - camera.y, f.x - camera.x)) / TAU * 16) % 16) + 16) % 16) + 16 * (Math.floor(f.age * 9) % 2), scale: 0.5, lift: (f.hop || 0) + Math.abs(Math.sin(f.age * 14)) * 3, shadow: f.hop ? 0 : 13 }, on: f }); continue; }

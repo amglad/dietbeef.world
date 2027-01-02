@@ -1,14 +1,14 @@
-// ==== 7. Beef Tape: five quick laps around a figure 8, on top of a cassette ====
+// ==== 7. Beef Tape: seven quick laps around a figure 8, on top of a cassette ====
 // The cassette lies on the desk of a recording studio. The road goes around its two reels and crosses itself in the
 // middle, all on one level, so there's always somebody coming the other way. Drawn by world.js, like Ribeye Rodeo.
 //
 // "buildStudio" makes the cassette and everything around it, and "stageStudio" is what moves. Whatever bounces
 // along with the music gets it from sound.js ("pulse"): every channel on the mixing desk is one part of the song,
 // and the keys that light up on the synths are the notes you hear. On the last lap somebody presses FAST FORWARD.
-import { AROUND, LETTERS, STEP, TRACKS, clamp, newCanvas, ink, turnTo } from './tracks.js?v=126';
-import { SONGS, channelOf, compile, listen } from './songs.js?v=126';
-import { lerp, skinOf, soft } from './rodeo.js?v=126';
-import { ball, block, builder, createView, skin, tube } from './world.js?v=126';
+import { AROUND, LETTERS, STEP, TRACKS, clamp, newCanvas, ink, turnTo } from './tracks.js?v=127';
+import { SONGS, channelOf, compile, listen } from './songs.js?v=127';
+import { lerp, skinOf, soft } from './rodeo.js?v=127';
+import { ball, block, builder, createView, skin, tube } from './world.js?v=127';
 
 const TAU = Math.PI * 2;
 const HALF = 130;                       // from the middle of the road to its edge
@@ -19,7 +19,8 @@ const FOOT = { y: 2550, top: 690, low: 760, high: 30 };          // the thicker 
 const DESK = -276, HUB = 118;           // how far down the desk is, and how big the reels' hubs are
 const WOUND = [204, 156], PACK = 24;    // how much tape is on each of them, and how high it stands out
 const REELS = [[X - APART, Y], [X + APART, Y]];
-const LAPS = 5, SPEEDUP = 0.1;          // how much faster the last lap is
+const SKY = { many: 4, every: 2.6, first: 5, stay: 9 }; // boxes from the sky: how many there are, the seconds between them and before the first, and how long one lies there
+const LAPS = 7, SPEEDUP = 0.1;          // how much faster the last lap is
 
 // ---- Where the road goes ----
 // Two straight lines through the middle, and most of a circle at each end
@@ -261,6 +262,7 @@ const buildStudio = (t) => {
   for (const x of [x1 + 58, x2 - 58]) for (const y of [y1 + 58, y2 - 58]) { solid([tube([x, y, 0], [x, y, 10], 30, skinOf('#98a0ac')), block([x, y, 10], [20, 4, 2], skinOf('#282430'), 0.6), block([x, y, 10], [4, 20, 2], skinOf('#282430'), 0.6)]); }
   // A filled-in circle of item boxes where the road crosses
   for (const n of [0, 1, 2]) for (let k = 0; k < Math.max(1, n * 6); k++) { const a = Math.PI / 12 + k / (n * 6 || 1) * TAU; t.boxes.push({ x: X + Math.cos(a) * n * 64, y: Y + Math.sin(a) * n * 64, gone: 0, low: false, z: 0 }); }
+  for (let k = 0; k < SKY.many; k++) t.boxes.push({ x: X, y: Y, gone: 1e9, low: false, z: 0, sky: k }); // (and the ones that fall from the sky)
   // The start: a banner between two pencils' worth of posts
   { const a = t.beside(0, -HALF - 12), b = t.beside(0, HALF + 12), banner = paint(256, 32, (pen) => { for (let k = 0; k < 64; k++) rect(pen, (k % 32) * 16, (k >> 5) * 16, 16, 16, (k + (k >> 5)) % 2 ? '#f8f0e8' : '#282430'); rect(pen, 46, 0, 164, 32, '#282430'); rect(pen, 49, 3, 158, 26, '#c83828'); print(pen, 'BEEF TAPE', 128, 9, 2, '#f8f0e0'); });
     w.wall([a.x, a.y], [b.x, b.y], 112, 148, banner, { wide: 255.9, high: 31.9 }); w.wall([b.x, b.y], [a.x, a.y], 112, 148, banner, { wide: 255.9, high: 31.9 });
@@ -410,7 +412,7 @@ const stageStudio = (t) => {
 
 const plain = (high) => () => { const [canvas] = newCanvas(AROUND, high); return canvas; }; // (no hills or clouds: it's all indoors)
 const BEEFTAPE = {
-  id: 'tape', name: 'BEEF TAPE', laps: LAPS, road: HALF, unit: 2, rough: 0.66, course, still: true,
+  id: 'tape', name: 'BEEF TAPE', laps: LAPS, times: 'tape-2', boxRain: SKY, road: HALF, unit: 2, rough: 0.66, course, still: true,
   frenzy: true, // items come up quicker, and the computer's cows don't sit on theirs
   intro: { song: 'tapeIntro', long: 4.2, x: X, y: 2050, angle: -Math.PI / 2, wide: 2300 * 1.14, tall: 1470 * 1.3 }, // from above, before the countdown. (Online, relay.js waits for it too: INTROS)
   boxRows: course.turns, // one row at the far end of each turn. (And the circle in the middle: see buildStudio)
