@@ -13,7 +13,7 @@ export const STEP = 8;     // distance between points along the track
 export const LENS = 200;   // the camera's zoom: bigger = more zoomed in
 export const AROUND = Math.round(LENS * Math.PI * 2); // width of the scenery on the horizon, once around
 export const SPACE = 600;  // height of the starry backdrop, half above the horizon and half below
-export const PIECE = 4;           // the tunnel is built of pieces this many track points long
+const PIECE = 4;           // the tunnel is built of pieces this many track points long
 // Item boxes across the road: six, or five where six would be closer together than BOX_APART
 const SIX = [-0.76, -0.456, -0.152, 0.152, 0.456, 0.76], FIVE = [-0.72, -0.36, 0, 0.36, 0.72], BOX_APART = 22;
 
@@ -408,24 +408,29 @@ const paintGround = (t) => {
   return ground;
 };
 
-// The tunnel is painted unrolled: long strips for its road, walls and ceiling, from the
+// The tunnel is painted unrolled (city.js builds it): long strips for its road, walls and ceiling, from the
 // top of one ramp to the top of the other, with smaller copies for further away
 const GRAIN = 2; // how much one pixel of a strip covers
 const paintTunnel = (t) => {
   const { tunnel, sink } = t, long = (tunnel.up - tunnel.down) * STEP / GRAIN, { wall, deep } = tunnel, [wide, high] = [wall, deep / 2].map((v) => Math.round(v * 2 / GRAIN));
   const strip = (rows, paint) => { // paint gets the distance along from the first ramp, and across
-    let map = new Uint32Array(long * rows), w = long, h = rows;
-    for (let j = 0, k = 0; j < h; j++) for (let i = 0; i < w; i++, k++) map[k] = paint((i + 0.5) * GRAIN, (j + 0.5) * GRAIN);
+    let w = 2 ** Math.ceil(Math.log2(long)), h = 2 ** Math.ceil(Math.log2(rows)), map = new Uint32Array(w * h); // (pictures in world.js have to be this big. The rest of it is never seen)
+    for (let j = 0, k = 0; j < h; j++) for (let i = 0; i < w; i++, k++) map[k] = paint((Math.min(i, long - 1) + 0.5) * GRAIN, (Math.min(j, rows - 1) + 0.5) * GRAIN);
     const sizes = [{ map, w, h }];
     while (sizes.length < 4) {
       const was = map, ww = w; w >>= 1; h >>= 1; map = new Uint32Array(w * h);
       for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) map[j * w + i] = blend(blend(was[j * 2 * ww + i * 2], was[j * 2 * ww + i * 2 + 1], 0.5), blend(was[(j * 2 + 1) * ww + i * 2], was[(j * 2 + 1) * ww + i * 2 + 1], 0.5), 0.5);
       sizes.push({ map, w, h });
     }
-    return sizes;
+    return { lit: { 8: sizes }, levels: sizes, holes: false, w: sizes[0].w, h: sizes[0].h };
   };
   const mouth = (tunnel.mouth - tunnel.down) * STEP, exit = (tunnel.exit - tunnel.down) * STEP, art = t.paintTunnel({ mouth, exit, wall, deep });
-  tunnel.art = { floor: strip(wide, (at, v) => art.floor(at, v - wall)), left: strip(high, (at, v) => art.side(at, -v, -1)), right: strip(high, (at, v) => art.side(at, -v, 1)), roof: strip(wide, (at, v) => art.roof(at, v - wall)) };
+  tunnel.art = { floor: strip(wide, (at, v) => art.floor(at, v - wall)), left: strip(high, (at, v) => art.side(at, -v, -1)), right: strip(high, (at, v) => art.side(at, -v, 1)), roof: strip(wide, (at, v) => art.roof(at, v - wall)), each: PIECE * STEP / GRAIN, across: wide, tall: high };
+  // Over the way in: lit letters on a dark board
+  const [board, pen] = newCanvas(82, 11);
+  for (const [color, ...box] of [['#343a50', 0, 0, 82, 11], ['#4c5268', 0, 0, 82, 1], ['#080a14', 2, 1, 78, 9]]) { pen.fillStyle = color; pen.fillRect(...box); }
+  pen.fillStyle = '#f0c058'; [...'COW CROSSING'].forEach((ch, k) => (LETTERS[ch] || []).forEach((bits, x) => { for (let y = 0; y < 7; y++) if (bits >> y & 1) pen.fillRect(5 + k * 6 + x, 2 + y, 1, 1); }));
+  tunnel.lintel = board;
   // Where each piece begins: its two corners
   tunnel.ribs = Array.from({ length: (tunnel.up - tunnel.down) / PIECE + 1 }, (_, k) => { const at = tunnel.down + k * PIECE, a = t.beside(at, -wall), b = t.beside(at, wall); return { ax: a.x, ay: a.y, bx: b.x, by: b.y, z: sink(at), roofed: at >= tunnel.mouth && at < tunnel.exit }; });
 };
@@ -440,7 +445,7 @@ export const paintPads = (t, green, moved, show) => {
   const { tunnel, pads } = t, wide = pads.to - pads.from, reach = wide / 2 - 9;
   for (const [from, to] of pads.panels) {
     const start = (from - tunnel.down) * STEP, long = (to - from) * STEP, many = Math.round(long / APART), apart = long / many;
-    tunnel.art.floor.forEach(({ map, w }, n) => {
+    tunnel.art.floor.levels.forEach(({ map, w }, n) => {
       const grain = GRAIN << n, x0 = Math.ceil(start / grain), x1 = Math.floor((start + long) / grain);
       for (const side of [-1, 1]) {
         const way = side === green ? 1 : -1, [hot, bright, glare, core, glow, halo, fading, off] = NEON[way > 0 ? 'good' : 'bad'], edge = tunnel.wall + side * (pads.from + pads.to) / 2 - wide / 2;
@@ -900,8 +905,7 @@ const cityHorizon = () => {
   return canvas;
 };
 const TEXEL = 2; // how much building one pixel of its picture covers
-const HAZE = '#10162a'; // far buildings fade into this
-// Pictures of building fronts, drawn flat. The game hangs them up in perspective.
+// Pictures of building fronts, drawn flat. city.js puts them up.
 // power = false: the same buildings with the lights out
 const DOOR = { wide: 124, high: 88 }; // the way into the meat locker
 const paintFronts = (power = true) => {
@@ -1120,14 +1124,6 @@ const paintFronts = (power = true) => {
   };
 };
 const WIDTHS = [260, 190, 140, 100, 70]; // of buildings
-// Smaller, hazier copies for buildings further away
-const hazy = (canvas, fog = 1) => [canvas, ...[[2, 0.3], [4, 0.62]].map(([part, haze]) => {
-  const [art, pen] = newCanvas(Math.max(1, canvas.width / part), Math.max(1, canvas.height / part));
-  pen.drawImage(canvas, 0, 0, art.width, art.height);
-  pen.globalCompositeOperation = 'source-atop'; // (keeps see-through parts see-through)
-  pen.globalAlpha = haze * fog; pen.fillStyle = HAZE; pen.fillRect(0, 0, art.width, art.height);
-  return art;
-})];
 // The course, from Mitch's map. Turns are where the map has them, and how wide they go around
 const ON_MAP = 4.95, onStreet = (x, y) => [Math.round((x - 400) * ON_MAP + 2176), Math.round((y - 385) * ON_MAP + 2176)];
 const CITY = [
@@ -1142,7 +1138,7 @@ const CITY = [
 const PAVEMENT = 44; // from the road to the buildings
 // The way through the meat locker: straight on (east) where the road turns off around the bump.
 // x1 and x2 are its doors, and from "west" to "east" is all of it, with the pavement outside
-const LOCKER = (() => {
+export const LOCKER = (() => {
   const [x1, y] = onStreet(186.5, 632), x2 = onStreet(253, 0)[0];
   return { y, x1, x2, y1: y - 62, y2: y + 62, high: 120, west: onStreet(112, 0)[0], east: onStreet(322, 0)[0] };
 })();
@@ -1157,7 +1153,7 @@ const BUTCHER = {
   hills: cityHorizon, clouds: () => paintClouds(['#0a0e1c', '#101628', '#161c32']),
   furnish(t, { place, fence, road }) {
     const { N, path, beside, pens, gate, tunnel, roofed, pastEdge } = t, walk = PAVEMENT, random = randomFrom(19), lane = road + walk;
-    const fronts = paintFronts(), unlit = paintFronts(false), ready = new Map(), looks = (art) => { if (!ready.has(art)) ready.set(art, hazy(art)); return ready.get(art); };
+    const fronts = paintFronts(), unlit = paintFronts(false);
     const { x1: front, x2: back, y: doorAt, west, east, high: ceiling } = LOCKER, byDoor = (x, y) => Math.abs(y - doorAt) < lane && x > west && x < east;
     const onRamp = (k) => k > tunnel.down - 6 && k < tunnel.up + 6; // (or down in the tunnel)
     t.walls = []; t.glints = []; t.town = [];
@@ -1231,11 +1227,13 @@ const BUTCHER = {
         const fits = (list) => (selling ? list[n] : list[n].reduce((best, kind) => (Math.abs(Math.log(kind.wide / w)) < Math.abs(Math.log(best.wide / w)) ? kind : best)));
         const kind = fits(set[0]), dim = fits(set[1]), high = kind.high * (0.94 + random() * 0.12);
         // (pictures read left to right for whoever faces them)
-        t.town.push({ a, b, n: [nx, ny], high, arts: looks(kind.art), dark: looks(dim.art), ...(kind.blink ? { blink: looks(kind.blink) } : {}), ...(kind.lit ? { lit: hazy(kind.lit(), 0), flicker: 1 + random() * 9 } : {}) });
+        t.town.push({ a, b, n: [nx, ny], high, art: kind.art, dark: dim.art, blink: kind.blink, ...(kind.lit ? { lit: kind.lit(), flicker: 1 + random() * 9 } : {}) });
         if (kind.glow) t.glints.push({ x: (a[0] + b[0]) / 2 + nx * 8, y: (a[1] + b[1]) / 2 + ny * 8, high: kind.at, color: kind.glow, wide: 34 });
-        const flat = (from, wide, tall, foot, [art, second], [off]) => t.town.push({ a: from[0], b: from[1], n: [nx, ny], high: foot + tall, foot, clear: true, arts: looks(art), dark: looks(off), ...(second ? { blink: looks(second) } : {}) });
+        const flat = (from, wide, tall, foot, [art, second], [off]) => t.town.push({ a: from[0], b: from[1], n: [nx, ny], high: foot + tall, foot, art, dark: off, blink: second });
         if (kind.icon) for (const u of [0.04, 0.96]) if (u > 0.5 || !waiting((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)) { // a sign at each end of the shop, square to the street (at the start, the near one would hide the shop's name)
-          const x = a[0] + (b[0] - a[0]) * u, y = a[1] + (b[1] - a[1]) * u; flat([[x + nx * 2, y + ny * 2], [x + nx * 40, y + ny * 40]], 38, 52, 92, [kind.icon], [dim.icon]);
+          const x = a[0] + (b[0] - a[0]) * u, y = a[1] + (b[1] - a[1]) * u;
+          if (Math.abs(y - doorAt) < 200 && x > front - 110 && x < front) continue; // (it would hide the first letter of the locker's)
+          flat([[x + nx * 2, y + ny * 2], [x + nx * 40, y + ny * 40]], 38, 52, 92, [kind.icon], [dim.icon]);
         }
         // The one-storey shops have something on the roof, low enough to see from the street
         if (kind.roofs) {
@@ -1244,7 +1242,7 @@ const BUTCHER = {
         }
         // Its sides show above a lower neighbour. Not so deep that they come out in another street
         const deep = [90, 60, 40, 24, 12].find((d) => [a, b].every(([x, y]) => distance(x - nx * d, y - ny * d) > lane + d * 0.6)) || 0;
-        if (deep) for (const [p, s] of [[a, -1], [b, 1]]) t.town.push({ a: p, b: [p[0] - nx * deep, p[1] - ny * deep], n: [ux * s, uy * s], high: high - 1, part: deep / 90, arts: looks(fronts.side.art), dark: looks(unlit.side.art), tall: fronts.side.high });
+        if (deep) for (const [p, s] of [[a, -1], [b, 1]]) t.town.push({ a: p, b: [p[0] - nx * deep, p[1] - ny * deep], n: [ux * s, uy * s], high: high - 1, part: deep / 90, art: fronts.side.art, dark: unlit.side.art, tall: fronts.side.high });
       }
     };
     // The locker's front and back have places of their own
@@ -1268,7 +1266,7 @@ const BUTCHER = {
     // Lamps strung over the home straight, and over the long one at the top
     for (const part of [0.022, 0.044, 0.066, 0.425, 0.447]) {
       const k = part * N, { angle } = t.pathAt(k), l = beside(k, 2 - lane), r = beside(k, lane - 2);
-      t.town.push({ a: [l.x, l.y], b: [r.x, r.y], n: [-Math.cos(angle), -Math.sin(angle)], high: 222, foot: 162, clear: true, arts: looks(fronts.garland), dark: looks(unlit.garland) });
+      t.town.push({ a: [l.x, l.y], b: [r.x, r.y], n: [-Math.cos(angle), -Math.sin(angle)], high: 222, foot: 162, art: fronts.garland, dark: unlit.garland });
     }
     // A railing around the ramps and over the way in, and along the bridge
     const rail = (points) => fence(points.map(({ x, y }) => [x, y]));
@@ -1289,20 +1287,19 @@ const BUTCHER = {
       }
     }
     // The meat locker: a way in on the west, a way out on the east, and a long cold room between.
-    // "hole" walls can be seen through, and "inside" ones are only there once it's open
-    const { locker } = unlit, day = hazy(fronts.locker.shut), at = (x, side) => [x, doorAt + side], wall = (a, b, n, high, art, more) => t.walls.push({ a, b, n, high, arts: art, inside: true, ...more });
-    for (const [x, m] of [[front, 1], [back, -1]]) t.town.push({ a: at(x, -130 * m), b: at(x, 130 * m), n: [-m, 0], high: 300, arts: day, dark: day, shut: true }); // (while it's closed)
-    wall(at(front, -130), at(front, 130), [-1, 0], 300, day, { dark: hazy(locker.open), hole: true, lit: hazy(locker.lit, 0) });
-    wall(at(back, 130), at(back, -130), [1, 0], 300, day, { dark: hazy(locker.out), hole: true, lit: hazy(locker.outLit, 0) });
-    const door = hazy(locker.door); // (hung in both doorways, and seen from both sides)
-    for (const x of [front, back]) for (const m of [1, -1]) wall(at(x, -62 * m), at(x, 62 * m), [-m, 0], DOOR.high, door, { hole: true, rolls: true });
+    // (t.walls are only there once it's open, and only seen from their front. The fronts at the ends have a hole for the way in)
+    const { locker } = unlit, at = (x, side) => [x, doorAt + side], wall = (a, b, n, high, art, more) => t.walls.push({ a, b, n, high, art, ...more });
+    for (const [x, m] of [[front, 1], [back, -1]]) t.town.push({ a: at(x, -130 * m), b: at(x, 130 * m), n: [-m, 0], high: 300, art: fronts.locker.shut, shut: true }); // (while it's closed)
+    wall(at(front, -130), at(front, 130), [-1, 0], 300, locker.open, { lit: locker.lit });
+    wall(at(back, 130), at(back, -130), [1, 0], 300, locker.out, { lit: locker.outLit });
+    // (a door in each way in, seen from both sides)
+    t.rollers = [front, back].flatMap((x) => [1, -1].map((m) => ({ a: at(x, -62 * m), b: at(x, 62 * m), n: [-m, 0], high: DOOR.high, art: locker.door })));
     const long = back - front, room = long / 4;
     for (let k = 0; k < 4; k++) {
-      const x = front + room * k, art = hazy(locker.frost[k], 0);
+      const x = front + room * k, art = locker.frost[k];
       wall(at(x, -62), at(x + room, -62), [0, 1], ceiling, art); wall(at(x + room, 62), at(x, 62), [0, -1], ceiling, art);
     }
-    const end = hazy(locker.frostEnd, 0);
-    wall(at(front, 62), at(front, -62), [1, 0], ceiling, end, { hole: true }); wall(at(back, -62), at(back, 62), [-1, 0], ceiling, end, { hole: true });
+    wall(at(front, 62), at(front, -62), [1, 0], ceiling, locker.frostEnd); wall(at(back, -62), at(back, 62), [-1, 0], ceiling, locker.frostEnd);
     pens.push([front, doorAt - 122, back, doorAt - 62], [front, doorAt + 62, back, doorAt + 122]);
     t.shutters = [[front, doorAt - 62, back, doorAt + 62]];
     t.doors = [{ x: front, n: -1 }, { x: back, n: 1 }].map((d) => ({ ...d, y1: doorAt - 62, y2: doorAt + 62, high: DOOR.high }));

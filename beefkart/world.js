@@ -1,11 +1,11 @@
-// The small 3D world that BEEFKART's tracks are drawn in. (Except Neo Beef City, for now: see game.js.) Most
-// are one big painting of the ground, draped over hills if they have any (see "drape"). Ribeye Rodeo is built piece
-// by piece (see rodeo.js). Either way everything solid (road, walls, ceilings, stands, a giant bull) is made of triangles, and for every pixel on the screen we remember how
+// The small 3D world that BEEFKART's tracks are drawn in. Most
+// are one big painting of the ground, draped over hills if they have any (see "drape"). Neo Beef City adds its buildings
+// and a tunnel to that (see city.js), and others are built piece by piece (see rodeo.js). Either way everything solid (road, walls, ceilings, stands, a giant bull) is made of triangles, and for every pixel on the screen we remember how
 // near the closest one so far is. Whatever is farther is left out, pixel by pixel. So it doesn't
 // matter what order things are drawn in, and a floor or a wall can never show what's behind it.
 //
 // The karts and items are still flat pictures. "hide" says which part of one is behind something.
-import { LENS, SQUARE, clamp } from './tracks.js?v=146';
+import { LENS, SQUARE, clamp } from './tracks.js?v=147';
 
 const NEAR = 3;      // nothing closer to the camera than this is drawn
 const CELL = 640;    // the world is cut into squares this size, and only those in sight are drawn
@@ -68,6 +68,7 @@ export const builder = () => {
     const which = kind(art, light, two);
     triangle(a, b, c, at[0], at[1], at[2], which); triangle(a, c, d, at[0], at[2], at[3], which);
   };
+  const three = (a, b, c, ta, tb, tc, art, { light = 8, two = false } = {}) => triangle(a, b, c, ta, tb, tc, kind(art, light, two)); // (the same, with three)
   // An upright wall from a to b ([x, y]), seen with a on the left and b on the right, z1 up to z2
   const wall = (a, b, z1, z2, art, { from = 0, wide, high = art.h, more = {}, end = z2 } = {}) => {
     const long = wide ?? Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -87,7 +88,7 @@ export const builder = () => {
     for (let k = 0; k < data.length; k += FACE) for (const j of [0, 5, 10]) { x1 = Math.min(x1, data[k + j]); x2 = Math.max(x2, data[k + j]); y1 = Math.min(y1, data[k + j + 1]); y2 = Math.max(y2, data[k + j + 1]); z1 = Math.min(z1, data[k + j + 2]); z2 = Math.max(z2, data[k + j + 2]); }
     return { data, which: Uint16Array.from(which), x: (x1 + x2) / 2, y: (y1 + y2) / 2, r: Math.hypot(x2 - x1, y2 - y1) / 2 };
   }) });
-  return { quad, wall, shape, finish };
+  return { quad, triangle: three, wall, shape, finish };
 };
 
 // ---- Solid shapes: balls, blocks and tubes ----
@@ -147,9 +148,19 @@ export { facing };
 
 // ---- Rolling ground ----
 // A track that's one big painting, draped over its humps (track.land). Level parts are a few big squares
+const painted = (levels, holes = false) => ({ lit: { 8: levels }, levels, holes, w: levels[0].w, h: levels[0].h });
+export const groundSkin = (t) => painted(t.ground.map(({ map, size: s }) => ({ map, w: s, h: s })), Boolean(t.space));
+// Past the edge of the painting: a pattern that repeats, as far as you can see
+export const strayed = ({ ground, unit, size }, w, FAR, base = 0) => {
+  const past = painted(ground.map(({ beyond, size: s }) => ({ map: beyond, w: s / 16, h: s / 16 }))), tiles = 1600;
+  for (let y = -FAR; y < size + FAR; y = y < 0 ? y + tiles : y < size ? size : y + tiles) for (let x = -FAR; x < size + FAR; x = x < 0 ? x + tiles : x < size ? size : x + tiles) {
+    const x2 = x < 0 ? x + tiles : x < size ? size : x + tiles, y2 = y < 0 ? y + tiles : y < size ? size : y + tiles;
+    if (x === 0 && y === 0) continue;
+    w.quad(...[[x, y], [x2, y], [x2, y2], [x, y2]].map(([a, b]) => [a, b, base]), past, [[x, y], [x2, y], [x2, y2], [x, y2]].map((p) => p.map((v) => v / unit)), { two: true });
+  }
+};
 export const drape = (t) => {
-  const { ground, land: { n, high, bumpy, base }, unit, size } = t, w = builder(), picture = (levels) => ({ lit: { 8: levels }, levels, holes: Boolean(t.space), w: levels[0].w, h: levels[0].h }), BIG = 8;
-  const art = picture(ground.map(({ map, size: s }) => ({ map, w: s, h: s }))), past = picture(ground.map(({ beyond, size: s }) => ({ map: beyond, w: s / 16, h: s / 16 })));
+  const { land: { n, high, bumpy, base }, unit, size } = t, w = builder(), BIG = 8, FAR = 6400, art = groundSkin(t);
   const piece = (i, j, many) => { // (never quite to the painting's last pixel: it would start again)
     const at = (a, b) => [Math.min(size, a * SQUARE), Math.min(size, b * SQUARE)], corners = [[i, j], [i + many, j], [i + many, j + many], [i, j + many]].map(([a, b]) => [Math.min(n, a), Math.min(n, b)]);
     w.quad(...corners.map(([a, b]) => [...at(a, b), high[b * (n + 1) + a]]), art, corners.map(([a, b]) => at(a, b).map((v) => Math.min(v / unit, size / unit - 0.02))), { two: true });
@@ -159,24 +170,19 @@ export const drape = (t) => {
     for (let b = j; b < Math.min(n, j + BIG); b++) for (let a = i; a < Math.min(n, i + BIG); a++) if (bumpy[b * n + a]) level = false;
     if (level) piece(i, j, BIG); else for (let b = j; b < Math.min(n, j + BIG); b++) for (let a = i; a < Math.min(n, i + BIG); a++) piece(a, b, 1);
   }
-  // Past the edge of the painting: a pattern that repeats, as far as you can see. (Or nothing, in space)
-  const FAR = 6400, tiles = 1600;
-  if (!t.space) for (let y = -FAR; y < size + FAR; y = y < 0 ? y + tiles : y < size ? size : y + tiles) for (let x = -FAR; x < size + FAR; x = x < 0 ? x + tiles : x < size ? size : x + tiles) {
-    const x2 = x < 0 ? x + tiles : x < size ? size : x + tiles, y2 = y < 0 ? y + tiles : y < size ? size : y + tiles;
-    if (x === 0 && y === 0) continue;
-    w.quad(...[[x, y], [x2, y], [x2, y2], [x, y2]].map(([a, b]) => [a, b, base]), past, [[x, y], [x2, y], [x2, y2], [x, y2]].map((p) => p.map((v) => v / unit)), { two: true });
-  }
+  if (!t.space) strayed(t, w, FAR, base); // (in space, there's nothing)
   Object.assign(t, { scene: w.finish(), view: createView(), reachAt: () => FAR });
 };
 
 // ---- Drawing it ----
 export const createView = () => {
   let W = 0, H = 0, near = null, out = null, solidAt = null, image = null, canvas = null, pen = null, cy = 0, plain = false;
+  let glow = null, over = false; // the lights that shine on top (see "lights"), on a sheet of their own, and whether that's what's being drawn
   const measure = (w, h) => {
     if (W === w && H === h) return;
     W = w; H = h;
     near = new Float32Array(w * h); solidAt = new Uint8Array(w * h); image = new ImageData(w, h); out = new Uint32Array(image.data.buffer);
-    canvas = document.createElement('canvas'); canvas.width = w; canvas.height = h; pen = canvas.getContext('2d');
+    canvas = document.createElement('canvas'); canvas.width = w; canvas.height = h; pen = canvas.getContext('2d'); glow = null;
   };
   const cut = new Float64Array(5 * 8), put = new Float64Array(5 * 8); // a triangle cut off at NEAR: side, far, z, u, v for each corner
   const steps = new Float64Array(6);
@@ -223,11 +229,12 @@ export const createView = () => {
       let n = 0, copy = levels[0], { map, w, h } = copy;
       for (; k < end; k++, i += ix, u += ux, v += vx) {
         const j = i > most ? most : i < least ? least : i;
-        if (j <= near[k]) continue;
+        if (over ? j < near[k] * 0.999999 : j <= near[k]) continue; // (near is a little rounded)
         while (n < levels.length - 1 && j < steps[n + 1]) { n++; copy = levels[n]; map = copy.map; w = copy.w; h = copy.h; }
         while (n > 0 && j >= steps[n]) { n--; copy = levels[n]; map = copy.map; w = copy.w; h = copy.h; }
         const c = map[((v / j >> n) & h - 1) * w + ((u / j >> n) & w - 1)];
         if (holes && !c) continue;
+        if (over) { out[k] = glow.out[k] = c; continue; }
         near[k] = j; out[k] = c; solidAt[k] = 0;
       }
     }
@@ -259,9 +266,11 @@ export const createView = () => {
     if (count === 4) fill(put, 0, 10, 15, kind, model, data[k + 15]);
   };
   // Everything solid, as the camera sees it. cam: x, y, z, angle. foot = the horizon's row.
+  // lights = pieces of scenery exactly in front of others, which shine in the dark wherever those can be seen.
   // pitch = how far it looks down. open = only ground, no walls or ceilings. reach = how far to look. models = shapes that move, drawn afresh every time, with a dark outline
+  let shining = null;
   let dive = 0, level = 1; // how far the camera looks down (cam.pitch), as a sine and a cosine
-  const draw = (world, cam, { w, h, foot, reach, models = [], fog, open = false }) => {
+  const draw = (world, cam, { w, h, foot, reach, models = [], fog, open = false, lights = [] }) => {
     measure(w, h); plain = open;
     cy = foot; near.fill(0); out.fill(0); solidAt.fill(0);
     const cos = Math.cos(cam.angle), sin = Math.sin(cam.angle), edge = w / 2 / LENS, slope = Math.hypot(1, edge);
@@ -292,23 +301,32 @@ export const createView = () => {
       const less = near[k] * 0.93;
       if (near[k - 1] < less || near[k + 1] < less || near[k - w] < less || near[k + w] < less) out[k] = 0xff1c0c18;
     }
-    // Far away, everything fades into the haze, in a few steps
+    // Far away, everything fades into the haze, in a few steps (or smoothly)
     if (fog) {
-      const { color: [r, g, b], from, to, most = 0.85 } = fog, start = 1 / from;
+      const { color: [r, g, b], from, to, most = 0.85, smooth } = fog, start = 1 / from;
       for (let k = 0; k < out.length; k++) {
         const i = near[k];
         if (!i || i >= start) continue;
-        const t = Math.min(most, Math.floor((1 / i - from) / (to - from) * 10 + (k + (k / w | 0) & 1) * 0.5) / 10), c = out[k];
+        const t = Math.min(most, smooth ? (1 / i - from) / (to - from) : Math.floor((1 / i - from) / (to - from) * 10 + (k + (k / w | 0) & 1) * 0.5) / 10), c = out[k];
         if (t > 0) out[k] = (255 << 24 | ((c >>> 16 & 255) + (b - (c >>> 16 & 255)) * t) << 16 | ((c >>> 8 & 255) + (g - (c >>> 8 & 255)) * t) << 8 | ((c & 255) + (r - (c & 255)) * t)) >>> 0;
       }
+    }
+    // Lights go on last. "shining" is only them, for cutting them out of the dark
+    shining = null;
+    if (lights.length) {
+      if (!glow) { const sheet = document.createElement('canvas'), pixels = new ImageData(w, h); sheet.width = w; sheet.height = h; glow = { sheet, brush: sheet.getContext('2d'), pixels, out: new Uint32Array(pixels.data.buffer) }; }
+      glow.out.fill(0); over = true;
+      for (const { kinds, cells } of lights) for (const c of cells) for (let k = 0, n = 0; k < c.data.length; k += FACE, n++) face(c.data, k, kinds[c.which[n]], cos, sin, cam, 0);
+      over = false; glow.brush.putImageData(glow.pixels, 0, 0); shining = glow.sheet;
     }
     pen.putImageData(image, 0, 0);
     return canvas;
   };
   // Is a flat picture, this far away, behind something? x1 to x2, top to foot = where it is on the screen, and
   // ground = the row it stands on. Gives 'all', null (it's all in sight), or a list of [x, y, w, h] that can be seen
-  const hide = (x1, x2, top, foot, ground, far) => {
-    const a = Math.max(0, Math.floor(x1)), b = Math.min(W, Math.ceil(x2)), t = Math.max(0, Math.floor(top)), f = Math.min(H, Math.ceil(foot)), limit = 1 / Math.max(1, far - 9 - far * 0.02), stand = clamp(Math.round(ground) - 1, t, H - 1);
+  // (slack: how much nearer something has to be to count)
+  const hide = (x1, x2, top, foot, ground, far, slack = 9) => {
+    const a = Math.max(0, Math.floor(x1)), b = Math.min(W, Math.ceil(x2)), t = Math.max(0, Math.floor(top)), f = Math.min(H, Math.ceil(foot)), limit = 1 / Math.max(1, far - slack - far * 0.02), stand = clamp(Math.round(ground) - 1, t, H - 1);
     if (a >= b || t >= f) return 'all';
     // With nothing but ground, what's lower in the picture is always nearer. So if nothing's in front of its feet, it's all in sight
     if (plain) { let x = a; while (x < b && near[stand * W + x] <= limit) x++; if (x === b) return null; }
@@ -328,5 +346,5 @@ export const createView = () => {
     }
     return list;
   };
-  return { draw, hide, farAt: (x, y) => { const i = near?.[clamp(Math.round(y), 0, H - 1) * W + clamp(Math.round(x), 0, W - 1)]; return i ? 1 / i : Infinity; } };
+  return { draw, hide, get shining() { return shining; }, farAt: (x, y) => { const i = near?.[clamp(Math.round(y), 0, H - 1) * W + clamp(Math.round(x), 0, W - 1)]; return i ? 1 / i : Infinity; } };
 };
