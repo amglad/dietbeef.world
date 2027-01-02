@@ -3,8 +3,8 @@
 // pictures that are wrapped around them, shading and all.
 //
 // Model directions: x = right, y = forward (away from whoever's looking), z = up. It stands on z = 0
-import { LETTERS, clamp } from './tracks.js?v=148';
-import { builder, shades, skin } from './world.js?v=148';
+import { LETTERS, clamp } from './tracks.js?v=149';
+import { builder, shades, skin } from './world.js?v=149';
 
 const TAU = Math.PI * 2;
 const C = Object.fromEntries(Object.entries({

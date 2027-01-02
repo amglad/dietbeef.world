@@ -4,18 +4,19 @@
 // How the picture is made: every track's ground, walls and buildings are made of triangles, which world.js
 // draws. Most tracks (see tracks.js) are one big painting seen from above, draped over their hills. Karts,
 // trees and barns are flat pictures standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=148';
-import { createSound } from './sound.js?v=148';
-import { KEYPAD, deleteTime, join, newRoom, sendTime, worldGhost, worldTimes } from './online.js?v=148';
-import { AROUND, EDGE, LENS, LETTERS, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, paintPads, putBack, randomFrom, turnTo } from './tracks.js?v=148';
-import { drape } from './world.js?v=148';
-import { raiseCity } from './city.js?v=148';
-import { setTable } from './food.js?v=148';
-import { FIREWORKS, FUSE } from './rodeo.js?v=148'; // (and it adds its track to TRACKS)
-import './cheese.js?v=148'; // (so does this one)
-import './tape.js?v=148'; // (and this one)
-import './butter.js?v=148'; // (and this one)
-const VERSION = '?v=148'; // raise them all (here, the eleven lines above, sound.js, world.js, city.js, food.js, rodeo.js, cheese.js, tape.js, butter.js and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=149';
+import { createSound } from './sound.js?v=149';
+import { KEYPAD, deleteTime, join, newRoom, sendTime, worldGhost, worldTimes } from './online.js?v=149';
+import { AROUND, EDGE, LENS, LETTERS, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, paintPads, putBack, randomFrom, turnTo } from './tracks.js?v=149';
+import { drape } from './world.js?v=149';
+import { raiseCity } from './city.js?v=149';
+import { carBody } from './cars.js?v=149';
+import { setTable } from './food.js?v=149';
+import { FIREWORKS, FUSE } from './rodeo.js?v=149'; // (and it adds its track to TRACKS)
+import './cheese.js?v=149'; // (so does this one)
+import './tape.js?v=149'; // (and this one)
+import './butter.js?v=149'; // (and this one)
+const VERSION = '?v=149'; // raise them all (here, the twelve lines above, sound.js, world.js, city.js, cars.js, food.js, rodeo.js, cheese.js, tape.js, butter.js and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -338,6 +339,17 @@ export const mount = async (section) => {
       c.low = c.z < 0; c.vx = Math.cos(c.angle) * speed; c.vy = Math.sin(c.angle) * speed;
     }
   };
+  // The cars for world.js to draw. On a slope each stands on both of its axles. It's see-through while it's between
+  // the camera and your kart
+  const onRoad = () => cars.map((c) => {
+    const half = 20 / STEP, a = track.sink((c.at + half) % N), b = track.sink((c.at - half + N) % N), cos = Math.cos(c.angle), sin = Math.sin(c.angle);
+    const from = [camera.x - c.x, camera.y - c.y], to = [you.x - c.x, you.y - c.y], along = [from, to].map(([x, y]) => x * cos + y * sin), across = [from, to].map(([x, y]) => y * cos - x * sin);
+    let enter = 0, leave = 1;
+    for (const [[p, q], r] of [[along, CAR.long + 2], [across, CAR.wide + 5]]) { // (where the line from one to the other goes into the car and out of it)
+      const d = q - p || 1e-6, t1 = (-r - p) / d, t2 = (r - p) / d; enter = Math.max(enter, Math.min(t1, t2)); leave = Math.min(leave, Math.max(t1, t2));
+    }
+    return { body: carBody(c.look), x: c.x, y: c.y, z: (a + b) / 2, turn: c.angle, lean: (a - b) / 40 * c.way, reach: 38, shadow: 30, thin: enter < leave };
+  });
   const inCar = (c, o, r) => { // is this inside the car (or this close)? How far along and across it
     const dx = o.x - c.x, dy = o.y - c.y;
     if (Math.abs(dx) > 60 || Math.abs(dy) > 60) return null;
@@ -2512,10 +2524,10 @@ export const mount = async (section) => {
       }
     }
     // Everything else that shines, unless there's something in the way
-    const shine = (x, y, up, wide, high, strong, { low, z = 0 } = {}) => {
+    const shine = (x, y, up, wide, high, strong, { low, z = 0 } = {}, room = low ? 12 : 30) => {
       const [side, far] = see(x, y), near = LENS / far, at = half + side * near;
       up += z;
-      if (far < 24 || far > 1500 || at < -60 || at > W + 60 || track.view.farAt(at, horizon + tilt + (eye - up) * near) < far * 0.95 - (low ? 12 : 30)) return;
+      if (far < 24 || far > 1500 || at < -60 || at > W + 60 || track.view.farAt(at, horizon + tilt + (eye - up) * near) < far * 0.95 - room) return; // (room: how much nearer something can be without hiding it)
       shone = [at, horizon + (eye - up) * near, near];
       glow(at, shone[1], wide * near, high * near, strong);
       return true;
@@ -2528,8 +2540,8 @@ export const mount = async (section) => {
     const lamps = []; // cars have their headlights on
     for (const c of cars) {
       const cos2 = Math.cos(c.angle), sin2 = Math.sin(c.angle);
-      shine(c.x, c.y, 12, 30, 20, 0.4, c);
-      for (const [out, wide] of [[60, 34], [115, 46]]) shine(c.x + cos2 * out, c.y + sin2 * out, 0, wide, 13, 0.42, c);
+      const seen = shine(c.x, c.y, 12, 30, 20, 0.4, c, 45);
+      for (const [out, wide] of [[60, 34], [115, 46]]) shine(c.x + cos2 * out, c.y + sin2 * out, 0, wide, 13, 0.42, c, seen ? out + 45 : undefined); // (a car doesn't hide its own headlights)
       if (Math.cos(c.angle - camera.angle) < -0.2) for (const m of [-1, 1]) if (shine(c.x + cos2 * 34 - sin2 * m * 11.5, c.y + sin2 * 34 + cos2 * m * 11.5, 11.5, 9, 9, 0.5, c)) lamps.push(shone);
     }
     for (const p of track.pads?.spots || []) shine(p.x, p.y, 0, 64, 26, 0.5, p);
@@ -3473,7 +3485,7 @@ export const mount = async (section) => {
     track.stage?.cheer(beat, calm);
     const lights = track.stir?.(storm, !calm && Math.floor(beat * 2.5) % 2 === 1, beat);
     pen.setTransform(1, 0, 0, 1, 0, 0);
-    pen.drawImage(track.view.draw(track.scene, { x: camera.x, y: camera.y, z: base, angle: camera.angle, pitch }, { w: W, h: H, foot: horizon + tilt, reach: track.reachAt(camera.at), models: track.stage?.models(near), things: onTable(), fog: track.fogAt?.(camera.at, camera.z), open: Boolean(track.land), lights }), 0, 0);
+    pen.drawImage(track.view.draw(track.scene, { x: camera.x, y: camera.y, z: base, angle: camera.angle, pitch }, { w: W, h: H, foot: horizon + tilt, reach: track.reachAt(camera.at), models: track.stage?.models(near), things: track.traffic ? onRoad() : onTable(), fog: track.fogAt?.(camera.at, camera.z), open: Boolean(track.land), lights }), 0, 0);
     pen.setTransform(1, 0, 0, 1, 0, tilt);
 
     // Everything standing up, far to near
@@ -3546,7 +3558,6 @@ export const mount = async (section) => {
       if (far > 16) list.push(f.kind === 'patty' ? { far, side, prop: { name: 'flying-patty', frame: Math.floor((f.age || 0) * 34) % 12, scale: 0.66, lift: 5 + Math.sin((f.age || 0) * 5), shadow: 8 }, on: f } : { far, side, rope: f, on: f });
     }
     for (const k of field) if (!k.fall && !k.grab && !k.rescue) for (const c of circling(k)) { const [side, far] = see(c.x, c.y); if (far > 16 && far < 900) list.push({ far, side, prop: { name: c.name === 'patty' ? 'flying-patty' : 'item-sauce', frame: c.name === 'patty' ? Math.floor(beat * 16) % 12 : 0, scale: c.name === 'patty' ? 0.5 : 0.42, lift: 5 + k.up }, on: k }); }
-    for (const c of cars) { const [side, far] = see(c.x, c.y); if (far > 20 && far < 1700) list.push({ far, side, prop: { name: c.look, turn: c.angle - Math.atan2(c.y - camera.y, c.x - camera.x), scale: 0.84, lift: 0, shadow: 27 }, on: c }); }
     for (const s of spills) { const [side, far] = see(s.x, s.y); if (far > 24 && far < 900) list.push({ far, side, prop: { name: 'item-milk', frame: 0, scale: 0.42, lift: 0 }, on: s }); }
     for (const c of clouds) { // a heap of puffs, slowly turning over
       const grow = Math.min(1, 0.35 + c.age * 1.6), left = Math.min(1, (GAS_TIME - c.age) / 1.2), time = calm ? 0 : c.age;

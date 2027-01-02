@@ -420,17 +420,6 @@ const streetLamp = () => [
   tube([0, 0, 0], [0, 0, 6], 4.6, N8.roof), tube([0, 0, 4], [0, 0, 92], 1.9, N8.kerb), tube([-20, 0, 96], [20, 0, 96], 1.5, N8.kerb),
   ...[-1, 1].flatMap((m) => [ball([m * 20, 0, 93.6], [7, 4.4, 3], N8.kerb), ball([m * 20, 0, 91.4], [5.8, 3.6, 2.6], N8.lamp)]),
 ];
-// Ordinary cars, a good bit bigger than a kart. (Forward is +y, as for the karts)
-const car = (paint, taxi = false) => {
-  const body = (p) => (taxi && p[2] > 11 && p[2] < 14 && Math.abs(p[0]) > 12.6 ? (mod(p[1] + (p[2] > 12.5 ? 3 : 0), 6) < 3 ? C.ink : C.white) : paint);
-  const s = [block([0, 0, 10.5], [13.4, 27, 4.6], body), ball([0, 25, 10.5], [13.2, 4.4, 4.6], paint), ball([0, -25, 10.5], [13.2, 4.4, 4.6], paint), block([0, 13, 14.6], [12, 12, 1.4], paint), block([0, -19, 14.8], [12, 7, 1.4], paint), block([0, 0, 6], [13.8, 27.6, 1.4], C.dark)];
-  s.push(block([0, -3, 19.4], [10.6, 11.6, 4.8], (p, n) => (Math.abs(n[2]) > 0.6 || p[2] > 22.6 || (Math.abs(n[0]) > 0.6 && Math.abs(p[1] + 3) < 1.2) || Math.abs(Math.abs(n[0]) > 0.6 ? Math.abs(p[1] + 3) - 11 : Math.abs(p[0]) - 10) < 0.9 ? paint : C.glass)));
-  for (const x of [-12.4, 12.4]) for (const y of [-16, 16]) s.push(tube([x - 1.6, y, 5.4], [x + 1.6, y, 5.4], 5.4, (p) => (Math.hypot(p[1] - y, p[2] - 5.4) < 2.6 ? C.metal : C.tire)));
-  for (const m of [-1, 1]) s.push(ball([m * 9, 28.4, 11], [2.8, 1.8, 2.4], C.yellow), ball([m * 9, 29.4, 11], [1.7, 1.4, 1.5], C.white), ball([m * 9.4, -28.6, 11.4], [3, 1.5, 1.8], C.red));
-  s.push(block([0, 29, 8], [5, 0.8, 1.6], C.dark), block([0, -29, 8.6], [4, 0.8, 1.8], C.white));
-  if (taxi) s.push(block([0, -3, 26], [5, 2.4, 2], C.white));
-  return s;
-};
 const foodCart = () => [
   block([0, 0, 19], [22, 13, 10], (p, n) => (n[1] > 0.7 && inWord('BUNS', -p[0], 25.4 - p[2], 1.6) ? C.red : p[2] > 27 ? C.metal : C.yellow)), block([0, 0, 30], [24, 15, 1.4], C.metal),
   ...[-1, 1].map((m) => tube([m * 23, -4, 9], [m * 19, -4, 9], 9, (p) => (Math.hypot(p[1] + 4, p[2] - 9) < 4 ? C.red : C.tire))), tube([-16, -13, 24], [-16, -30, 26], 1.6, C.metal), tube([16, -13, 24], [16, -30, 26], 1.6, C.metal),
@@ -769,7 +758,6 @@ HANDS.forEach((look, k) => add(`hand${k}`, [false, true].map((open) => ({ shapes
 onSheet = 'butcher';
 add('lamp', turns(streetLamp(), 8), { w: 60, h: 106, base: 4 });
 add('cart', turns(foodCart(), 16), { w: 70, h: 92, base: 14 });
-for (const [name, paint, taxi] of [['taxi', ramp('#f0b020'), true], ['car-blue', ramp('#3868c8')], ['car-white', ramp('#d8d4dc')], ['car-red', ramp('#b83038')]]) add(name, turns(car(paint, taxi), 16), { w: 92, h: 62, base: 18, pitch: 16, zoom: 1.4 });
 add('beef', turns(beefSide(), 8), { w: 48, h: 142, base: 4 });
 add('raincow', turns(umbrellaCow(), 16), { w: 72, h: 100, base: 12 });
 onSheet = 'milkyway';

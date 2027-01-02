@@ -1344,7 +1344,7 @@ const BUTCHER = {
   },
   // Traffic: cars that keep driving around the city, both ways, on the right. Each is so far
   // around the lap when the race starts, and nothing ever stops them
-  traffic: { lane: 44, speed: 88, each: 5, looks: ['taxi', 'car-blue', 'car-white', 'car-red'] },
+  traffic: { lane: 44, speed: 88, each: 5, looks: ['taxi', 'blue', 'white', 'red'] },
   // Conveyor belts through the tunnel, two after another on each side, with a gap (in track points)
   // around the item boxes halfway. One side speeds you up, the other slows
   // you down, and they swap every so many seconds: 2 more than it takes to drive through at 150cc
