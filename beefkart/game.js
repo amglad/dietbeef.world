@@ -7,16 +7,16 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=137';
-import { createSound } from './sound.js?v=137';
-import { KEYPAD, join, newRoom } from './online.js?v=137';
-import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, paintPads, putBack, randomFrom, turnTo } from './tracks.js?v=137';
-import { drape } from './world.js?v=137';
-import { FIREWORKS, FUSE } from './rodeo.js?v=137'; // (and it adds its track to TRACKS)
-import './cheese.js?v=137'; // (so does this one)
-import './tape.js?v=137'; // (and this one)
-import './butter.js?v=137'; // (and this one)
-const VERSION = '?v=137'; // raise them all (here, the nine lines above, sound.js, world.js, rodeo.js, cheese.js, tape.js, butter.js and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=138';
+import { createSound } from './sound.js?v=138';
+import { KEYPAD, deleteTime, join, newRoom, sendTime, worldGhost, worldTimes } from './online.js?v=138';
+import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, paintPads, putBack, randomFrom, turnTo } from './tracks.js?v=138';
+import { drape } from './world.js?v=138';
+import { FIREWORKS, FUSE } from './rodeo.js?v=138'; // (and it adds its track to TRACKS)
+import './cheese.js?v=138'; // (so does this one)
+import './tape.js?v=138'; // (and this one)
+import './butter.js?v=138'; // (and this one)
+const VERSION = '?v=138'; // raise them all (here, the nine lines above, sound.js, world.js, rodeo.js, cheese.js, tape.js, butter.js and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -513,16 +513,20 @@ export const mount = async (section) => {
   const bestTimes = (id) => saved.times[timesFor(id)] || [];
   // Ghosts: how each of those runs was driven. Every tenth of a second, 7 bytes: x and y
   // (2 each, in sixteenths, or eighths on a big track, or sevenths on a huge one), the way the kart is seen to face, its height, and whether
-  // it's boosting (1) or out of sight (2). Kept as text, under the id its row has
+  // it's boosting (1) or out of sight (2). Kept as text, under the id its row has. After a "." there's
+  // more, for replays: 2 bytes each time, for the buttons that were down and what was going on (see film).
+  // Ghosts from before v138 don't have that part
   const TICK = 0.1, FRAME = 7, LONGEST = 6000 * FRAME; // (nobody needs the ghost of a ten minute nap)
   const ghosts = (() => { try { return JSON.parse(localStorage.getItem('beefkart-ghosts')) || {}; } catch { return {}; } })();
   // Every time on a list has its ghost, and every ghost its time: they're saved together (ghosts
   // first), and deleted together. "tidy" drops whatever doesn't add up: a time without a ghost, a
   // ghost that's damaged or without a time, and the lists of tracks that have changed since
   const keepRuns = () => { const kept = store('beefkart-ghosts', ghosts); keep(); unsaved ||= !kept; };
-  const unpack = (row) => { // a row's tape, or null if it can't be raced
+  const tapes = new Map(); // ghosts from the global leaderboard, by id
+  const unpack = (row, part = 0) => { // a row's tape, or null if it can't be raced. (part 1: the extra for replays)
     try {
-      const tape = Uint8Array.from(atob(ghosts[row.ghost]), (c) => c.charCodeAt(0));
+      const tape = Uint8Array.from(atob((row.id ? tapes.get(row.id) || ghosts[row.id] : ghosts[row.ghost]).split('.')[part]), (c) => c.charCodeAt(0));
+      if (part) return tape;
       return tape.length >= FRAME * 2 && tape.length % FRAME === 0 ? tape : null;
     } catch { return null; }
   };
@@ -552,28 +556,94 @@ export const mount = async (section) => {
   };
   const fine = () => (track.size > 8191 ? 7 : track.size > 4095 ? 8 : 16);
   const airy = () => (track.levels ? 0.6 : 2); // (a tape's heights only go up to 255: enough for a hop, or for a drop to another level)
-  let tape = []; // the run being driven now
+  let tape = [], extra = []; // the run being driven now
+  const HELD = { left: 1, right: 2, hop: 4, brake: 8 }; // the buttons, as they're kept
+  const FELL = 1, CAUGHT = 2, GRABBED = 3, TUMBLED = 4, SQUASHED = 5, SPUN = 6, LEFT = 8, RIGHT = 16, CHARGED = 32; // and what was going on
   let ghost = null; // the one being raced: its row, its tape, and the kart it's shown as
   const shownAngle = (k) => k.angle + k.steer * 0.2 + k.drift * 0.32 + (k.spin > 0 && k.tumble === null ? (1 - (1 - k.spin / SPIN) ** 0.6) * TAU * 2 : 0) + (k.whirl || 0); // a kart turns its nose further than it really goes, for show
   const film = () => {
     for (let t; (t = tape.length / FRAME * TICK) <= raceTime && tape.length < LONGEST;) {
       const late = raceTime - t, x = clamp(Math.round((you.x - you.vx * late) * fine()), 0, 65535), y = clamp(Math.round((you.y - you.vy * late) * fine()), 0, 65535);
       tape.push(x >> 8, x & 255, y >> 8, y & 255, Math.round(shownAngle(you) / TAU * 256) & 255, clamp(Math.round(you.up * airy()), 0, 255), (you.boost > 0 ? 1 : 0) + (you.fall > 0 || you.rescue > 0 || (you.grab > 0 && !you.shrink) ? 2 : 0));
+      const { steer, hop, brake } = you.input;
+      extra.push((steer < 0 ? HELD.left : steer > 0 ? HELD.right : 0) + (hop ? HELD.hop : 0) + (brake ? HELD.brake : 0),
+        (you.fall > 0 ? FELL : you.rescue > 0 ? CAUGHT : you.grab > 0 ? GRABBED : you.flat > 0 ? SQUASHED : you.spin > 0 ? (you.tumble === null ? SPUN : TUMBLED) : 0) + (you.drift < 0 ? LEFT : you.drift > 0 ? RIGHT : 0) + (you.drift && you.charge > 0.9 ? CHARGED : 0));
     }
   };
   const raise = (row) => { // gets a row's ghost ready to race
     const tape = unpack(row), size = RACERS.find((c) => c.file === row.cow)?.size;
+    replay = null;
     ghost = tape && size ? { row, tape, kart: { ...fresh(), cow: row.cow, kart: row.kart, size, onRoad: true } } : null;
     return Boolean(ghost);
   };
+  const reel = (tape) => { // the two moments on a tape that now is between, and how far (part)
+    const last = tape.length / FRAME - 1, now = raceTime / TICK, n = Math.min(Math.floor(now), last - 1);
+    const at = (k) => { const it = tape.subarray(clamp(k, 0, last) * FRAME); return { x: (it[0] << 8 | it[1]) / fine(), y: (it[2] << 8 | it[3]) / fine(), turn: it[4], up: it[5] / airy(), flags: it[6] }; };
+    return { a: at(n), b: at(n + 1), before: at(n - 1), after: at(n + 2), n, part: now - n };
+  };
+  const leapt = (a, b) => Math.hypot(b.x - a.x, b.y - a.y) > 90; // (put back on the track: no gliding there)
+  const place = (k, { a, b }, u, x, y) => { // on the ground there, at the height it was
+    Object.assign(k, { x, y, up: a.up + (b.up - a.up) * Math.min(u, 1) });
+    settle(k);
+    if (track.hilly) k.up = Math.max(0, (track.heightAt(a.x, a.y, k.z) + a.up) * (1 - Math.min(u, 1)) + (track.heightAt(b.x, b.y, k.z) + b.up) * Math.min(u, 1) - k.z); // (off the end of a ramp, the ground drops away under it)
+    if (!a.up && !b.up && k.up < 1) k.up = 0;
+  };
+  const facing = ({ a, b }, u) => (a.turn + (((b.turn - a.turn + 384) & 255) - 128) * Math.min(u, 1)) / 256 * TAU;
   const haunt = () => { // where the ghost is now, and how solid it looks (0 = gone)
-    const { tape, kart } = ghost, last = tape.length / FRAME - 1, now = raceTime / TICK, n = Math.min(Math.floor(now), last - 1), part = now - n;
-    const [a, b] = [n, n + 1].map((k) => { const at = tape.subarray(k * FRAME); return { x: (at[0] << 8 | at[1]) / fine(), y: (at[2] << 8 | at[3]) / fine(), turn: at[4], up: at[5] / airy(), flags: at[6] }; });
-    const jump = Math.hypot(b.x - a.x, b.y - a.y) > 90, u = jump ? Math.round(Math.min(part, 1)) : part; // (put back on the track: no gliding there)
-    Object.assign(kart, { x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u, up: a.up + (b.up - a.up) * Math.min(u, 1), angle: (a.turn + (((b.turn - a.turn + 384) & 255) - 128) * Math.min(u, 1)) / 256 * TAU, boost: a.flags & 1 ? 0.25 : 0, vx: (b.x - a.x) / TICK, vy: (b.y - a.y) / TICK });
-    settle(kart);
-    if (track.hilly) kart.up = Math.max(0, (track.heightAt(a.x, a.y, kart.z) + a.up) * (1 - Math.min(u, 1)) + (track.heightAt(b.x, b.y, kart.z) + b.up) * Math.min(u, 1) - kart.z); // (off the end of a ramp, the ground drops away under it)
+    const { tape, kart } = ghost, now = reel(tape), { a, b, part } = now, u = leapt(a, b) ? Math.round(Math.min(part, 1)) : part;
+    Object.assign(kart, { angle: facing(now, u), boost: a.flags & 1 ? 0.25 : 0, vx: (b.x - a.x) / TICK, vy: (b.y - a.y) / TICK });
+    place(kart, now, u, a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u);
     return a.flags & 2 ? 0 : clamp(1 - (part - 1) / 8, 0, 1); // rolls on over the line and fades away
+  };
+  // ---- Replays ----
+  // A ghost's run, shown as if it were being driven right now: its kart is "you", but it's "far" (as in an
+  // online race: nothing here drives it, or decides what hits it) until it's over the line
+  let replay = null; // its row, its tape, the extra part of that, and the buttons that are down now
+  const mimic = (k, dt) => {
+    const { tape, extra } = replay, now = reel(tape), { a, b, before, after, n, part } = now, jump = leapt(a, b), u = jump ? Math.round(Math.min(part, 1)) : part;
+    const even = !jump && part <= 1 && !leapt(before, a) && !leapt(b, after); // a smooth curve through the moments, where it can be
+    const [x, y, vx, vy] = ['x', 'y'].map((v) => {
+      const p = a[v], q = b[v], m = (q - before[v]) / 2, w = (after[v] - p) / 2;
+      return even ? [p + u * (m + u * (3 * (q - p) - 2 * m - w + u * (2 * (p - q) + m + w))), (m + (w - m) * u) / TICK] : [p + (q - p) * u, jump ? 0 : (q - p) / TICK];
+    }).reduce((all, [at, fast], j) => { all[j] = at; all[j + 2] = fast; return all; }, []);
+    Object.assign(k, { vx, vy });
+    place(k, now, u, x, y);
+    // What was going on. (Older ghosts only know when they were out of sight)
+    const known = n * 2 + 1 < extra.length, doing = known ? extra[n * 2 + 1] : 0, state = known ? doing & 7 : a.flags & 2 ? CAUGHT : 0, was = k.state, began = state !== was;
+    const shown = facing(now, u), swing = ((b.turn - a.turn + 384) & 255) - 128, going = Math.hypot(vx, vy);
+    replay.held = known ? extra[n * 2] : Math.abs(swing) > 2 && Math.abs(swing) < 14 && going > 40 ? (swing < 0 ? HELD.left : HELD.right) : 0; // (a guess, for those, from which way it's turning)
+    k.state = state;
+    k.fall = state !== FELL ? 0 : began ? 0.001 : k.fall + dt;
+    k.rescue = state !== CAUGHT ? 0 : began ? RESCUE_TIME : Math.max(0.01, k.rescue - dt);
+    if (began && state === FELL) { hear('falling', k); speak(k, 'fall'); k.pit = holeAt(x, y); }
+    if (began && state === CAUGHT && known) hear(track.jumps ? 'launch' : 'rescue', k);
+    if (k.fall) k.up = 20 * k.fall - 130 * k.fall * k.fall;
+    if (began && (state === TUMBLED || (state === SQUASHED && was !== TUMBLED))) {
+      const flat = state === SQUASHED;
+      if (was !== SQUASHED) { hear(flat ? 'stomphit' : 'carhit', k); speak(k, 'hurt', { delay: 0.08 }); Object.assign(k, { flat: flat ? FLAT : 0, spin: SPIN + (flat ? FLAT * 0.6 : 0), safe: PASSING, tumble: Math.atan2(vy, vx) }); }
+    }
+    // Which way it's pointing, for the camera: how it was seen to face, less what's only for show. (If it was
+    // spinning, or nobody knows how it was steered: the way it's moving)
+    const drift = doing & LEFT ? -1 : doing & RIGHT ? 1 : 0, steer = (replay.held & HELD.right ? 1 : 0) - (replay.held & HELD.left ? 1 : 0), sure = known && state !== SPUN && state !== GRABBED;
+    k.steer = known ? k.steer + ((state ? 0 : steer) - k.steer) * Math.min(1, dt * 10) : 0;
+    const lean = drift * 0.32 + k.steer * 0.2, back = Math.cos(shown - Math.atan2(vy, vx)) < -0.5 && going < 90;
+    const toward = sure ? shown - lean : going > (known ? 20 : 60) && !back ? Math.atan2(vy, vx) : known ? k.angle : shown - lean;
+    k.angle = was === null || jump ? turnTo(shown - lean) : turnTo(k.angle + turnTo(toward - k.angle) * (1 - Math.exp(-dt * (sure ? 30 : 12))));
+    k.whirl = turnTo(shown - lean - k.angle);
+    if (state === GRABBED) { if (began) { hear('abduct', k, 700); speak(k, 'fall', { delay: 0.1 }); } k.grab = began ? 0.001 : k.grab + dt; aboard(k); } else Object.assign(k, { grab: 0, shrink: 1 });
+    if (drift && doing & CHARGED && !(k.charge > 0.9)) { sparks(k, 10); hear('charged'); }
+    k.charge = !drift ? 0 : doing & CHARGED ? 1 : Math.min(0.9, (k.drift === drift ? k.charge : 0) + dt); k.drift = drift;
+    const boost = a.flags & 1 && !k.spin && !state;
+    if (boost && !k.boost) { hear('boost', k, 220); sparks(k, 26); k.popped = 0; }
+    k.boost = boost ? 0.25 : 0; k.popped += dt;
+    k.onRoad = k.low || track.onRoad(k.x, k.y, track.overhang || 3, k.z) || (storm.open && track.short?.covers(k.x, k.y));
+    if (!state) { followTrack(k); dust(k, going, dt); }
+  };
+  const watch = (row) => {
+    const tape = unpack(row);
+    if (!tape) return tap('nope');
+    replay = { row, tape, extra: unpack(row, 1) || [], held: 0 }; ghost = null;
+    begin();
   };
   let record = null; // the time trial just finished: its row in the list, and whether it's the best
   let level = CLASSES[1], topSpeed = TOP_SPEED;
@@ -654,7 +724,7 @@ export const mount = async (section) => {
   const NAME_KEYS = [...QWERTY, ...SYMBOLS, ' '].join(''), LONGEST_NAME = 9;
   let symbols = false; // whether the 123 side is showing
   let naming = '', nameFrom = 'settings'; // what's been typed so far, and what for: 'settings', or 'create' or 'join' on the way into a room
-  const rename = () => karts.forEach((k, n) => { k.name = (party ? (online?.players || crew).find((p) => p.cow === n)?.name : k === you && saved.name) || RACERS[n].name; });
+  const rename = () => karts.forEach((k, n) => { k.name = (party ? (online?.players || crew).find((p) => p.cow === n)?.name : k === you && (replay ? replay.row.name : saved.name)) || RACERS[n].name; });
   const needsName = () => nameFrom !== 'settings' && !naming.trim(); // (it can only be left blank from the settings)
   const editName = (why) => { nameFrom = why; naming = saved.name || ''; symbols = false; tap('pick'); choice = 0; enter('name'); };
   const typeName = (letter) => { if (naming.length >= LONGEST_NAME || (letter === ' ' && !naming)) return tap('nope'); tap('move'); naming += letter; if (letter === ' ') symbols = false; }; // (a space goes back to the letters, as on an iPhone)
@@ -669,7 +739,7 @@ export const mount = async (section) => {
   const ready = () => crew.length > 1 && !crew.some((p) => p.racing);
   const raceOthers = ({ at, track: n, level: speed, players }) => {
     online = { rules: plan && plan.cup < 0 ? { cpu: plan.cpu ?? 1, items: plan.items ?? 0, set: plan.set || EVERY } : { cpu: 1, items: 0, set: EVERY }, since: () => (party.now() - at) / 1000, at, players, speed, round: plan?.race, last: new Map(), news: [], made: 0, drowsy: 0, lead: null };
-    told = -1; quitting = 0; cup = null; series = null; ghost = null; heading = n;
+    told = -1; quitting = 0; cup = null; series = null; ghost = null; replay = null; heading = n;
     if (track.id === TRACKS[n].id) return gridUp();
     fetchSheet(TRACKS[n]); enter('loading');
   };
@@ -782,12 +852,12 @@ export const mount = async (section) => {
   const suitUp = (alone = false) => { // hand out karts, and work out what each cow can do
     level = CLASSES[alone ? 2 : picks.level]; // time trials are always 150cc, so times can be compared
     topSpeed = TOP_SPEED * level.engine;
-    you = karts[picks.cow];
+    you = karts[replay ? RACERS.findIndex((c) => c.file === replay.row.cow) : picks.cow];
     field = alone ? [you] : karts;
     boxes = alone ? [] : track.boxes;
     karts.forEach((k, n) => {
-      k.player = k === you; k.far = false;
-      k.kart = k.player ? KARTS[picks.kart].file : RACERS[n].drives;
+      k.player = k === you; k.far = k.player && Boolean(replay);
+      k.kart = k.player ? (replay ? replay.row.kart : KARTS[picks.kart].file) : RACERS[n].drives;
       k.cpu = !k.player;
       fitOut(k);
     });
@@ -810,7 +880,7 @@ export const mount = async (section) => {
   const fresh = () => ({
     vx: 0, vy: 0, vz: 0, steer: 0, up: 0, rise: 0, drift: 0, charge: 0, boost: 0, held: false, turned: 0, stuck: 0,
     done: 0, lap: 1, popped: 9, via: null, asked: 0, bumped: -9,
-    item: null, left: 0, golden: 0, sauced: 9, flat: 0, bogged: 0, belt: 0, padded: '', onBelt: -9, roll: 0, wait: 0, spin: 0, safe: 0, bell: 0, herd: 0, gassed: 0, fall: 0, rescue: 0, grab: 0, through: new Map(), tumble: null, whirl: 0, shrink: 1, slick: 0, laps: [],
+    item: null, left: 0, golden: 0, sauced: 9, flat: 0, bogged: 0, belt: 0, padded: '', onBelt: -9, roll: 0, wait: 0, spin: 0, safe: 0, bell: 0, herd: 0, gassed: 0, fall: 0, rescue: 0, grab: 0, through: new Map(), state: null, tumble: null, whirl: 0, shrink: 1, slick: 0, laps: [],
   });
   const lineUp = () => {
     // Two by two behind the start line, you at the back so you can see everyone
@@ -823,7 +893,7 @@ export const mount = async (section) => {
       });
       settle(k, false);
     });
-    bits = []; spills = []; clouds = []; clangs = []; flying = []; shower = []; lastDrone = 0; raceTime = 0; record = null; tape = []; calmStorm();
+    bits = []; spills = []; clouds = []; clangs = []; flying = []; shower = []; lastDrone = 0; raceTime = 0; record = null; tape = []; extra = []; calmStorm();
     skyLuck = online ? online.at % 1e6 : Math.floor(Math.random() * 1e6); for (const b of boxes) { b.gone = b.sky === undefined ? 0 : 1e9; b.round = -1; settle(b); } news = null; wrongWay = 0;
     rank(); if (camera.rest) land();
     Object.assign(camera, { angle: you.angle, x: you.x - Math.cos(you.angle) * BEHIND, y: you.y - Math.sin(you.angle) * BEHIND });
@@ -1430,7 +1500,10 @@ export const mount = async (section) => {
     k.x += k.vx * dt; k.y += k.vy * dt;
 
     followTrack(k);
-    // Dust, clods and sparks
+    dust(k, ahead, dt, wet, ice);
+  };
+  const dust = (k, ahead, dt, wet = false, ice = indoors(k)) => { // and clods, and sparks
+    const cos = Math.cos(k.angle), sin = Math.sin(k.angle);
     if (k.up === 0 && Math.abs(ahead) > 60 && Math.random() < dt * (k.slick > 0 ? 70 : k.drift && k.charge > 0.9 ? 110 : k.drift ? 60 : k.onRoad ? 12 : 26)) {
       const m = Math.random() < 0.5 ? -1 : 1, hot = k.drift && k.charge > 0.9;
       const colors = wet ? ['#90d0f8', '#f8f8f8'] : ice && !hot ? ['#f8f8f8', '#d0f0f8', '#a8d8f0'] : hot ? ['#f8d838', '#f88020'] : k.slick > 0 ? (k.sauce === 'mustard' ? ['#f0b820', '#f8e890'] : ['#c81c20', '#f87058']) : k.onRoad ? track.dust : track.clods;
@@ -1641,9 +1714,10 @@ export const mount = async (section) => {
     return CUPS.map(({ tracks }, k) => ({ id: mode, pick: k, off: mode === 'cup' && tracks.includes(null), x, y: y + k * (h + 4), w, h }));
   };
   // The choices when the race is stopped or over
+  const REPLAY = ['RESTART REPLAY', 'RACE AGAINST THIS GHOST', 'RETURN TO LEADERBOARD'];
   const options = () => ({
-    paused: cup ? ['RESUME', 'SETTINGS', 'MAIN MENU'] : ['RESUME', 'RESTART', 'SETTINGS', 'MAIN MENU'],
-    finish: online ? (hosting() && plan && !overOnline() ? [] : [plan?.count > 1 ? 'NEXT' : 'BACK TO ROOM']) : cup || series ? ['NEXT'] : [type() === 'trial' ? 'TRY AGAIN' : 'RACE AGAIN', 'NEW TRACK', 'MAIN MENU'],
+    paused: replay ? ['RESUME', ...REPLAY] : cup ? ['RESUME', 'SETTINGS', 'MAIN MENU'] : ['RESUME', 'RESTART', 'SETTINGS', 'MAIN MENU'],
+    finish: replay ? REPLAY : online ? (hosting() && plan && !overOnline() ? [] : [plan?.count > 1 ? 'NEXT' : 'BACK TO ROOM']) : cup || series ? ['NEXT'] : [type() === 'trial' ? 'TRY AGAIN' : 'RACE AGAIN', 'NEW TRACK', 'MAIN MENU'],
     standings: !cup ? [] : cup.race >= cup.tracks.length - 1 ? ['TROPHIES'] : !cup.party ? ['NEXT RACE', ...(cup.quick ? ['MAIN MENU'] : [])]
       : cup.quick ? [hosting() ? 'NEXT RACE' : 'VOTE'] : hosting() && ready() ? ['NEXT RACE'] : crew.length < 2 ? ['BACK TO ROOM'] : [],
     podium: cup?.party ? ['BACK TO ROOM'] : cup?.quick ? ['RACE AGAIN', 'MAIN MENU'] : ['MAIN MENU'],
@@ -1653,12 +1727,15 @@ export const mount = async (section) => {
   // The best times: a table, with what you can do with the picked one on its right. On
   // a phone held upright there's no room beside it, so that goes underneath
   const table = () => {
-    const high = tall(), top = high ? 34 : 28, x = high ? 6 : 4, w = high ? W - 12 : W - 102, h = high ? Math.min(28, Math.floor((H - top - 66) / 10)) : Math.floor((H - top - 34) / 10);
+    const high = tall(), top = high ? 50 : 41, x = high ? 6 : 4, // (the tabs are just above it)
+      w = high ? W - 12 : W - 102, h = high ? Math.min(28, Math.floor((H - top - 66) / 10)) : Math.floor((H - top - 34) / 10);
     return { x, y: top, w, h };
   };
-  const rowsOnShow = () => { const { x, y, w, h } = table(); return bestTimes(TRACKS[picks.track].id).map((_, k) => ({ pick: k, x, y: y + k * h, w, h })); };
-  const ask = (row) => { if (row && !raise(row)) { tap('nope'); tidy(); return; } tap('pick'); if (!row) ghost = null; choice = 0; enter('confirm'); };
-  const forget = () => { tap('erase'); const list = bestTimes(TRACKS[picks.track].id), [row] = list.splice(chosen, 1); if (row) delete ghosts[row.ghost]; ghost = null; chosen = Math.max(0, Math.min(chosen, list.length - 1)); keepRuns(); choice = 0; enter('records'); };
+  const rowsOnShow = () => { const { x, y, w, h } = table(); return listed().map((_, k) => ({ pick: k, x, y: y + k * h, w, h })); };
+  const ask = (row) => { if (row && !raise(row)) { tap('nope'); tidy(); return; } tap('pick'); if (!row) ghost = replay = null; choice = 0; enter('confirm'); };
+  const forget = () => {
+    if (board === 'global') { const { id } = TRACKS[picks.track], row = listed()[chosen]; tap('erase'); choice = 0; if (row) inTurn(id, (list) => deleteTime(list, row.id, ownerKey())); return enter('records'); }
+    tap('erase'); const list = bestTimes(TRACKS[picks.track].id), [row] = list.splice(chosen, 1); if (row) delete ghosts[row.ghost]; ghost = null; chosen = Math.max(0, Math.min(chosen, list.length - 1)); keepRuns(); choice = 0; enter('records'); };
   // Settings, from the gear on the first menu
   let adjusting = false; // whether they're open in the pause menu
   const settingRows = () => [['effects', 'SOUND EFFECTS'], ['music', 'MUSIC'], ['map', 'MINIMAP'], ['calm', 'LESS MOTION'], ...(touch ? [['swap', 'SWAP BUTTON SIDES']] : [])];
@@ -1756,10 +1833,12 @@ export const mount = async (section) => {
       delete list.at(-1).value;
       list.push({ id: 'wipe', label: 'RESET ALL GAME DATA', x: W - 138, y: H - 30, w: 130, h: 22, off: !hasData(), act: () => { tap('pick'); choice = 0; enter('reset'); } });
     } else {
-      const row = bestTimes(TRACKS[picks.track].id)[chosen], off = !row, t = table(), under = t.y + t.h * 10 + 5, solo = Math.round((W - 16) * 0.4);
-      const at = tall() ? [[6, under, solo, 24], [10 + solo, under, W - 16 - solo, 24], [W - 94, H - 30, 88, 22]] : [[W - 94, H - 92, 86, 24], [W - 94, H - 66, 86, 32], [W - 94, H - 32, 86, 24]];
-      list = [['RACE SOLO', () => ask(null)], [tall() ? 'RACE AGAINST GHOST' : 'RACE AGAINST/GHOST', () => ask(row), off], ['DELETE GHOST', () => { tap('pick'); choice = 0; enter('delete'); }, off]]
-        .map(([label, act, off = false], k) => ({ id: ['solo', 'ghost', 'forget'][k], label, act, off, x: at[k][0], y: at[k][1], w: at[k][2], h: at[k][3] }));
+      const row = listed()[chosen], off = !row, t = table(), high = tall(), under = t.y + t.h * 10 + 5, solo = Math.round((W - 16) * 0.4), half = (W - 72) >> 1, wait = (why, label) => (fetching?.why === why ? 'LOADING...' : label);
+      const at = high ? [[6, under, solo, 24], [10 + solo, under, W - 16 - solo, 24], [W - 6 - half, H - 30, half, 22], [W - 8 - half * 2, H - 30, half, 22]] : [[W - 94, H - 92, 86, 24], [W - 94, H - 66, 86, 32], [W - 94, H - 32, 86, 24], [W - 184, H - 31, 86, 22]];
+      const wide = (t.w - 3) >> 1, tab = (id, n) => ({ id: `tab ${id}`, tab: id, label: id.toUpperCase(), x: t.x + n * (wide + 3), y: t.y - 18, w: wide, h: 16, act: showBoard(id) });
+      list = [tab('global', 0), tab('local', 1), ...[['solo', 'RACE SOLO', () => ask(null)], ['ghost', wait('ghost', high ? 'RACE AGAINST GHOST' : 'RACE AGAINST/GHOST'), withTape('ghost', ask), off], ['watch', wait('watch', high ? 'WATCH' : 'WATCH GHOST'), withTape('watch', watch), off],
+        ...(board === 'local' || ownerKey() ? [['forget', high ? 'DELETE' : 'DELETE GHOST', () => { tap('pick'); choice = 0; enter('delete'); }, off]] : [])]
+        .map(([id, label, act, off = false], k) => ({ id, label, act, off, x: at[k][0], y: at[k][1], w: at[k][2], h: at[k][3] }))];
     }
     if (!['delete', 'reset', 'leaving', 'home'].includes(mode)) list.unshift(back);
     choice = clamp(choice, 0, Math.max(0, reach(list).length - 1));
@@ -1774,24 +1853,27 @@ export const mount = async (section) => {
     return least < Infinity ? far.indexOf(least) : -1;
   };
   // The arrows (or Enter, move = 0) on the best times page. On a wide screen the times are left of the
-  // buttons, with BACK under them. On a tall one they're above all the buttons
+  // buttons, with BACK under them. On a tall one they're above all the buttons. The tabs are above the times
   const browse = (list, move) => {
     const rows = rowsOnShow().length, find = (id) => list.findIndex((b) => b.id === id), high = tall();
     const land = (n) => { if (n < 0) return; onTimes = false; choice = n; tap('move'); };
     if (onTimes) {
       if (!move || move === 1) land(find('ghost'));
       else if (move === 2 && chosen === rows - 1) land(find(high ? 'solo' : 'back'));
-      else if (Math.abs(move) === 2 && chosen + Math.sign(move) >= 0) { chosen += Math.sign(move); tap('move'); }
+      else if (move === -2 && !chosen) land(find(`tab ${board}`));
+      else if (Math.abs(move) === 2) { chosen += Math.sign(move); tap('move'); }
       return;
     }
     const here = list[choice].id, to = beside(list, move);
-    if (rows && (high ? move === -2 && to < 0 : move === -2 ? here === 'back' : move === -1 && to < 0 && here !== 'back')) { onTimes = true; if (move === -2) chosen = rows - 1; tap('move'); }
+    if (list[choice].tab && move === 2 && rows) { onTimes = true; chosen = 0; tap('move'); }
+    else if (rows && !list[choice].tab && (high ? move === -2 && (to < 0 || list[to].tab) : move === -2 ? here === 'back' || here === 'forget' : move === -1 && to < 0 && here !== 'back')) { onTimes = true; if (move === -2) chosen = rows - 1; tap('move'); }
     else land(to < 0 && !rows && Math.abs(move) === 1 ? find(here === 'back' ? 'solo' : 'back') : to); // (without any times there's just RACE SOLO and BACK)
   };
   const reach = (list) => [...list.filter((b) => b.id !== 'back' && !b.off && !b.arrow), ...list.filter((b) => b.id === 'back')]; // what the arrows go through, in order
   // On-screen buttons
   const layOut = () => {
     if (PAGES.includes(mode)) return pageButtons();
+    if (replay && (mode === 'paused' || mode === 'finish')) return mode === 'finish' && !resultsUp() ? [] : options().map((label, k) => ({ id: label, label, x: Math.round(W / 2) - 76, y: (mode === 'paused' ? pauseTop() : Math.round(H * 0.5)) + k * 28, w: 152, h: 24 }));
     if (mode === 'finish' || mode === 'standings' || mode === 'podium') {
       const list = options(), y = H - (tall() ? 44 : 29), w = list.length > 1 ? 66 : 78, x = Math.round(W / 2 - (w * list.length + 2 * (list.length - 1)) / 2);
       return resultsUp() ? list.map((label, k) => ({ id: label, label, x: x + k * (w + 2), y, w, h: 24 })) : [];
@@ -1834,7 +1916,7 @@ export const mount = async (section) => {
   const show = () => section.classList.toggle('driving', touch && (mode === 'race' || mode === 'ready')); // hides the link below while thumbs are busy
   const enter = (to) => {
     if (to === 'track' && !CUPS[picks.pack].tracks.includes(picks.track)) picks.track = CUPS[picks.pack].tracks.find((n) => n !== null);
-    mode = to; clock = to === 'ready' && track.intro ? -track.intro.long : 0; focus = null; begun = false; if (to === 'count' || to === 'items') choice = 0; cursor = picks[to] ?? 0; keys.clear(); fingers.clear();
+    mode = to; clock = to === 'ready' && track.intro ? -track.intro.long : 0; focus = null; begun = false; fetching = null; if (to === 'count' || to === 'items') choice = 0; cursor = picks[to] ?? 0; keys.clear(); fingers.clear();
     sound.adjust(false); ticked = 0;
     if (front()) { sound.music('title'); if (to === 'title') sound.readyMenus(RACERS.map((r) => r.file)); }
     else if (to in MENU_LAYER) sound.music('menu', { layer: MENU_LAYER[to] });
@@ -1849,8 +1931,8 @@ export const mount = async (section) => {
     // Fetch the pictures this screen, or the next one, is about to need
     if (to === 'track') fetchSheet(TRACKS[picks.track]);
     onTimes = false;
-    if (to === 'records') { reread(); chosen = Math.max(0, Math.min(chosen, bestTimes(TRACKS[picks.track].id).length - 1)); }
-    if (to === 'records') for (const row of bestTimes(TRACKS[picks.track].id)) pairing(row.cow, row.kart);
+    if (to === 'records') { reread(); chosen = Math.max(0, Math.min(chosen, listed().length - 1)); choice = 2; sync(TRACKS[picks.track].id); } // (choice: RACE SOLO, after the tabs)
+    if (to === 'records') for (const row of listed()) pairing(row.cow, row.kart);
     if (to === 'cow' || to === 'kart') KARTS.forEach((k) => pairing(RACERS[picks.cow].file, k.file));
     show();
   };
@@ -1861,6 +1943,8 @@ export const mount = async (section) => {
   const startRace = () => {
     suitUp(type() === 'trial'); lineUp(); enter('ready');
     if (ghost) haunt();
+    if (replay) mimic(you, 0);
+    if (field.length < 2) beat = 6; // (time trials always start at the same moment, as in an online race, so the steam's the same in every one)
     if (cup && cup.race < cup.tracks.length - 1) fetchSheet(TRACKS[cup.tracks[cup.race + 1]]);
   };
   const go = () => {
@@ -1900,6 +1984,13 @@ export const mount = async (section) => {
     if (cup?.party && cup.quick && (id === 'NEXT RACE' || id === 'VOTE')) { tap('pick'); cup = null; return enter('pack'); }
     if (cup?.party && id === 'NEXT RACE') return nextInCup();
     if (cup?.party && id !== 'TROPHIES') { tap('pick'); cup = null; if (hosting()) party.plan(null); choice = 0; return enter('room'); }
+    if (REPLAY.includes(id)) {
+      const { row } = replay;
+      if (id === REPLAY[0]) { tap('pick'); return go(); }
+      restage(); choice = 0;
+      if (id === REPLAY[1]) return ask(row);
+      tap('back'); return enter('records');
+    }
     if (id !== 'SETTINGS') tap(id === 'RESUME' ? 'resume' : id === 'MAIN MENU' ? 'back' : 'pick');
     if (id === 'NEXT' && series) tally();
     else if (id === 'NEXT RACE' && series) { cup = null; series.race++; enter('pack'); }
@@ -1927,7 +2018,7 @@ export const mount = async (section) => {
     }
     if (mode === 'cow') sound.moo(RACERS[picks.cow].file, 'go');
     if ((mode !== 'track' && mode !== 'cup') || type() === 'trial') tap('pick');
-    if (mode === 'track' && type() === 'trial') { chosen = record && track.id === TRACKS[picks.track].id ? Math.max(0, record.place) : 0; choice = 0; enter('records'); }
+    if (mode === 'track' && type() === 'trial') { chosen = record && track.id === TRACKS[picks.track].id ? Math.max(0, board === 'global' ? (record.world || 1) - 1 : record.place) : 0; choice = 0; enter('records'); }
     else if (mode === 'track' || mode === 'cup') ask(null);
     else enter(steps()[steps().indexOf(mode) + 1]);
   };
@@ -1966,6 +2057,7 @@ export const mount = async (section) => {
     const at = spot(event);
     mouse = touch ? null : at; rest = [event.clientX, event.clientY];
     if (mode !== 'race' && mode !== 'ready') { pressAt = at; return; } // menus answer when the finger lifts
+    if (replay) return pause();
    
     if (under(...at)?.id === 'pause') return online ? quitRace() : pause();
     if (mode === 'race' && (under(...at, 4)?.id === 'item' || (Math.abs(at[0] - W / 2) < 16 && at[1] < 38))) useItem(you); // the button, or the item itself
@@ -2076,6 +2168,7 @@ export const mount = async (section) => {
     }
     const does = KEYS[event.code];
     if (does || yes) event.preventDefault();
+    if (replay && (mode === 'race' || mode === 'ready')) { if ((yes || no || event.code === 'KeyP') && !event.repeat) { using('keys'); pause(); } return; }
     if (yes && !event.repeat && skipIntro()) return;
     if (mode === 'race' || mode === 'ready') {
       if (does || yes || no || ['KeyX', 'KeyE', 'KeyP'].includes(event.code)) using('keys');
@@ -2136,18 +2229,62 @@ export const mount = async (section) => {
     const all = [...bestTimes(track.id), row].sort((a, b) => a.time - b.time), list = all.slice(0, 10);
     record = { row, place: list.indexOf(row), ghost: ghost?.row };
     chosen = Math.max(0, record.place);
-    if (record.place >= 0) { row.ghost = Date.now().toString(36) + Math.random().toString(36).slice(2, 5); ghosts[row.ghost] = btoa(tape.reduce((all, byte) => all + String.fromCharCode(byte), '')); }
+    const text = (bytes) => btoa(bytes.reduce((all, byte) => all + String.fromCharCode(byte), ''));
+    if (record.place >= 0) { row.ghost = Date.now().toString(36) + Math.random().toString(36).slice(2, 5); ghosts[row.ghost] = `${text(tape)}.${text(extra)}`; }
     for (const gone of all.slice(10)) delete ghosts[gone.ghost];
     saved.times[timesFor(track.id)] = list;
     keepRuns();
+    sync(track.id);
+  };
+  // ---- The global leaderboard ----
+  // It's kept on the relay (see relay/times.js). Your own best times are sent there by themselves, if they're
+  // good enough for its ten: after a run, or on the best times page if that didn't work at the time
+  let board = saved.board === 'local' ? 'local' : 'global'; // which one the best times page shows
+  const world = {}, lost = {}, syncing = {}; // for each track's list: its rows, whether the last try failed, and what's going on
+  const listed = () => { const { id } = TRACKS[picks.track]; return board === 'global' ? world[timesFor(id)] || [] : bestTimes(id); }; // what's on the page
+  const steady = (change) => { // changes what's on the page, without moving what's picked or highlighted
+    if (mode !== 'records') return change();
+    const on = reach(layOut())[choice]?.id, row = listed()[chosen];
+    change();
+    chosen = Math.max(0, listed().findIndex((r) => row && (r.id || r.ghost) === (row.id || row.ghost)));
+    choice = Math.max(0, reach(layOut()).findIndex((b) => b.id === on));
+    if (!listed().length) onTimes = false;
+  };
+  const inTurn = (id, job) => { const list = timesFor(id); syncing[list] = (syncing[list] || Promise.resolve()).then(() => job(list)).then(() => { lost[list] = false; }, () => { lost[list] = true; }); };
+  const sync = (id) => inTurn(id, async (list) => {
+    let rows;
+    const show = (fresh) => { rows = fresh; const good = rows.filter((r) => nameOf(RACERS, r.cow) && nameOf(KARTS, r.kart)); steady(() => { world[list] = good; }); for (const r of good) pairing(r.cow, r.kart); };
+    show(await worldTimes(list));
+    for (const run of [...(saved.times[list] || [])]) {
+      if (run.sent || !ghosts[run.ghost] || (rows.length > 9 && run.time >= rows.at(-1).time)) continue;
+      const answer = await sendTime(list, { id: run.ghost, time: run.time, laps: run.laps, cow: run.cow, kart: run.kart, name: run.name, tape: ghosts[run.ghost] });
+      if (answer) show(answer.rows);
+      if (answer && record?.row.ghost === run.ghost) record.world = answer.place;
+      const mine = (saved.times[list] || []).find((r) => r.ghost === run.ghost);
+      if (mine) { mine.sent = true; keep(); }
+    }
+  });
+  const showBoard = (to) => () => { tap('move'); if (board === to) return; steady(() => { board = saved.board = to; }); chosen = 0; keep(); };
+  const ownerKey = () => { try { return localStorage.getItem('reviews-owner'); } catch { return null; } }; // (in Mitch's own browsers: the same one as for the reviews)
+  // A global ghost is fetched when it's needed
+  let fetching = null; // which button is waiting for one
+  const withTape = (why, then) => async () => {
+    const row = listed()[chosen], list = timesFor(TRACKS[picks.track].id);
+    if (fetching || !row) return;
+    if (!row.id || tapes.has(row.id) || ghosts[row.id]) return then(row);
+    const mine = fetching = { why };
+    try { tapes.set(row.id, await worldGhost(list, row.id)); } catch { if (fetching === mine) tap('nope'); }
+    if (fetching !== mine) return; // (gone somewhere else)
+    fetching = null;
+    if (tapes.has(row.id)) then(row);
   };
 
   // The song for how it went: the better, the grander. The worse, the sadder
   const cheer = () => {
-    const alone = field.length < 2, place = alone ? (record.place < 0 ? 5 : record.place ? 2 : 0) : order.indexOf(you);
+    const alone = field.length < 2, place = replay ? 1 : alone ? (record.place < 0 ? 5 : record.place ? 2 : 0) : order.indexOf(you);
     const [song, how] = [['win', { layer: 3 }], ['win', { layer: 2 }], ['win', { layer: 2, speed: 0.95, shift: -2 }], ['win', { layer: 1, speed: 0.9, shift: -4 }], ['lose', { layer: 1, speed: 1.15, shift: 2 }], ['lose', { layer: 1, speed: 1.05 }], ['lose', { layer: 2, speed: 0.99, shift: -1 }], ['lose', { layer: 2, speed: 0.93, shift: -3 }]][place];
     tap('finish');
-    if (alone && !record.place) sound.effect('record', { delay: 0.25 });
+    if (record?.place === 0) sound.effect('record', { delay: 0.25 });
     speak(you, place < 3 ? 'win' : place < 4 ? 'moo' : 'lose', { delay: 0.2 });
     sound.music(song, { ...how, delay: 0.9, fade: 0.3, again: true });
   };
@@ -2177,7 +2314,7 @@ export const mount = async (section) => {
     if (mode === 'ready' && Math.ceil(clock) > Math.ceil(clock - dt) && clock > 0 && clock < 3) tap('count'); // 3, 2, 1
     if (mode === 'ready' && clock > 3) { mode = 'race'; clock = 0; tap('green'); speak(you, 'go', { delay: 0.35 }); sound.music(track.id); }
     if (mode !== 'ready') {
-      for (const k of field) if (k.far) follow(k, dt); else if (k.player && mode === 'race') { steerYou(); k.pace = 1; } else think(k, dt);
+      for (const k of field) if (k.far) (replay ? mimic : follow)(k, dt); else if (k.player && mode === 'race') { steerYou(); k.pace = 1; } else think(k, dt);
       for (const k of field) if (!k.far) drive(k, dt);
       collide(dt); crashes(); onPads(); letBy(dt);
       moveItems(dt);
@@ -2190,7 +2327,8 @@ export const mount = async (section) => {
     if (track.stage) act(dt);
     if (mode === 'race' || mode === 'finish') {
       raceTime += dt;
-      if (mode === 'race' && field.length < 2) film();
+      if (mode === 'race' && field.length < 2 && !replay) film();
+      if (replay && !you.done && raceTime >= replay.row.time) { let sum = 0; Object.assign(you, { done: replay.row.time, laps: replay.row.laps.map((t) => (sum += t)), far: false, whirl: 0, held: true }); replay.held = 0; } // over the line: from here it drives itself, as yours does
       for (const k of field) if (!k.done && !k.far && k.at >= mark(lapCount())) k.done = crossed(k, lapCount());
       if (online) {
         tell(); quitting -= dt;
@@ -2199,13 +2337,13 @@ export const mount = async (section) => {
       rank();
       if (mode === 'race') {
         const lap = lapOf(you);
-        if (lap > you.lap || (you.done && you.laps.length < lapCount())) you.laps.push(you.done || crossed(you, you.lap));
+        if (lap > you.lap || (you.done && you.laps.length < lapCount())) you.laps.push(replay ? replay.row.laps.slice(0, you.laps.length + 1).reduce((a, b) => a + b) : you.done || crossed(you, you.lap));
         if (lap > you.lap) { you.lap = lap; if (lap === lapCount()) { say(track.marks ? 'FINAL LEG!' : 'FINAL LAP!'); if (track.finale) sound.music(track.finale, { delay: 0.1, fade: 0.2 }); else { tap('final'); sound.music(track.id, { again: true, delay: 1.4, fade: 0.12, from: 'loop', speed: 1.12, shift: 1 }); } } else { say(track.marks ? 'CHECKPOINT!' : `LAP ${lap}`); tap('lap'); } }
         const p = lineAt(you, 0), forward = you.vx * Math.cos(p.angle) + you.vy * Math.sin(p.angle);
         const straying = wrongWay > 0.8;
         wrongWay = forward < -40 && Math.cos(you.angle - p.angle) < 0 ? wrongWay + dt : 0;
         if (wrongWay > 0.8 && !straying) tap('wrong');
-        if (you.done || tooLate()) { mode = 'finish'; clock = 0; choice = 0; you.pace = 1; news = null; keys.clear(); fingers.clear(); show(); if (field.length < 2) clockIn(); cheer(); }
+        if (you.done || tooLate()) { mode = 'finish'; clock = 0; choice = 0; you.pace = 1; news = null; keys.clear(); fingers.clear(); show(); if (field.length < 2 && !replay) clockIn(); cheer(); }
       }
     }
     if (news && (news.age += dt) > 1.8) news = null;
@@ -3074,13 +3212,14 @@ export const mount = async (section) => {
   };
   const drawRecord = () => { // after a time trial
     pen.fillStyle = 'rgb(24 12 28 / 0.6)'; pen.fillRect(0, 0, W, H);
-    const { row, place, ghost: rival } = record, high = tall(), middle = W / 2, best = place === 0, color = best ? '#f8d838' : '#f8f8f8';
+    const { row, place, ghost: rival, world: global } = record, high = tall(), middle = W / 2, best = place === 0, color = best ? '#f8d838' : '#f8f8f8';
     write(best ? 'NEW RECORD!' : place > 0 ? `${PLACES[place]} BEST` : 'FINISH!', middle, high ? 26 : 7, { size: 2, color });
     write(timeText(row.time), middle, high ? 54 : 29, { size: 3, color });
     if (row.laps.length > 5) [row.laps.slice(0, 4), row.laps.slice(4)].forEach((some, n) => write(some.map(lapText).join(' '), middle, (high ? 86 : 54) + n * 10, { color: '#d0d8e8' }));
     else write(row.laps.length > 3 ? row.laps.map(lapText).join(' ') : row.laps.map((t) => timeText(t)).join('  '), middle, high ? 90 : 59, { color: '#d0d8e8' });
     const wide = Math.min(W - 16, 200), left = Math.round((W - wide) / 2), top = high ? 128 : 88, step = high ? 25 : Math.min(19, Math.floor((H - top - 33) / 5));
-    if (rival) { const by = rival.time - row.time; write(by > 0 ? `YOU BEAT THE GHOST BY ${by.toFixed(2)}` : by < 0 ? `THE GHOST WON BY ${(-by).toFixed(2)}` : 'A TIE WITH THE GHOST!', middle, top - 14, { color: by > 0 ? '#70d048' : '#f8f8f8' }); }
+    if (global && (!rival || clock % 4 < 2)) write(global > 1 ? `${PLACES[global - 1]} IN THE WORLD!` : 'WORLD RECORD!', middle, top - 14, { color: '#70d048' });
+    else if (rival) { const by = rival.time - row.time; write(by > 0 ? `YOU BEAT THE GHOST BY ${by.toFixed(2)}` : by < 0 ? `THE GHOST WON BY ${(-by).toFixed(2)}` : 'A TIE WITH THE GHOST!', middle, top - 14, { color: by > 0 ? '#70d048' : '#f8f8f8' }); }
     else write('BEST TIMES', middle, top - 14, { color: '#f8d838' });
     const list = bestTimes(track.id), shown = place > 4 ? [0, 1, 2, 3, place] : [0, 1, 2, 3, 4].slice(0, list.length); // the top 5, or the top 4 and yours
     shown.forEach((n, at) => {
@@ -3092,6 +3231,13 @@ export const mount = async (section) => {
       const time = lettering(timeText(r.time), mine ? PLAIN : '#f8f8f8', 1);
       pen.drawImage(time, left + wide - time.width - 4, line);
     });
+  };
+  const drawWatched = () => { // after a replay: whose it was
+    pen.fillStyle = 'rgb(24 12 28 / 0.6)'; pen.fillRect(0, 0, W, H);
+    const { row } = replay, y = Math.round(H * 0.5) - 76;
+    write(you.name, W / 2, y, { size: 2, color: '#f8d838' });
+    write(timeText(row.time), W / 2, y + 22, { size: 3 });
+    (row.laps.length > 5 ? [row.laps.slice(0, 4), row.laps.slice(4)] : [row.laps]).forEach((some, n) => write(some.map(lapText).join('  '), W / 2, y + 51 + n * 10, { color: '#d0d8e8' }));
   };
   const drawResults = () => {
     pen.fillStyle = 'rgb(24 12 28 / 0.6)'; pen.fillRect(0, 0, W, H);
@@ -3154,12 +3300,13 @@ export const mount = async (section) => {
     pen.globalAlpha = 1;
   };
   const drawButton = (b) => {
+    if (b.tab) { box(b, b.on, b.tab === board); if (b.tab !== board && !b.on) { pen.fillStyle = 'rgb(48 24 40 / 0.4)'; pen.fillRect(b.x + 1, b.y + 1, b.w - 2, b.h - 2); } return write(b.label, b.x + b.w / 2, b.y + 4, { color: PLAIN }); }
     if (b.arrow) return; // (drawn with the button it's on)
     if (b.arrows) return drawRule(b);
     if (b.item) return drawTile(b);
     if ('value' in b) return drawSwitch(b);
     if (b.off) pen.globalAlpha = 0.45;
-    const down = b.on || (b.id !== 'pause' && !b.off && [...fingers.values()].some((at) => under(...at, 6)?.id === b.id));
+    const down = b.on || (replay && mode === 'race' && replay.held & HELD[b.id]) || (b.id !== 'pause' && !b.off && [...fingers.values()].some((at) => under(...at, 6)?.id === b.id));
     pen.fillStyle = '#180c1c';
     pen.fillRect(b.x + 1, b.y, b.w - 2, b.h); pen.fillRect(b.x, b.y + 1, b.w, b.h - 2);
     pen.fillStyle = down ? '#f8d838' : '#f0e8e0'; pen.fillRect(b.x + 1, b.y + 1, b.w - 2, b.h - 2);
@@ -3399,9 +3546,9 @@ export const mount = async (section) => {
   // A kart in the middle of a space, at half size, or a quarter
   const drawKartIn = (cow, kart, x, y, zoom, frame = 13) => { const s = { y: 0, h: 300 }; drawKart(cow, kart, frame, x, y + Math.round((kartFoot(cow, [kart], s) - boxMiddle(s)) * zoom * 2), zoom); };
   const drawRecords = () => {
-    const { id, name } = TRACKS[picks.track], list = bestTimes(id), { x, y: top, w, h } = table(), high = tall(), spin = calm ? 13 : 13 + Math.floor(clock * 12), hot = mode === 'records' ? litBox() : -1;
+    const { id, name } = TRACKS[picks.track], list = listed(), { x, y: top, w, h } = table(), key = timesFor(id), high = tall(), spin = calm ? 13 : 13 + Math.floor(clock * 12), hot = mode === 'records' ? litBox() : -1;
     write(name, W / 2, high ? 12 : 6, { size: 2, color: '#f8d838' });
-    if (!list.length) { panel(x, top, w, h * 10); write('NO TIMES YET', x + w / 2, top + h * 5 - 5); }
+    if (!list.length) { panel(x, top, w, h * 10); write(board === 'local' || (world[key] && !lost[key]) ? 'NO TIMES YET' : lost[key] ? 'COULD NOT CONNECT' : 'LOADING...', x + w / 2, top + h * 5 - 5); }
     for (let n = 0; n < 10 && list.length; n++) {
       const r = list[n], y = top + n * h, on = n === chosen && r, color = on ? PLAIN : '#f8f8f8', dim = on ? SOFT : '#c0b4cc', line = y + (high ? Math.round(h / 2) - 9 : Math.floor(h / 2) - 5);
       if (on) { pen.fillStyle = keyed && !onTimes ? '#d8b878' : '#f8d838'; pen.fillRect(x, y, w, h - 1); } else panel(x, y, w, h - 1); // (calmer while the arrows are on a button: only one thing's bright yellow)
@@ -3424,6 +3571,12 @@ export const mount = async (section) => {
         text(roomy ? kart : kart.length > 9 ? kart.split(' ').at(-1) : kart, names, top + apart, dim); // (on the narrowest phones MILK ROCKET is just ROCKET)
       } else {
         pen.drawImage(total, x + 38, line);
+        if (board === 'global') { // who it was, instead of the laps
+          const from = x + 44 + total.width, kart = nameOf(KARTS, r.kart), room = x + w - 5 - from - 60;
+          text(r.name || nameOf(RACERS, r.cow), from, line, color);
+          right(kart.length * 6 > room ? kart.split(' ').at(-1) : kart, x + w - 4, line, dim);
+          continue;
+        }
         const gap = clamp(Math.floor((w - 185) / 2), 6, 11);
         splits(x + w - 4 - 87 - gap * 2, gap, line);
       }
@@ -3432,7 +3585,7 @@ export const mount = async (section) => {
     if (r && !high) { // who drove the picked one
       const mid = W - 51, foot = H - 122;
       drawShadow(mid, foot - 2, 12);
-      drawKart(r.cow, r.kart, spin % 32, mid, foot, foot - top > 68 ? 1 : 0.5);
+      drawKart(r.cow, r.kart, spin % 32, mid, foot, foot - 28 > 68 ? 1 : 0.5);
       write((r.name || nameOf(RACERS, r.cow)), mid, H - 117, { color: '#f8d838' });
       write(nameOf(KARTS, r.kart), mid, H - 106);
     }
@@ -3516,8 +3669,8 @@ export const mount = async (section) => {
     mode = asked; choice = kept;
     pen.fillStyle = 'rgb(24 12 28 / 0.6)'; pen.fillRect(0, 0, W, H);
     box({ x: Math.round(W / 2) - 90, y, w: 180, h: 100 }, false);
-    const r = asked === 'delete' && bestTimes(TRACKS[picks.track].id)[chosen];
-    const [question, ...lines] = asked === 'leaving' ? ['LEAVE THE ROOM?', 'ARE YOU SURE YOU WANT', 'TO LEAVE THE ROOM?'] : r ? ['DELETE THIS GHOST?', `${(r.name || nameOf(RACERS, r.cow))} ${timeText(r.time)}`, 'THE TIME WILL BE GONE TOO'] : ['RESET ALL GAME DATA?', 'YOUR TIMES, GHOSTS AND', 'TROPHIES WILL BE GONE'];
+    const r = asked === 'delete' && listed()[chosen];
+    const [question, ...lines] = asked === 'leaving' ? ['LEAVE THE ROOM?', 'ARE YOU SURE YOU WANT', 'TO LEAVE THE ROOM?'] : r ? ['DELETE THIS GHOST?', `${(r.name || nameOf(RACERS, r.cow))} ${timeText(r.time)}`, board === 'global' ? 'IT WILL BE GONE FOR EVERYONE' : 'THE TIME WILL BE GONE TOO'] : ['RESET ALL GAME DATA?', 'YOUR TIMES, GHOSTS AND', 'TROPHIES WILL BE GONE'];
     write(question, W / 2, y + 12, { color: RED });
     lines.forEach((line, k) => write(line, W / 2, y + 29 + k * 14, { color: PLAIN }));
   };
@@ -3829,13 +3982,13 @@ export const mount = async (section) => {
     const newsAt = tall() ? 34 + (settings.map ? MAP : 14) + 8 : horizon - 40; // clear of the map
     if (mode === 'race' && wrongWay > 0.8 && clock % 0.6 < 0.4) write('WRONG WAY!', W / 2, newsAt, { size: 2, color: '#f86048' });
     else if (news && (mode === 'race' || quitting > 0)) write(news.text, W / 2, newsAt, news);
-    if (mode === 'finish') { if (resultsUp()) { (record ? drawRecord : drawResults)(); if (online && !options().length) write('WAITING FOR THE OTHERS', W / 2, H - 22); } else write('FINISH!', W / 2, H * 0.12, { size: 4, color: '#f8d838' }); }
+    if (mode === 'finish') { if (resultsUp()) { (replay ? drawWatched : record ? drawRecord : drawResults)(); if (online && !options().length) write('WAITING FOR THE OTHERS', W / 2, H - 22); } else write('FINISH!', W / 2, H * 0.12, { size: 4, color: '#f8d838' }); }
     if (front()) drawFront();
     else if (mode === 'ready' && above) { /* (nothing in the way of the view) */ }
     else if (mode === 'ready') {
       write(String(3 - Math.floor(Math.min(clock, 2.99))), W / 2, horizon - 46, { size: 5, color: '#f8d838' });
       write(track.name, W / 2, horizon + 6);
-      if (!touch && !cup?.race) { write('ARROW KEYS DRIVE', W / 2, H - 26); write(field.length > 1 ? 'SPACE DRIFTS - X USES ITEMS' : 'SPACE DRIFTS', W / 2, H - 14); }
+      if (!touch && !cup?.race && !replay) { write('ARROW KEYS DRIVE', W / 2, H - 26); write(field.length > 1 ? 'SPACE DRIFTS - X USES ITEMS' : 'SPACE DRIFTS', W / 2, H - 14); }
     }
     else if (mode === 'race' && clock < 1.1) write('MOOO!', W / 2, tall() ? 34 + MAP + 4 : horizon - 46, { size: tall() ? 4 : 5, color: '#f8f8f8' });
     if (mode === 'paused') { pen.fillStyle = 'rgb(24 12 28 / 0.55)'; pen.fillRect(0, 0, W, H); if (adjusting) write('SETTINGS', W / 2, buttons()[0].y - 28, { size: 2, color: '#f8d838' }); else write('PAUSED', W / 2, pauseTop() - 36, { size: 3, color: '#f8d838' }); }
@@ -3860,14 +4013,14 @@ export const mount = async (section) => {
   new ResizeObserver(() => { measure(); if (running) draw(); }).observe(section);
   // Behind the first screens: everyone already out on the track, driving themselves
   const restage = () => {
-    cup = null; series = null; ghost = null; online = null;
+    cup = null; series = null; ghost = null; replay = null; online = null;
     suitUp(); lineUp();
     for (const k of karts) k.pace = 1;
     camera.angle = you.angle + Math.PI;
   };
   const reset = () => { restage(); enter('title'); update(0.001); };
   tidy();
-  addEventListener('storage', (e) => { if (e.key?.startsWith('beefkart') && mode !== 'delete') { reread(); chosen = Math.max(0, Math.min(chosen, bestTimes(TRACKS[picks.track].id).length - 1)); } });
+  addEventListener('storage', (e) => { if (e.key?.startsWith('beefkart') && mode !== 'delete') { reread(); chosen = Math.max(0, Math.min(chosen, listed().length - 1)); } });
   useTrack(TRACKS[0].id);
   reset();
   return {
@@ -3894,7 +4047,8 @@ export const mount = async (section) => {
         EYE = was; field = karts; measure(); reset();
         return image;
       },
-      pairing,
+      pairing, lapCount, fine, timesFor, // (the last three are for relay/make-gates.mjs)
+      world, listed, sync, watch, get replay() { return replay; }, get board() { return board; }, get raceTime() { return raceTime; },
       dip, karts, picks, saved, settings, useItem, camera, go, begin, update, draw, offTrack, useTrack, enter, press, buttons, spots, pickOption,
       get track() { return track; }, get N() { return N; }, get boxes() { return boxes; }, get field() { return field; }, get spills() { return spills; }, get flying() { return flying; }, get clouds() { return clouds; }, get quick() { return quick; }, rules, deal, mouseAt(x, y) { mouse = [x, y]; keyed = touch = false; }, get clangs() { return clangs; }, get order() { return order; }, get news() { return news; }, get you() { return you; }, get cup() { return cup; }, get record() { return record; }, get ghost() { return ghost; }, ghosts, haunt, shownAngle, get chosen() { return chosen; }, get size() { return [W, H]; }, get mode() { return mode; }, set mode(m) { mode = m; },
       get party() { return party; }, get crew() { return crew; }, get plan() { return plan; }, get online() { return online; }, get series() { return series; }, layOut, joinParty,

@@ -1,14 +1,17 @@
 // The BEEFKART relay. It runs on Cloudflare, not on dietbeef.world, and does one job:
 // passing messages between the players in a room. It never sees names or saves anything
 // about anyone. The game itself is in the beefkart folder.
-// (The site's reviews live on this server too. They're separate: see reviews.js.)
+// (The site's reviews and the time trial leaderboard live on this server too. They're separate: see
+// reviews.js and times.js.)
 //
 //   POST /new        makes a room, and answers with its code: { "code": "4071" }
 //   /room/4071?key=&cow=&kart=  joins it (a WebSocket). The key is a random id each device
 //                    makes up, so that one that drops out can come back to its own place
 import { DurableObject } from 'cloudflare:workers';
 import { reviews } from './reviews.js';
+import { cleanName, times } from './times.js';
 export { Reviews } from './reviews.js';
+export { Times } from './times.js';
 
 const SITES = ['https://dietbeef.world', 'https://www.dietbeef.world']; // the only pages that may use it
 const DIGITS = 4;          // in a room's code. Only numbers, so nobody mistakes it for a name, or a name for it
@@ -25,9 +28,11 @@ const allowed = (site, env) => SITES.includes(site) || (env.LOCAL && /^http:\/\/
 export default {
   async fetch(request, env) {
     const url = new URL(request.url), site = request.headers.get('Origin');
-    if (url.pathname === '/') return new Response('The BEEFKART relay is running. (14)');
+    if (url.pathname === '/') return new Response('The BEEFKART relay is running. (15)');
     if (!allowed(site, env)) return new Response('Not from here', { status: 403 });
     const headers = { 'Access-Control-Allow-Origin': site, Vary: 'Origin' };
+    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...headers, 'Access-Control-Allow-Methods': 'GET, POST, DELETE', 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Max-Age': '86400' } });
+    if (/^\/times\//.test(url.pathname)) return times(request, env, url.pathname, headers);
     if (/^\/reviews(\/|$)/.test(url.pathname)) return reviews(request, env, url.pathname, headers);
 
     if (url.pathname === '/new' && request.method === 'POST') {
@@ -106,7 +111,7 @@ export class Room extends DurableObject {
     else if (message?.t === 'me') { // a new cow, kart or vote, or back from a race
       const cow = number(message.cow, MOST);
       if (!this.crew(socket).some((p) => p.cow === cow)) player.cow = cow;
-      socket.serializeAttachment({ ...player, kart: number(message.kart, KARTS), vote: message.vote === -1 ? -1 : number(message.vote, TRACKS), name: String(message.name || '').toUpperCase().replace(/[^A-Z0-9 /:;()$&@".,?!'-]/g, '').slice(0, 9).trim(), ready: message.ready === true, racing: message.racing === true });
+      socket.serializeAttachment({ ...player, kart: number(message.kart, KARTS), vote: message.vote === -1 ? -1 : number(message.vote, TRACKS), name: cleanName(message.name), ready: message.ready === true, racing: message.racing === true });
       this.tellAll();
     } else if (message?.t === 'plan') { // the host sets up a race, or a few in a row (see game.js)
       if (this.crew()[0].place !== place) return;

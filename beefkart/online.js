@@ -14,6 +14,19 @@ export const newRoom = async () => {
   return (await answer.json()).code;
 };
 
+// The global leaderboard for time trials (see relay/times.js). list is a track and its version
+const ask = async (path, options = {}) => {
+  const answer = await fetch(`${RELAY}/times/${path}`, { ...options, signal: AbortSignal.timeout(12000) });
+  if (!answer.ok) throw Object.assign(new Error(`times: ${answer.status}`), { status: answer.status });
+  return answer;
+};
+export const worldTimes = async (list) => (await ask(list)).json(); // the ten best
+export const worldGhost = async (list, id) => (await ask(`${list}/${id}`)).text();
+export const sendTime = async (list, run) => { // { place, rows }, or null if it isn't a run that counts
+  try { return await (await ask(list, { method: 'POST', body: JSON.stringify(run) })).json(); } catch (error) { if (error.status === 400 || error.status === 413) return null; throw error; }
+};
+export const deleteTime = (list, id, key) => ask(`${list}/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${key}` } });
+
 // Your cow and kart are numbers, their places in the game's lists. What comes back:
 // on: { crew(list), plan(plan), race(race), kart(place, karts), over(why) }
 export const join = (code, { cow, kart, name }, on) => {
