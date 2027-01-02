@@ -7,16 +7,16 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=140';
-import { createSound } from './sound.js?v=140';
-import { KEYPAD, deleteTime, join, newRoom, sendTime, worldGhost, worldTimes } from './online.js?v=140';
-import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, paintPads, putBack, randomFrom, turnTo } from './tracks.js?v=140';
-import { drape } from './world.js?v=140';
-import { FIREWORKS, FUSE } from './rodeo.js?v=140'; // (and it adds its track to TRACKS)
-import './cheese.js?v=140'; // (so does this one)
-import './tape.js?v=140'; // (and this one)
-import './butter.js?v=140'; // (and this one)
-const VERSION = '?v=140'; // raise them all (here, the nine lines above, sound.js, world.js, rodeo.js, cheese.js, tape.js, butter.js and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=141';
+import { createSound } from './sound.js?v=141';
+import { KEYPAD, deleteTime, join, newRoom, sendTime, worldGhost, worldTimes } from './online.js?v=141';
+import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, paintPads, putBack, randomFrom, turnTo } from './tracks.js?v=141';
+import { drape } from './world.js?v=141';
+import { FIREWORKS, FUSE } from './rodeo.js?v=141'; // (and it adds its track to TRACKS)
+import './cheese.js?v=141'; // (so does this one)
+import './tape.js?v=141'; // (and this one)
+import './butter.js?v=141'; // (and this one)
+const VERSION = '?v=141'; // raise them all (here, the nine lines above, sound.js, world.js, rodeo.js, cheese.js, tape.js, butter.js and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -447,7 +447,7 @@ export const mount = async (section) => {
     { id: 'trial', name: 'TIME TRIALS', note: '150CC', steps: ['type', 'cow', 'kart', 'pack', 'track'] },
   ];
   const type = () => (party && picks.type !== 1 ? 'quick' : TYPES[picks.type].id); // (no time trials with other people)
-  const trophyFor = (level) => (picks.cup ? `${picks.cup}-${level}` : level); // where a cup's trophies are saved
+  const trophyFor = (n, level) => (n ? `${n}-${level}` : level); // where a cup's trophies are saved (n: its place in CUPS)
   let cup = null; // the grand prix being raced: which race, and everyone's points
   // Best times and trophies, kept in this browser
   const saved = (() => { try { return JSON.parse(localStorage.getItem('beefkart')) || {}; } catch { return {}; } })();
@@ -1974,7 +1974,7 @@ export const mount = async (section) => {
     choice = 0; enter('standings');
   };
   const award = (speed) => { // a trophy, after the last race
-    const place = cup.table.indexOf(you), at = trophyFor(speed), before = saved.cups[at];
+    const place = cup.table.indexOf(you), at = trophyFor(picks.cup, speed), before = saved.cups[at];
     if (cup.race === cup.tracks.length - 1 && place < 3 && !(before <= place)) { saved.cups[at] = place; keep(); }
     if (perfect()) { saved.perfect[at] = true; keep(); }
   };
@@ -3374,8 +3374,8 @@ export const mount = async (section) => {
   };
   // Where a trophy will go once it's won
   const [shapeArt, shapePen] = newCanvas(24, 25);
-  const drawCupSpot = (s, on, speed) => { // on the right of a cup's button: your best trophy so far at this speed, or its outline
-    const won = saved.cups[trophyFor(speed)], special = saved.perfect[trophyFor(speed)], name = special ? 'trophy-star' : `trophy-${METALS[won ?? 0]}`, x = s.x + s.w - 24, foot = spriteFoot(name, 0, s, 0.5);
+  const drawCupSpot = (s, on, speed) => { // on the right of a cup's button: your best trophy so far in this cup at this speed, or its outline
+    const at = trophyFor(s.pick, speed), won = saved.cups[at], special = saved.perfect[at], name = special ? 'trophy-star' : `trophy-${METALS[won ?? 0]}`, x = s.x + s.w - 24, foot = spriteFoot(name, 0, s, 0.5);
     if (special) { drawSprite(name, 0, x, foot - 4, 0.5); drawStars(x, foot - 2, 1); return; }
     if (won !== undefined) { drawSprite(name, 0, x, foot, 0.5); return; }
     const { w, h, base, at: [[sx, sy]] } = SPRITES[name].sizes[1];
