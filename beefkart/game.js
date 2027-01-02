@@ -7,16 +7,16 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=138';
-import { createSound } from './sound.js?v=138';
-import { KEYPAD, deleteTime, join, newRoom, sendTime, worldGhost, worldTimes } from './online.js?v=138';
-import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, paintPads, putBack, randomFrom, turnTo } from './tracks.js?v=138';
-import { drape } from './world.js?v=138';
-import { FIREWORKS, FUSE } from './rodeo.js?v=138'; // (and it adds its track to TRACKS)
-import './cheese.js?v=138'; // (so does this one)
-import './tape.js?v=138'; // (and this one)
-import './butter.js?v=138'; // (and this one)
-const VERSION = '?v=138'; // raise them all (here, the nine lines above, sound.js, world.js, rodeo.js, cheese.js, tape.js, butter.js and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=139';
+import { createSound } from './sound.js?v=139';
+import { KEYPAD, deleteTime, join, newRoom, sendTime, worldGhost, worldTimes } from './online.js?v=139';
+import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, paintPads, putBack, randomFrom, turnTo } from './tracks.js?v=139';
+import { drape } from './world.js?v=139';
+import { FIREWORKS, FUSE } from './rodeo.js?v=139'; // (and it adds its track to TRACKS)
+import './cheese.js?v=139'; // (so does this one)
+import './tape.js?v=139'; // (and this one)
+import './butter.js?v=139'; // (and this one)
+const VERSION = '?v=139'; // raise them all (here, the nine lines above, sound.js, world.js, rodeo.js, cheese.js, tape.js, butter.js and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -1835,7 +1835,7 @@ export const mount = async (section) => {
     } else {
       const row = listed()[chosen], off = !row, t = table(), high = tall(), under = t.y + t.h * 10 + 5, solo = Math.round((W - 16) * 0.4), half = (W - 72) >> 1, wait = (why, label) => (fetching?.why === why ? 'LOADING...' : label);
       const at = high ? [[6, under, solo, 24], [10 + solo, under, W - 16 - solo, 24], [W - 6 - half, H - 30, half, 22], [W - 8 - half * 2, H - 30, half, 22]] : [[W - 94, H - 92, 86, 24], [W - 94, H - 66, 86, 32], [W - 94, H - 32, 86, 24], [W - 184, H - 31, 86, 22]];
-      const wide = (t.w - 3) >> 1, tab = (id, n) => ({ id: `tab ${id}`, tab: id, label: id.toUpperCase(), x: t.x + n * (wide + 3), y: t.y - 18, w: wide, h: 16, act: showBoard(id) });
+      const wide = (t.w - 3) >> 1, tab = (id, n) => ({ id: `tab ${id}`, tab: id, label: id.toUpperCase(), x: t.x + n * (wide + 3), y: t.y - 18, w: wide, h: 17, act: showBoard(id) });
       list = [tab('global', 0), tab('local', 1), ...[['solo', 'RACE SOLO', () => ask(null)], ['ghost', wait('ghost', high ? 'RACE AGAINST GHOST' : 'RACE AGAINST/GHOST'), withTape('ghost', ask), off], ['watch', wait('watch', high ? 'WATCH' : 'WATCH GHOST'), withTape('watch', watch), off],
         ...(board === 'local' || ownerKey() ? [['forget', high ? 'DELETE' : 'DELETE GHOST', () => { tap('pick'); choice = 0; enter('delete'); }, off]] : [])]
         .map(([id, label, act, off = false], k) => ({ id, label, act, off, x: at[k][0], y: at[k][1], w: at[k][2], h: at[k][3] }))];
@@ -3300,7 +3300,7 @@ export const mount = async (section) => {
     pen.globalAlpha = 1;
   };
   const drawButton = (b) => {
-    if (b.tab) { box(b, b.on, b.tab === board); if (b.tab !== board && !b.on) { pen.fillStyle = 'rgb(48 24 40 / 0.4)'; pen.fillRect(b.x + 1, b.y + 1, b.w - 2, b.h - 2); } return write(b.label, b.x + b.w / 2, b.y + 4, { color: PLAIN }); }
+    if (b.tab) { box(b, b.on, b.tab === board); if (b.tab !== board && !b.on) { pen.fillStyle = 'rgb(48 24 40 / 0.4)'; pen.fillRect(b.x + 1, b.y + 1, b.w - 2, b.h - 2); } return write(b.label, b.x + b.w / 2, b.y + 3, { color: PLAIN }); }
     if (b.arrow) return; // (drawn with the button it's on)
     if (b.arrows) return drawRule(b);
     if (b.item) return drawTile(b);
