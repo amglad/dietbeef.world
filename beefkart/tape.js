@@ -5,10 +5,10 @@
 // "buildStudio" makes the cassette and everything around it, and "stageStudio" is what moves. Whatever bounces
 // along with the music gets it from sound.js ("pulse"): every channel on the mixing desk is one part of the song,
 // and the keys that light up on the synths are the notes you hear. On the last lap somebody presses FAST FORWARD.
-import { AROUND, LETTERS, STEP, TRACKS, clamp, newCanvas, ink, turnTo } from './tracks.js?v=128';
-import { SONGS, channelOf, compile, listen } from './songs.js?v=128';
-import { lerp, skinOf, soft } from './rodeo.js?v=128';
-import { ball, block, builder, createView, skin, tube } from './world.js?v=128';
+import { AROUND, LETTERS, STEP, TRACKS, clamp, newCanvas, ink, turnTo } from './tracks.js?v=129';
+import { SONGS, channelOf, compile, listen } from './songs.js?v=129';
+import { lerp, skinOf, soft } from './rodeo.js?v=129';
+import { ball, block, builder, createView, skin, tube } from './world.js?v=129';
 
 const TAU = Math.PI * 2;
 const HALF = 130;                       // from the middle of the road to its edge
@@ -144,7 +144,7 @@ const paintCassette = () => {
 };
 
 // ---- Everything else ----
-const CHANNELS = [['KICK', 'k'], ['SNARE', 'g'], ['HAT', 'h'], ['PERC', 'perc'], ['BASS', 'bass'], ['REESE', 'reese'], ['KEYS', 'keys'], ['BELL', 'lead'], ['KOTO', 'koto'], ['VOX', 'chop'], ['PAD', 'pad'], ['SYNTH', 'synth']];
+const CHANNELS = [['KICK', 'k'], ['SNARE', 'g'], ['HAT', 'h'], ['PERC', 'perc'], ['BASS', 'bass'], ['REESE', 'reese'], ['KEYS', 'keys'], ['STAB', 'lead'], ['SEQ', 'seq'], ['VOX', 'chop'], ['PAD', 'pad'], ['SYNTH', 'synth']];
 const WHITE = [0, 2, 4, 5, 7, 9, 11], FIRST = 48, OCTAVES = 4; // the synths' keys: the lowest C they have, and how many octaves
 const spin = (many, size, turn, draw) => Array.from({ length: many }, (_, n) => paint(size, size, (pen) => { pen.translate(size / 2, size / 2); pen.rotate(n / many * turn); draw(pen, size / 2); })); // pictures of something going around
 const paintAll = () => {
@@ -358,7 +358,7 @@ const stageStudio = (t) => {
     for (let o = 0; o < OCTAVES; o++) { WHITE.forEach((n, k) => { if (on.has(o * 12 + n)) p.rect(11 + (o * 7 + k) * 17.57, 64, 16, 62, '#58d8f8'); }); for (const [n, k] of [[1, 0], [3, 1], [6, 3], [8, 4], [10, 5]]) p.rect(22 + (o * 7 + k) * 17.57, 64, 11, 38, on.has(o * 12 + n) ? '#f858a8' : '#181418'); }
   };
   const SCREENS = [
-    [art.vu, (p, dt) => { const all = { drums: Math.max(level('k'), level('g')), bass: Math.max(level('bass'), level('reese')), master: music.loud, keys: Math.max(level('keys'), level('pad')), tune: Math.max(level('lead'), level('koto'), level('chop'), level('synth')) }; Object.entries(all).forEach(([id, v], k) => point(p, 12 + k * 202, 6, 192, 104, ease(`vu ${id}`, v * 0.95, dt, 16, 5))); }],
+    [art.vu, (p, dt) => { const all = { drums: Math.max(level('k'), level('g')), bass: Math.max(level('bass'), level('reese')), master: music.loud, keys: Math.max(level('keys'), level('pad')), tune: Math.max(level('lead'), level('seq'), level('chop'), level('synth')) }; Object.entries(all).forEach(([id, v], k) => point(p, 12 + k * 202, 6, 192, 104, ease(`vu ${id}`, v * 0.95, dt, 16, 5))); }],
     [art.ladders, (p, dt) => CHANNELS.forEach(([, id], n) => { const v = ease(`led ${id}`, level(id), dt, 40, 7) * 11; for (let k = 0; k < 11; k++) if (v > k + 0.3) p.rect(n * 42.66 + 9, 56 - k * 5, 24, 4, k > 8 ? HOT : k > 6 ? YELLOW : GREEN); })],
     [art.bars, (p, dt) => music.bands.forEach((v, n) => { const high = ease(`bar ${n}`, v, dt, 40, 7) * 17, top = slow[`top ${n}`] = Math.max(high, (slow[`top ${n}`] || 0) - dt * 9); for (let k = 0; k < high; k++) p.rect(8 + n * 15.1, 56 - k * 3, 12, 2, k > 13 ? HOT : k > 9 ? YELLOW : '#38d8e8'); p.rect(8 + n * 15.1, 56 - Math.round(top) * 3, 12, 1, '#f8f8f8'); })],
     [art.daw, (p) => { // the song slides past the playhead
@@ -367,10 +367,10 @@ const stageStudio = (t) => {
       const beat = Math.floor(music.step / 4); p.words(`${String((beat >> 2) + 1).padStart(2, '0')}:${beat % 4 + 1}`, 384, 184, 4, '#f8d838'); p.words(live.rush === null ? 'PLAY' : 'FFWD', 390, 222, 4, live.rush === null ? GREEN : HOT);
     }],
     [art.mini, (p) => keysOn(p, ['lead', 'bass', 'reese', 'synth'])],
-    [art.poly, (p) => { keysOn(p, ['keys', 'pad', 'koto', 'chop']); let was = 33; for (let x = 0; x < 114; x += 3) { const y = 33 + Math.sin(x * 0.16 + clock * 9) * 17 * (slow['vu tune'] || 0) + Math.sin(x * 0.43 + clock * 21) * 8 * (slow['vu keys'] || 0); p.line(374 + x - 3, x ? was : y, 374 + x, y, GREEN); was = y; } }],
+    [art.poly, (p) => { keysOn(p, ['keys', 'pad', 'seq', 'chop']); let was = 33; for (let x = 0; x < 114; x += 3) { const y = 33 + Math.sin(x * 0.16 + clock * 9) * 17 * (slow['vu tune'] || 0) + Math.sin(x * 0.43 + clock * 21) * 8 * (slow['vu keys'] || 0); p.line(374 + x - 3, x ? was : y, 374 + x, y, GREEN); was = y; } }],
     [art.steps, (p) => { const now = Math.floor(music.step) % 16; for (let k = 0; k < 16; k++) { const hit = song.beats[Math.floor(music.step / 16) % song.beats.length][k]; p.rect(6 + k * 15.4, 42, 13, 18, '#282430'); p.rect(7 + k * 15.4, 43, 11, 15, k === now ? '#ffffff' : ['#c83828', '#e87828', '#f0c038', '#f8f0e0'][k >> 2]); p.rect(10 + k * 15.4, 45, 5, 3, k === now || hit ? HOT : '#601810'); } }],
     [art.wall, (p, dt) => { const warm = live.rush === null ? ['#8848d8', '#c048c8', '#f05898', '#f89858', '#f8d868'] : ['#a82028', '#e03028', '#f86830', '#f8a838', '#f8f0a0']; for (let n = 0; n < 16; n++) { const v = ease(`wall ${n}`, music.bands[n], dt, 30, 5) * 11; for (const x of [128 + n * 8, 120 - n * 8]) for (let k = 0; k < v; k++) p.rect(x + 1, 61 - k * 6 - 4, 6, 4, warm[Math.min(4, k >> 1)]); } }],
-    [art.pair, (p, dt) => { point(p, 18, 2, 104, 60, ease('left', Math.max(music.loud * 0.9, level('koto')), dt, 16, 5)); point(p, 134, 2, 104, 60, ease('right', Math.max(music.loud * 0.85, level('keys')), dt, 16, 5)); }],
+    [art.pair, (p, dt) => { point(p, 18, 2, 104, 60, ease('left', Math.max(music.loud * 0.9, level('seq')), dt, 16, 5)); point(p, 134, 2, 104, 60, ease('right', Math.max(music.loud * 0.85, level('keys')), dt, 16, 5)); }],
   ];
   const waits = SCREENS.map(() => 0);
 
