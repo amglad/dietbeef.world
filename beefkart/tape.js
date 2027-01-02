@@ -5,10 +5,10 @@
 // "buildStudio" makes the cassette and everything around it, and "stageStudio" is what moves. Whatever bounces
 // along with the music gets it from sound.js ("pulse"): every channel on the mixing desk is one part of the song,
 // and the keys that light up on the synths are the notes you hear. On the last lap somebody presses FAST FORWARD.
-import { AROUND, LETTERS, STEP, TRACKS, clamp, newCanvas, ink, turnTo } from './tracks.js?v=129';
-import { SONGS, channelOf, compile, listen } from './songs.js?v=129';
-import { lerp, skinOf, soft } from './rodeo.js?v=129';
-import { ball, block, builder, createView, skin, tube } from './world.js?v=129';
+import { AROUND, LETTERS, STEP, TRACKS, clamp, newCanvas, ink, turnTo } from './tracks.js?v=130';
+import { SONGS, channelOf, compile, listen } from './songs.js?v=130';
+import { lerp, skinOf, soft } from './rodeo.js?v=130';
+import { ball, block, builder, createView, skin, tube } from './world.js?v=130';
 
 const TAU = Math.PI * 2;
 const HALF = 130;                       // from the middle of the road to its edge

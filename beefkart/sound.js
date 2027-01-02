@@ -1,7 +1,7 @@
 // ==== BEEFKART's sound: every instrument, effect and moo is made here, with no recordings ====
 // Works like a 16-bit console: short waves made up front, played back at different speeds,
 // through one shared echo. The songs themselves are in songs.js.
-import { SONGS, compile, listen } from './songs.js?v=129'; // (raise this along with the others: see the top of game.js)
+import { SONGS, compile, listen } from './songs.js?v=130'; // (raise this along with the others: see the top of game.js)
 
 const RATE = 32000, TAU = Math.PI * 2, LOW = 0.0001;
 const hz = (note) => 440 * 2 ** ((note - 69) / 12);
@@ -83,11 +83,11 @@ const INSTRUMENTS = {
   uke: { bases: [60, 70], make: (f) => pluck(f, 0.8, { bright: 0.45, keep: 0.985 }), vol: 1.07 },
   banjo: { bases: [67, 77], make: (f) => pluck(f, 0.7, { bright: 0.95, keep: 0.984, snap: 0.3 }), vol: 1.23 },
   upright: { bases: [40], make: (f) => struck(f, 0.9, [[1, 1, 0.8], [2, 0.6, 0.45], [3, 0.3, 0.25], [4, 0.14, 0.14], [5, 0.08, 0.1]], 0.12), env: [0.003, 0.1, 1, 0.06], vol: 0.85 },
-  // For a beat tape. A drum machine's cowbell, played as a tune: two square waves that don't quite fit together
-  phonk: { bases: [69, 79], make: (f) => { const out = new Float32Array(RATE * 0.75); for (const [times, loud] of [[1, 1], [1.504, 0.55]]) for (let h = 1; h * times * f < 7500; h += 2) for (let n = 0; n < out.length; n++) { const t = n / RATE; out[n] += loud / h ** 1.15 * Math.sin(TAU * f * times * h * t) * (0.45 * Math.exp(-t * 38) + 0.55 * Math.exp(-t * (6 + h * 0.5))); } return out; }, vol: 0.55 },
+  // For a beat tape
   drive: { bases: [36, 43], make: (f) => { const out = new Float32Array(RATE * 1.5); for (let n = 0, phase = 0; n < out.length; n++) { const t = n / RATE; phase += f * (1 + 1.1 * Math.exp(-t * 45)) / RATE; out[n] = Math.tanh(Math.sin(TAU * phase) * (1 + 3.4 * Math.exp(-t * 1.5)) + 0.16) * Math.exp(-t * 1.3); } return out; }, env: [0.003, 0.1, 1, 0.05], vol: 0.85 }, // a long booming bass drum, turned up until it breaks up
   reese: { bases: [40], loop: true, make: (f) => cycles(f, falling(22, 0.95), [-2, 0, 1]), env: [0.012, 0.2, 0.9, 0.06], sweep: [500, 2300, 1000, 0.5], vol: 0.85 }, // three saws pulling against each other
-  stab: { bases: [58, 64], make: (f) => { const out = new Float32Array(RATE * 0.9); for (const [times, loud] of [[1, 1], [1.1892, 0.8], [1.4983, 0.85], [1.7818, 0.7], [2, 0.5]]) cycles(f * times, falling(Math.min(26, Math.floor(8500 / f / times)), 0.68), [-1.3, [0, 0.9], 1.7]).forEach((v, n) => { if (n < out.length) out[n] += v * loud; }); return out.map((v, n) => v * Math.exp(-n / RATE * 2.2)); }, env: [0.003, 0.16, 0.6, 0.11], sweep: [3200, 6800, 1800, 0.26], vol: 0.85 }, // a whole minor chord, sampled off a rave record: every key plays the same one, higher or lower
+  stab: { bases: [58, 64], make: (f) => { const out = new Float32Array(RATE * 0.9); for (const [times, loud] of [[1, 1], [1.1892, 0.8], [1.4983, 0.85], [1.7818, 0.7]]) cycles(f * times, falling(Math.min(16, Math.floor(5500 / f / times)), 1), [-1.3, [0, 0.9], 1.7]).forEach((v, n) => { if (n < out.length) out[n] += v * loud; }); return out.map((v, n) => v * Math.exp(-n / RATE * 2.2)); }, env: [0.006, 0.16, 0.6, 0.14], sweep: [900, 2300, 650, 0.24], vol: 0.85 }, // a whole minor chord, sampled off an old record: every key plays the same one, higher or lower
+  glow: { bases: [60, 72], loop: true, make: (f) => cycles(f, falling(18, 0.95, (h) => near(h, f, [[500, 400, 1], [1500, 500, 0.7], [3100, 700, 0.5]])), [-3, [-1, 0.8], [0, 0.7], 2, [4, 0.8]]), env: [0.16, 0.5, 0.9, 0.5], sweep: [450, 4200, 1100, 1.1], vibrato: 0.08, vol: 0.62 }, // a wide pad that opens up and closes again with every chord
   acid: { bases: [72, 84], loop: true, make: (f) => cycles(f, falling(18, 0.95), [0, [2, 0.5]]), env: [0.003, 0.08, 0.35, 0.05], sweep: [900, 4800, 700, 0.11], vol: 0.55 }, // a little bubbling synth
   slap: { bases: [40], make: (f) => { const p = pluck(f, 0.9, { bright: 0.8, keep: 0.993, snap: 0.6 }), s = struck(f, 0.9, [[1, 0.9, 0.7], [2, 0.35, 0.4]]); return p.map((v, n) => v * 0.8 + s[n]); }, env: [0.002, 0.1, 1, 0.04], vol: 0.95 },
 };
@@ -98,9 +98,14 @@ const hiss = (seconds, fade, tone = 0) => { // noise dying away. Tone above 0 = 
 };
 const mix = (...waves) => { const out = new Float32Array(Math.max(...waves.map(([w]) => w.length))); for (const [w, level] of waves) for (let n = 0; n < w.length; n++) out[n] += w[n] * level; return out; };
 const thump = (from, to, seconds, fall = 28) => { const out = new Float32Array(RATE * seconds); for (let n = 0, phase = 0; n < out.length; n++) { const t = n / RATE; phase += (to + (from - to) * Math.exp(-t * fall)) / RATE; out[n] = Math.sin(TAU * phase) * Math.exp((-t / seconds) * 3.2); } return out; };
+const oldSnare = (fast) => mix([thump(330 * fast, 190 * fast, 0.15 / fast), 1], [struck(420 * fast, 0.14, [[1, 1, 0.09], [1.58, 0.6, 0.06], [2.3, 0.3, 0.04]]), 0.45], [hiss(0.19 / fast, 0.15 / fast, -0.72), 0.55], [hiss(0.34 / fast, 0.34 / fast, 0.35), 0.4]);
 const DRUMS = {
   k: [() => mix([thump(190, 48, 0.28), 1], [hiss(0.012, 0.008), 0.3]), 0.95],
-  a: [() => mix([thump(310, 195, 0.13), 1], [struck(330, 0.1, [[1, 1, 0.06], [1.6, 0.5, 0.04]]), 0.4], [hiss(0.16, 0.13, 0.25), 0.7]), 0.66], // off an old record: woody, a little dull
+  // A break off an old record: a cracking snare with the room around it, the same one sped up and slowed down, and a ride
+  a: [() => oldSnare(1), 0.8],
+  e: [() => oldSnare(1.42), 0.62],
+  j: [() => oldSnare(0.7), 0.8],
+  d: [() => mix([struck(3150, 0.34, [[1, 0.5, 0.3], [1.34, 0.4, 0.24], [1.79, 0.35, 0.2]]), 0.35], [hiss(0.3, 0.26, -0.45), 0.5]), 0.17],
   s: [() => mix([thump(260, 170, 0.12), 0.55], [hiss(0.2, 0.15, -0.6), 0.8]), 0.62],
   h: [() => hiss(0.045, 0.035, -0.35), 0.24],
   o: [() => hiss(0.22, 0.2, -0.35), 0.22],
@@ -436,7 +441,7 @@ export const createSound = (settings, given) => {
       tone.type = 'lowpass'; tone.frequency.value = 18000; tone.Q.value = 0.6; walls.buffer = room();
       bus.disconnect(); bus.connect(tone); tone.connect(music); tone.connect(walls); walls.connect(wet); rooms = { tone: tone.frequency, wet: wet.gain, echoes };
     }
-    for (const [id, part] of Object.entries(SONGS[name].parts)) { const g = ctx.createGain(); g.gain.value = 0; g.connect(through ? bus : panned(part.pan, part.pump ? pump : tape?.in || bus)); if (part.echo && !through) g.connect(gain(part.echo, rooms?.echoes || echo.music)); parts[id] = g; }
+    for (const [id, part] of Object.entries(SONGS[name].parts)) { const g = ctx.createGain(); g.gain.value = 0; const to = through ? bus : panned(part.pan, part.pump ? pump : tape?.in || bus); if (part.dirt) { const push = ctx.createWaveShaper(), lean = ctx.createBiquadFilter(), crisp = ctx.createBiquadFilter(); lean.type = 'lowshelf'; lean.frequency.value = 260; lean.gain.value = -10; crisp.type = 'highshelf'; crisp.frequency.value = 2400; crisp.gain.value = 1; push.curve = Float32Array.from({ length: 1025 }, (_, n) => Math.tanh((n / 512 - 1) * part.dirt) / Math.tanh(part.dirt)); g.connect(lean); lean.connect(push); push.connect(crisp); crisp.connect(to); } else g.connect(to); if (part.echo && !through) g.connect(gain(part.echo, rooms?.echoes || echo.music)); parts[id] = g; }
     return { name, score, bus, parts, tape, pump, rooms, step: from ? score.loop : 0, next: ctx.currentTime + delay, layer: 99, speed: 1, shift: 0 };
   };
   const setLayers = (s, quick) => { for (const [id, g] of Object.entries(s.parts)) { const { vol, layer = 0 } = SONGS[s.name].parts[id], level = layer <= s.layer ? vol : 0; if (quick) g.gain.value = level; else g.gain.setTargetAtTime(level, ctx.currentTime, 0.18); } };
