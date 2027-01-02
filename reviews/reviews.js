@@ -6,9 +6,6 @@ const SERVER = (['localhost', '127.0.0.1'].includes(location.hostname) ? 'http:/
 const HEIGHTS = [0.15, 0.8, 0.4, 1, 0, 0.6, 0.25, 0.9, 0.5, 0.05, 0.7];
 const TILT = 2.5, BOB = 6; // how far they tilt (degrees) and bob (pixels), each way
 
-// What someone sees when they try to give fewer than five stars. One after the other, then around again
-const DENIED = ['this action could not be completed', 'requires administrator access', 'error: not enough stars', 'this incident has been reported to the cow'];
-
 const wrap = (x, size) => ((x % size) + size) % size;
 const make = (tag, className, text) => Object.assign(document.createElement(tag), { className, textContent: text }); // (plain text only, so a review can't put code on the page)
 
@@ -235,8 +232,8 @@ export function mount(section) {
     count();
   });
   // The stars. Pick fewer than five and they go out for a moment, then come back on
-  const rating = find('.rating'), stars = [...rating.children], denied = find('.denied');
-  let tries = 0, relight = 0;
+  const rating = find('.rating'), stars = [...rating.querySelectorAll('button')], denied = find('.denied');
+  let relight = 0;
   stars.forEach((star, n) => star.addEventListener('click', () => {
     clearTimeout(relight);
     rating.classList.remove('no');
@@ -246,7 +243,7 @@ export function mount(section) {
     relight = setTimeout(() => {
       for (const other of stars) other.classList.remove('off');
       rating.classList.add('no');
-      denied.textContent = DENIED[tries++ % DENIED.length];
+      denied.textContent = 'This action could not be completed';
     }, 350);
   }));
 

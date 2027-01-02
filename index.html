@@ -224,7 +224,7 @@
     .metalcow { top: 22%; width: calc(var(--u) * 1.1); }
     .glass-object { bottom: 12%; width: calc(var(--u) * 0.75); }
     .contact { top: 30%; width: calc(var(--u) * 0.85); }
-    .stars { top: 42%; width: calc(var(--u) * 1.1); }
+    .stars { top: 42%; width: calc(var(--u) * 0.97); }
     .contact span, .stars span {
       display: block;
       padding: 0.85em 0;
@@ -235,7 +235,6 @@
       font: 600 calc(var(--u) * 0.115) -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
       white-space: nowrap;
     }
-    .stars span { font-size: calc(var(--u) * 0.092); }
     @media (prefers-reduced-motion: reduce) {
       .callout { animation: none; }
     }
@@ -540,12 +539,15 @@
       font: 1rem/1.35 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; /* smaller than 1rem and iPhones zoom in on it */
       text-overflow: ellipsis;
     }
-    .rating { display: flex; justify-content: center; padding: 0.25em 0; border-radius: calc(12px * var(--soft)); background: #fff; }
+    .rating { display: flex; flex-wrap: wrap; justify-content: center; margin-bottom: 26px; padding: 0.25em 0; border-radius: calc(12px * var(--soft)); background: #fff; }
     .rating button { padding: 0.2em 0.25em; border: 0; background: none; font-size: 1.5rem; line-height: 1.2; cursor: pointer; transition: opacity 0.15s, filter 0.15s; -webkit-tap-highlight-color: transparent; }
     .rating button.off { opacity: 0.25; filter: grayscale(1); }
     .rating.no { animation: shake 0.35s; }
     @keyframes shake { 20%, 60% { transform: translateX(-7px); } 40%, 80% { transform: translateX(7px); } }
-    .writing .denied { min-height: 1.4em; margin: 4px 0 6px; font-size: 0.85rem; font-weight: 600; text-align: center; }
+    /* In the white box, where red is easy to read. The box grows by what its margin gives up, so nothing below moves */
+    .rating:has(.denied:not(:empty)) { margin-bottom: 4px; }
+    .writing .denied { width: 100%; margin: 0; color: #d3121f; font-size: 0.85rem; font-weight: 600; line-height: 22px; text-align: center; }
+    .denied:empty { display: none; }
     .writing textarea { height: 8.5em; margin-bottom: 4px; resize: none; }
     .writing .count { margin: 0 0 8px; font-size: 0.75rem; text-align: right; }
     /* "are you sure", on top of everything */
@@ -562,7 +564,7 @@
       text-align: center;
     }
     .sure::backdrop { background: rgb(10 25 70 / 0.45); }
-    .sure p { margin: 0 0 8px; font-weight: 600; }
+    .sure p { margin: 0 0 8px; font-weight: 600; text-wrap: balance; }
     .sure .small { font-size: 0.75rem; font-weight: 400; }
     .sure .choices { display: flex; justify-content: center; gap: 10px; margin-top: 16px; }
     .sure .pill { padding: 0.75em 1em; white-space: nowrap; }
@@ -611,9 +613,9 @@
         <img src="/images/beer.webp" width="357" height="700" alt="">
       </button>
       <!-- No data-title, so the callout shows only its button -->
-      <button aria-expanded="false" class="item object stars" data-review="reviews" data-swing="6" type="button" aria-label="five star reviews: read them"
+      <button aria-expanded="false" class="item object stars" data-review="reviews" data-swing="6" type="button" aria-label="5 star reviews: read them"
         data-go="/reviews/" data-go-label="read them">
-        <span>⭐️⭐️⭐️⭐️⭐️ reviews</span>
+        <span>5 star reviews</span>
       </button>
       <button aria-expanded="false" class="item object bigmono" data-review="bigmono" data-swing="6" type="button" aria-label="BIGMONO: download free"
         data-title="BIGMONO"
@@ -697,7 +699,7 @@
 
   <!-- What people think. reviews/reviews.js runs this page, and the reviews are
        kept on the same server as BEEFKART's multiplayer (relay/reviews.js). -->
-  <section class="product reviews" id="reviews" data-path="/reviews/" data-title="⭐️⭐️⭐️⭐️⭐️ reviews - diet beef" inert>
+  <section class="product reviews" id="reviews" data-path="/reviews/" data-title="5 star reviews - diet beef" inert>
     <h1 class="hidden-title" tabindex="-1">reviews</h1>
     <div class="wall">
       <ul class="floating"></ul>
@@ -716,8 +718,8 @@
           <!-- It's always five. reviews.js turns down anything else -->
           <div class="rating" role="group" aria-labelledby="review-stars">
             <button type="button" aria-label="1 star">⭐️</button><button type="button" aria-label="2 stars">⭐️</button><button type="button" aria-label="3 stars">⭐️</button><button type="button" aria-label="4 stars">⭐️</button><button type="button" aria-label="5 stars" aria-pressed="true">⭐️</button>
+            <p class="denied" role="alert"></p>
           </div>
-          <p class="denied" role="alert"></p>
           <label for="review-text">how do you feel about it</label>
           <textarea id="review-text" name="text" maxlength="500" required></textarea>
           <p class="count"><span>0</span>/500</p>
@@ -728,7 +730,7 @@
       <button class="back" type="button">back to reviews</button>
     </div>
     <dialog class="sure" id="sure-send" aria-labelledby="sure-send-title">
-      <p id="sure-send-title">are you sure you're done? this review can't be deleted.</p>
+      <p id="sure-send-title">Are you sure? This review can't be deleted.</p>
       <p class="small">but I might delete it if I don't like it</p>
       <p class="small problem" role="alert"></p>
       <div class="choices"><button class="pill no" type="button">no go back</button><button class="pill yes" type="button">yeah send it</button></div>
@@ -1246,7 +1248,7 @@
       section.addEventListener('open', async () => {
         try {
           // After changing reviews.js, raise this number, so browsers don't use an old saved copy
-          page ??= (await import('/reviews/reviews.js?v=1')).mount(section);
+          page ??= (await import('/reviews/reviews.js?v=2')).mount(section);
           if (section.classList.contains('shown')) page.open();
         } catch (error) {
           console.error(error);
