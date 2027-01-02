@@ -165,13 +165,20 @@ const layOut = (plan) => {
   const isLow = (x, y, was = false) => { const k = lowAt(x, y); return k > tunnel?.down && k < tunnel.up && Math.abs(across(k, x, y)) < tunnel.wall + 6 && (!roofed(k) || was); };
   const depthAt = (x, y) => { const k = lowAt(x, y); if (k < 0) return 0; const p = path[k]; return sink(k + ((x - p.x) * Math.cos(p.angle) + (y - p.y) * Math.sin(p.angle)) / STEP); };
   // A road that lies lower than the land around it ("valley" in the plan): it follows "heights" (even steps around the
-  // lap), leaning into turns around its middle (at most "steep"), and the grass rises by "lip" within "foot" of its edges.
-  // From there the land is stretched smoothly from one part of the road to the next, and out to "base" at the painting's
-  // edge. level: round spots that stay flat (a pond, a yard). high has the mounds in it already
+  // lap) or "tops" (only its tops and bottoms: [part of the lap, height]), leaning into turns around its middle (at most
+  // "steep"), and the grass rises by "lip" within "foot" of its edges. From there the land is stretched smoothly from one
+  // part of the road to the next, and out to "base" at the painting's edge. level: round spots that stay flat (a pond, a
+  // yard). high has the mounds in it already
   const lowRoad = (n, high) => {
-    const { heights, lip, foot, base, steep, tight, most, level } = plan.valley, M = n + 1, K = heights.length, far = new Float32Array(M * M).fill(1e9), set = new Uint8Array(M * M), z = new Float32Array(M * M).fill(base);
+    const { heights, tops, lip, foot, base, steep, tight, most, level } = plan.valley, M = n + 1, K = heights?.length, far = new Float32Array(M * M).fill(1e9), set = new Uint8Array(M * M), z = new Float32Array(M * M).fill(base);
     const ease = (u) => u * u * (3 - 2 * u), around = (reach, get) => { let sum = 0; for (let j = -reach; j <= reach; j++) sum += get(j); return sum / (reach * 2 + 1); };
-    const rough = path.map((p, k) => { const t = k / N * K, i = Math.floor(t), u = t - i; return heights[i] * (1 - u) + heights[(i + 1) % K] * u; });
+    const rough = path.map((p, k) => {
+      if (tops) { // (one smooth slope from each top or bottom to the next)
+        const at = k / N, next = Math.max(0, tops.findIndex(([part]) => part > at)), [b, to] = tops[next], [a, from] = tops.at(next - 1), u = ease(((at - a + 1) % 1) / ((b - a + 1) % 1));
+        return from * (1 - u) + to * u;
+      }
+      const t = k / N * K, i = Math.floor(t), u = t - i; return heights[i] * (1 - u) + heights[(i + 1) % K] * u;
+    });
     path.forEach((p, k) => { p.rise = around(30, (j) => rough[(k + j + N) % N]); }); // (an even slope from one height to the next, with no steps in it)
     const bends = path.map((p, k) => around(14, (j) => pathAt(k + j).bend)), lean = path.map((p, k) => around(20, (j) => { const b = bends[(k + j + N) % N]; return clamp(b / tight, -1, 1) * steep; })); // (plus = a turn to the right)
     path.forEach((p, k) => {
@@ -772,7 +779,7 @@ const SERVED = {
 };
 const COURSES = [[0.135, 0.45, 'burger'], [0.188, 1.6, 'shaker'], [0.240, -0.5, 'party'], [0.330, -0.5, 'soda'], [0.405, 0.45, 'pie'], [0.455, -0.5, 'party'], [0.560, 0.45, 'hotdog'], [0.612, -1.6, 'soda'], [0.705, 0.45, 'burger'], [0.835, -0.5, 'party'], [0.930, 0.45, 'pie'], [0.975, -0.5, 'soda']]; // (all where you can see them coming)
 const COOKOUT = {
-  id: 'cookout', times: 'cookout-8', name: 'PICNIC PARK', road: 61, unit: 1, skip: 0.06, rough: 0.55, sheet: true,
+  id: 'cookout', times: 'cookout-9', name: 'PICNIC PARK', road: 61, unit: 1, skip: 0.06, rough: 0.55, sheet: true,
   // Mitch's layout, clockwise from the left: two tall loops, a hairpin into the middle, and a bump on the way home
   route: curve([
     [200, 858, 74], [200, 694, 74], [201, 530, 74], [221, 367, 74], [312, 235, 76], [467, 190, 78], [616, 250, 70], [713, 381, 64],
@@ -787,6 +794,13 @@ const COOKOUT = {
   dust: ['#f8f0e8', '#e89890', '#d8c8b8'], clods: ['#f8f0e8', '#c83840', '#e89890'],
   sky: ['#3088e0', '#4098e8', '#50a8f0', '#68b8f0', '#80c8f8', '#98d8f8', '#b0e0f8', '#c8e8f8', '#d8f0f8'],
   hills: cookoutHorizon, clouds: () => paintClouds(), earth: '#60a840', mounds: [],
+  // It's an old table, and its wood has warped a little. Only slight slopes, each one long: up to the middle of the first
+  // diagonal, down around the top right corner, up to the turn after it, down into the hairpin (so you look into it from
+  // above), up and over to the right side, and the bump on the way home. The start is level
+  valley: {
+    tops: [[0.03, 30], [0.09, 30], [0.185, 60], [0.29, 15], [0.4, 54], [0.505, 10], [0.615, 52], [0.715, 18], [0.8, 46], [0.885, 14], [0.97, 30]],
+    lip: 6, foot: 34, base: 30, steep: 0.07, tight: 0.005, most: 12, pull: 190,
+  },
   furnish(t, { place, road }) {
     const { N, beside, solids } = t, random = randomFrom(44);
     t.slicks = SAUCES.map(([part, side, r, sauce]) => ({ ...beside(part * N, side * t.pathAt(part * N).half), r, sauce }));

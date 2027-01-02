@@ -7,16 +7,16 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=145';
-import { createSound } from './sound.js?v=145';
-import { KEYPAD, deleteTime, join, newRoom, sendTime, worldGhost, worldTimes } from './online.js?v=145';
-import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, paintPads, putBack, randomFrom, turnTo } from './tracks.js?v=145';
-import { drape } from './world.js?v=145';
-import { FIREWORKS, FUSE } from './rodeo.js?v=145'; // (and it adds its track to TRACKS)
-import './cheese.js?v=145'; // (so does this one)
-import './tape.js?v=145'; // (and this one)
-import './butter.js?v=145'; // (and this one)
-const VERSION = '?v=145'; // raise them all (here, the nine lines above, sound.js, world.js, rodeo.js, cheese.js, tape.js, butter.js and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=146';
+import { createSound } from './sound.js?v=146';
+import { KEYPAD, deleteTime, join, newRoom, sendTime, worldGhost, worldTimes } from './online.js?v=146';
+import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, paintPads, putBack, randomFrom, turnTo } from './tracks.js?v=146';
+import { drape } from './world.js?v=146';
+import { FIREWORKS, FUSE } from './rodeo.js?v=146'; // (and it adds its track to TRACKS)
+import './cheese.js?v=146'; // (so does this one)
+import './tape.js?v=146'; // (and this one)
+import './butter.js?v=146'; // (and this one)
+const VERSION = '?v=146'; // raise them all (here, the nine lines above, sound.js, world.js, rodeo.js, cheese.js, tape.js, butter.js and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -3827,9 +3827,9 @@ export const mount = async (section) => {
       if (d.time < 0) return;
       const [side, far] = see(d.x, d.y), high = 300 * (1 - Math.min(1, d.time / DOWN)) ** 1.6, away = Math.max(0, d.time - DOWN - LET_GO) / AWAY;
       if (far < 24 || far > 1500) return;
-      const near = LENS / far;
-      if (!d.gone) { drawShadow(W / 2 + side * near, horizon + eye * near, d.r * near * (d.time < DOWN ? 0.6 + 0.7 * d.time / DOWN : 1.1)); list.push({ far, side, prop: { name: d.name, frame: 0, scale: d.scale, lift: high, still: true } }); }
-      if (away < 1) list.push({ far: far - 0.5, side, prop: { name: `hand${k % 3}`, frame: d.time < DOWN ? 0 : 1, scale: 1.25, lift: high + d.grip + 380 * away ** 1.5, still: true, arm: true } });
+      const near = LENS / far, on = { z: track.heightAt(d.x, d.y) }, over = eyeOver(d.x, d.y, far, side);
+      if (!d.gone) { if (over < 9e4) drawShadow(W / 2 + side * near, horizon + over * near, d.r * near * (d.time < DOWN ? 0.6 + 0.7 * d.time / DOWN : 1.1)); list.push({ far, side, prop: { name: d.name, frame: 0, scale: d.scale, lift: high, still: true }, on }); }
+      if (away < 1) list.push({ far: far - 0.5, side, prop: { name: `hand${k % 3}`, frame: d.time < DOWN ? 0 : 1, scale: 1.25, lift: high + d.grip + 380 * away ** 1.5, still: true, arm: true }, on });
     });
     // Items: spills lie flat, so they go under everything
     for (const s of spills) { const [side, far] = see(s.x, s.y); if (far > 14 && far < 900) { if (s.low) list.push({ far: far + s.r, side, milk: s, real: far }); else if (base > 1) { eye = track.scene ? eyeOver(s.x, s.y, far, side, s.z) : base; if (eye < 9e4 && eye > 1) drawSpill(s, far, side); eye = base; } } }
