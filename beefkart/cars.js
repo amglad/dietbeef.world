@@ -2,8 +2,8 @@
 // sign on its roof. world.js draws them, turned whichever way they're driving.
 //
 // Model directions: x = forward, y = right, z = up. It stands on z = 0
-import { LETTERS, clamp } from './tracks.js?v=149';
-import { builder, shades, skin } from './world.js?v=149';
+import { LETTERS, clamp } from './tracks.js?v=150';
+import { builder, shades, skin } from './world.js?v=150';
 
 const SIZE = 1.18; // the whole car's, in units of the world
 const DARK = shades('#282030'), TIRE = shades('#302c38'), METAL = shades('#b0b8c8'), GLASS = shades('#7090b0'), LAMP = shades('#f8e078'), RED = shades('#e83030'), PLATE = shades('#e8e4dc');

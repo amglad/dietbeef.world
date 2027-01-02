@@ -3,21 +3,21 @@
 // pictures that are wrapped around them, shading and all.
 //
 // Model directions: x = right, y = forward (away from whoever's looking), z = up. It stands on z = 0
-import { LETTERS, clamp } from './tracks.js?v=149';
-import { builder, shades, skin } from './world.js?v=149';
+import { LETTERS, clamp } from './tracks.js?v=150';
+import { builder, shades, skin } from './world.js?v=150';
 
 const TAU = Math.PI * 2;
 const C = Object.fromEntries(Object.entries({
   white: '#f4f0e8', cream: '#f0dfae', metal: '#b4bccc', dark: '#28202c', gold: '#f0b828', wood: '#b07c48', straw: '#e6bc50', red: '#d83028', blue: '#2c68e0', green: '#38a848',
   yellow: '#f4c81c', purple: '#8c48d0', orange: '#f07c20', leaf: '#3c9038', trunk: '#805030', barn: '#c43428', silo: '#c0c8d4', tan: '#cc9458', rust: '#a04424',
-  bun: '#e09848', patty: '#7c4428', lettuce: '#70c83c', ember: '#f86820', ink: '#100818', eye: '#f8f8f8',
+  bun: '#e09848', patty: '#7c4428', lettuce: '#70c83c', ember: '#f86820', ink: '#100818', corn: '#f4d468', toast: '#c88830', board: '#c88c50', board2: '#b87c44', juice: '#a04834', china: '#f8f8f8', dip: '#d0d4e4', line: '#4878c8', eye: '#f8f8f8',
 }).map(([name, hex]) => [name, shades(hex)]));
 
 // ---- Shapes ----
 const unit = (a) => { const l = Math.hypot(...a) || 1; return a.map((v) => v / l); };
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 // How light a side is, 0 to 5. (Softer than on the other tracks: food should look good from behind too)
-const lightOn = (x, y, z) => 3 + (-0.42 * x - 0.5 * y + 0.76 * z) * 1.4;
+const lightOn = (x, y, z) => Math.max(2, 3 + (-0.42 * x - 0.5 * y + 0.76 * z) * 1.3);
 const mod = (a, b) => ((a % b) + b) % b;
 const axes = (rx = 0, ry = 0, rz = 0) => { // turned by this many degrees around each direction
   const turn = ([x, y, z]) => {
@@ -109,19 +109,28 @@ const fruit = () => {
   for (const y of [-6, 4, 14]) for (let k = 0; k < 5; k++) { const at = (j) => [12 + j * 9, y - 8 + j * 1.5, 66 + Math.sin(j / 5 * Math.PI) * 11 - j * 2]; s.push(tube(at(k), at(k + 1), k ? 6 : 4, k === 0 || k === 4 ? C.wood : C.yellow, k === 4 ? 2.4 : 6)); } // bananas
   return s;
 };
-const chips = () => {
-  const s = [tube([0, 0, 0], [0, 0, 28], 24, (p) => (mod(p[2], 9) < 1.4 ? C.trunk : C.wood), 44), tube([0, 0, 27], [0, 0, 30], 45.5, C.trunk)];
-  for (let k = 0; k < 34; k++) { const a = k * 2.4, d = 38 * Math.sqrt(1 - k / 34); s.push(ball([Math.cos(a) * d, Math.sin(a) * d, 31 + k * 0.62], [10, 8.4, 1.8], k % 4 ? C.straw : C.gold, [k * 37 % 50 - 25, k * 53 % 60 - 30, k * 40])); }
+const chips = () => { // tortilla chips, piled up in a painted bowl
+  const zigzag = (p) => { const a = Math.abs(mod(Math.atan2(p[1], p[0]) / TAU * 14, 1) - 0.5) * 2; return p[2] > 24.5 ? C.cream : Math.abs(p[2] - 9 - a * 9) < 2.4 ? C.cream : C.barn; };
+  const s = [tube([0, 0, 0], [0, 0, 28], 24, zigzag, 44), ball([0, 0, 27], [42.5, 42.5, 15], (p) => (blotch(p, 4, 5) > 0.55 ? C.gold : C.toast))];
+  for (let k = 0; k < 46; k++) { // (each lies against the pile, a little askew. The ones around the rim stick out over it)
+    const a = k * 2.4, far = Math.sqrt((k + 0.5) / 46), lean = far * 0.9 + (k * 37 % 10 - 5) * 0.07, turn = a + (k * 53 % 10 - 5) * 0.09, n = [Math.cos(turn) * Math.sin(lean), Math.sin(turn) * Math.sin(lean), Math.cos(lean)];
+    const at = [Math.cos(a) * far * 38, Math.sin(a) * far * 38, 29 + 17 * Math.sqrt(1 - far * far * 0.92) + k % 3], end = (m) => at.map((v, j) => v + n[j] * m);
+    s.push({ ...tube(end(-0.9), end(0.9), 13.5, k % 5 === 0 ? C.toast : k % 2 ? C.corn : C.gold), corners: 3, turn: k * 1.7 });
+  }
   return s;
 };
 const ribs = () => [
   block([0, 0, 9], [40, 25, 6], (p, n) => (n[2] > 0.6 ? (mod(p[0], 11) < 2.4 ? C.dark : blotch(p, 4, 7) > 0.66 ? C.ember : C.barn) : mod(p[0], 11) < 4 ? C.cream : C.rust), [5]),
   ...Array.from({ length: 7 }, (_, k) => tube([-33 + k * 11, -31, 8], [-33 + k * 11, 31, 8], 2.6, C.cream)), ...Array.from({ length: 14 }, (_, k) => ball([-33 + (k >> 1) * 11, k % 2 ? 31 : -31, 8], [3.4, 3, 3.4], C.white)),
 ];
-const steak = () => [ // a T-bone, straight off the grill
-  ball([-9, 0, 8], [30, 24, 8], (p) => (mod(p[0] + p[1], 13) < 3 ? C.dark : C.patty)), ball([19, 4, 7], [21, 17, 7], (p) => (mod(p[0] + p[1], 13) < 3 ? C.dark : C.patty)),
-  ball([-9, 0, 6], [32.6, 26.6, 5], C.cream), ball([19, 4, 5.6], [23.6, 19.6, 4.4], C.cream), tube([7, -22, 13], [9, 20, 13], 3, C.white), tube([-4, -20, 13.4], [19, -17, 12], 3, C.white), block([-14, 5, 17], [6, 6, 2], C.yellow, [0, 0, 24]),
-];
+const steak = () => { // a T-bone, straight off the grill: seared, with its fat around it and the bone across the top
+  const lobes = [[-9, 0, 31, 25], [18, 4, 23, 20]], meat = (p) => {
+    const x = p[0] - 9 - p[1] * 0.08, inside = Math.min(...lobes.map(([a, b, r, r2]) => Math.hypot((p[0] - a) / r, (p[1] - b) / r2)));
+    if (p[2] > 7 && ((Math.abs(x) < 2.6 && p[1] > -21) || (Math.abs(p[1] + 16 - Math.abs(x) * 0.1) < 2.6 && Math.abs(x) < 14))) return C.white;
+    return inside > 0.93 ? (p[2] > 5 && p[2] < 9 ? C.cream : C.patty) : mod(p[0] + p[1], 13) < 3 ? C.dark : blotch(p, 3, 6) > 0.66 ? C.rust : C.patty;
+  };
+  return [...lobes.flatMap(([x, y, r, r2]) => [{ ...tube([x, y, 0], [x, y, 7], 1, meat), size: [r, r2, 3.5] }, ball([x, y, 7], [r, r2, 7], meat)]), block([-16, 4, 14], [6, 6, 2.2], C.yellow, [0, 0, 24])];
+};
 const pitcher = () => [ // lemonade
   tube([0, 0, 0], [0, 0, 4], 25, C.silo), tube([0, 0, 4], [0, 0, 58], 25, (p, n) => ([[-9, 24], [10, 40], [-4, 50], [14, 16]].some(([x, z]) => Math.hypot(p[0] - x, p[2] - z) < 7 && p[1] < 0) ? ([[-9, 24], [10, 40], [-4, 50], [14, 16]].some(([x, z]) => Math.hypot(p[0] - x, p[2] - z) < 5 && p[1] < 0) ? C.cream : C.yellow) : LEMON), 28), tube([0, 0, 58], [0, 0, 72], 28, C.silo, 30), tube([0, 0, 71], [0, 0, 74], 31, C.white),
   ball([-10, -4, 74], [8, 8, 6], C.white), ball([9, 3, 74], [9, 8, 6], C.silo), ball([-27, 0, 73], [7, 7, 4], C.white),
@@ -143,7 +152,36 @@ const turnSign = (way) => [
     return n[1] < -0.5 && v < 11 && d < 4 ? (d < 2.8 ? C.red : C.barn) : C.white;
   }), tube([-26, 2.4, 0], [-26, 2.4, 60], 2.2, C.wood), tube([26, 2.4, 0], [26, 2.4, 60], 2.2, C.wood),
 ];
+// ---- The table's set with these. (Made to measure: r and r2 are half as long and half as wide as they are) ----
+const plate = (r) => [tube([0, 0, 0], [0, 0, TOPS.plate], r * 0.8, (p, n) => {
+  const d = Math.hypot(p[0], p[1]) / r;
+  return n[2] < 0.5 ? C.dip : d > 0.95 ? C.dip : d > 0.88 ? C.line : d > 0.7 && d < 0.73 ? C.dip : C.china;
+}, r)];
+const platter = (r, r2) => [{ ...tube([0, 0, 0], [0, 0, TOPS.platter], 1, (p, n) => {
+  const d = Math.hypot(p[0] / r, p[1] / r2), shine = mod(p[0] + p[1], 60);
+  return n[2] < 0.5 || d > 0.96 ? C.metal : d > 0.86 ? C.white : d > 0.82 ? C.metal : shine < 9 ? C.white : C.silo;
+}), size: [r, r2, TOPS.platter / 2] }];
+const board = (r, r2, ...juicy) => { // rounded corners, a groove around the edge, a hole to hang it by, and juice under the steaks
+  const high = TOPS.board, wood = (p, n) => {
+    if (n[2] < 0.5) return p[2] > high - 2 ? C.board : C.trunk;
+    const inside = (by) => Math.hypot(Math.max(0, Math.abs(p[0]) - r + 30 + by), Math.max(0, Math.abs(p[1]) - r2 + 30 + by)) < 30;
+    if (Math.hypot(p[0] + r - 34, p[1]) < 11) return C.dark;
+    if (!inside(18) && inside(14)) return C.trunk;
+    if (inside(18) && juicy.some(([x, y]) => Math.hypot(p[0] - x, p[1] - y) + blotch(p, 2, 14) * 22 < 76)) return C.juice;
+    return blotch([p[0] / 9, p[1], 0], 6, 5) > 0.55 ? C.board2 : C.board;
+  };
+  return [{ ...block([0, 0, high / 2], [r, r2 - 30, high / 2], wood), fine: true }, ...[-1, 1].flatMap((m) => [{ ...block([0, m * (r2 - 15), high / 2], [r - 30, 15, high / 2], wood), fine: true }, ...[-1, 1].map((k) => tube([k * (r - 30), m * (r2 - 30), 0], [k * (r - 30), m * (r2 - 30), high], 30, wood))])];
+};
+const napkin = () => [block([0, 0, 1.2], [40, 56, 1.2], (p) => (Math.abs(p[0]) < 1.5 ? C.dip : Math.abs(p[1]) > 40 && Math.abs(p[1]) < 46 ? C.line : C.china))];
+const knife = (handle = C.silo) => [
+  block([0, -28, 3], [4.6, 29, 2.4], handle), ball([0, -56, 3], [4.6, 5, 2.4], handle), tube([0, -2, 3], [0, 5, 3], 3.2, C.metal),
+  block([1, 27, 3], [6.4, 23, 0.9], C.metal), { ...tube([-5.4, 50, 2.1], [-5.4, 50, 3.9], 1, C.metal), size: [12.8, 15, 0.9], part: TAU / 4 },
+];
+const fork = () => [block([0, -18, 3.4], [3, 42, 1.6], C.silo), ball([0, -58, 3.4], [4.6, 7, 1.8], C.silo), ball([0, 26, 3.4], [10.5, 9, 1.8], C.silo), ...[-8.4, -2.8, 2.8, 8.4].map((x) => block([x, 43, 3.4], [1.5, 15, 1.3], C.silo))];
+const spoon = () => [block([0, -16, 3.4], [3, 42, 1.6], C.silo), ball([0, -58, 3.4], [4.6, 7, 1.8], C.silo), ball([0, 40, 3.6], [12, 19, 3], C.silo), ball([0, 41, 5.6], [8.6, 14.5, 1.4], C.metal)];
+export const TOPS = { plate: 5, platter: 5, board: 11 }; // how high what's on one of these is
 const MODELS = {
+  plate, platter, board, napkin, fork, spoon, knife, carver: () => knife(C.trunk),
   ketchup: () => bottle(C.red, C.white, 'BEEF'), mustard: () => bottle(C.yellow, C.red, 'MOO'), soda, burger: hamburger, hotdog, cob, melon, party, shaker, ant, basket, fruit, chips, ribs, steak, pitcher, pie,
   'serving-burger': () => serving(hamburger()), 'serving-hotdog': () => serving(hotdog(), 0.95), 'turn-left': () => turnSign(-1), 'turn-right': () => turnSign(1),
 };
@@ -151,24 +189,24 @@ const MODELS = {
 // ---- Building it ----
 // The sides of a shape, each as a function of two numbers from 0 to 1: the spot (along the shape's axes, 1 = its edge) and
 // which way it faces there. And how many pieces it's made of, and how big its picture is
-const sides = ({ kind, size: [sx, sy, sz], taper = 1, half }, scale, plain) => {
-  const big = Math.max(sx, sy, sz) * scale > 16, px = (v) => 2 ** clamp(Math.round(Math.log2(v * scale)), 3, 7);
+const sides = ({ kind, size: [sx, sy, sz], taper = 1, half, corners, turn = 0, part, fine }, scale, plain) => {
+  const big = Math.max(sx, sy, sz) * scale > 16, px = (v) => 2 ** clamp(Math.round(Math.log2(v * scale)), 3, fine ? 8 : 7);
   if (kind === 'ball') return [{ at: (u, v) => { const a = u * TAU, b = v * Math.PI, s = Math.sin(b), q = [Math.cos(a) * s, Math.sin(a) * s, Math.cos(b)]; return [q, q]; }, nu: big || !plain ? 16 : 8, nv: big || !plain ? 10 : 5, w: px(sx * 6), h: px(Math.max(sx, sz) * 3) }];
   if (kind === 'block') return [[0, 1, 2], [1, 2, 0], [2, 0, 1]].flatMap(([n, a, b]) => [-1, 1].map((m) => ({
     at: (u, v) => { const q = [0, 0, 0], f = [0, 0, 0]; q[n] = f[n] = m; q[a] = u * 2 - 1; q[b] = v * 2 - 1; return [q, f]; }, nu: 1, nv: 1, w: px([sx, sy, sz][a] * 2), h: px([sx, sy, sz][b] * 2),
   })));
-  const round = half ? TAU / 2 : TAU, nu = Math.max(sx, sx * taper) * scale < 4 ? 6 : 18, lean = sx * (1 - taper) / 2 / sz, wide = Math.max(sx, sx * taper);
+  const round = part || (half ? TAU / 2 : TAU), open = half || part, nu = corners || (Math.max(sx, sx * taper) * scale < 4 ? 6 : Math.max(sx, sy) * scale > 60 ? 32 : 18), lean = sx * (1 - taper) / 2 / sz, wide = Math.max(sx, sx * taper);
   return [
-    { at: (u, v) => { const a = u * round, r = 1 + (taper - 1) * v; return [[Math.cos(a) * r, Math.sin(a) * r, v * 2 - 1], [Math.cos(a), Math.sin(a), lean * sz / sx]]; }, nu, nv: 1, w: px(wide * 6), h: px(sz * 2), open: half },
-    ...[-1, 1].map((m) => ({ at: (u, v) => { const a = u * round, r = v * (m > 0 ? taper : 1); return [[Math.cos(a) * r, Math.sin(a) * r, m], [0, 0, m]]; }, nu, nv: 1, w: px(wide * 6), h: px(wide), open: half })),
+    { at: (u, v) => { const a = u * round + turn, r = 1 + (taper - 1) * v; return [[Math.cos(a) * r, Math.sin(a) * r, v * 2 - 1], [Math.cos(a), Math.sin(a), lean * sz / sx]]; }, nu, nv: 1, w: px(wide * 6), h: px(sz * 2), open },
+    ...[-1, 1].map((m) => ({ at: (u, v) => { const a = u * round + turn, r = v * (m > 0 ? taper : 1); return [[Math.cos(a) * r, Math.sin(a) * r, m], [0, 0, m]]; }, nu, nv: 1, w: px(wide * 6), h: px(wide), open })),
   ];
 };
 // One thing, turned to face "angle", this much bigger than its model. slope = how the ground rises along x and along y:
 // it leans along with that, so it sits flat on it
-const build = (name, angle, scale, slope) => {
+const build = ({ name, angle, scale, args = [] }, slope) => {
   const w = builder(), cos = Math.cos(angle), sin = Math.sin(angle);
   let r = 0;
-  for (const shape of MODELS[name]()) {
+  for (const shape of MODELS[name](...args)) {
     const { at: mid, size, ax, color, by = 1, up = 0 } = shape, plain = typeof color !== 'function';
     const spot = ([a, b, c]) => { const u = a * size[0], v = b * size[1], w2 = c * size[2]; return [mid[0] + ax[0][0] * u + ax[1][0] * v + ax[2][0] * w2, mid[1] + ax[0][1] * u + ax[1][1] * v + ax[2][1] * w2, mid[2] + ax[0][2] * u + ax[1][2] * v + ax[2][2] * w2]; };
     const way = ([a, b, c]) => { // (worked out for every pixel of every picture, so it's written to be quick. So's "spot")
@@ -178,26 +216,43 @@ const build = (name, angle, scale, slope) => {
     const turned = ([x, y, z]) => [y * cos - x * sin, y * sin + x * cos, z];
     const put = (p) => { const [x, y, z] = turned(p).map((v) => v * by * scale); r = Math.max(r, Math.hypot(x, y)); return [x, y, z + up * scale + slope[0] * x + slope[1] * y]; };
     for (const { at, nu, nv, w: wide, h: high, open } of sides(shape, scale * by, plain)) {
-      const art = plain ? color : skin(wide, high, (i, j) => { const [q, f] = at((i + 0.5) / wide, (j + 0.5) / high), n = way(f); return color(spot(q), n)[Math.floor(lightOn(n[1] * cos - n[0] * sin, n[1] * sin + n[0] * cos, n[2]))]; });
+      let art = plain && color; // (its picture's made once it turns out that it's in sight)
+      const paint = () => skin(wide, high, (i, j) => { const [q, f] = at((i + 0.5) / wide, (j + 0.5) / high), n = way(f); return color(spot(q), n)[Math.floor(lightOn(n[1] * cos - n[0] * sin, n[1] * sin + n[0] * cos, n[2]))]; });
       for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
         const uv = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]].map(([a, b]) => [a / nu, b / nv]), both = uv.map(([u, v]) => at(u, v)), c = both.map(([q]) => put(spot(q)));
         const to = both.map(([, f]) => turned(way(f))), marks = uv.map(([u, v], k) => (plain ? [lightOn(...to[k]), 0] : [open || nu === 1 ? Math.min(u * wide, wide - 0.02) : u * wide, Math.min(v * high, high - 0.02)]));
         if (to.every((n) => n[2] < -0.8) && (to[0][2] < -0.99 || shape.at[2] < 12)) continue; // (nobody sees what's underneath)
         const front = cross(c[2].map((v, k) => v - c[0][k]), c[3].map((v, k) => v - c[1][k])), out = to.reduce((sum, n) => sum + n[0] * front[0] + n[1] * front[1] + n[2] * front[2], 0) > 0;
+        art ||= paint();
         if (out) w.quad(...c, art, marks); else w.quad(...[...c].reverse(), art, [...marks].reverse());
       }
     }
   }
   return { body: w.finish(), reach: r };
 };
-// Everything in the track's t.food (and t.drops, which the hands bring later): what it is, where, its scale and its angle
+// Everything in the track's t.food (and t.drops, which the hands bring later): what it is, where, its scale and its angle.
+// on = the dish or board that it's on. Those you can drive over: they're part of the ground
 export const setTable = (t) => {
   for (const d of t.drops) Object.assign(d, t.beside(d.at, d.plan * t.pathAt(d.at).half), { angle: t.pathAt(d.at - 14).angle });
-  const made = new Map(); // (two that are the same share one model)
+  const made = new Map(), ground = t.heightAt; // (two that are the same share one model)
   for (const o of [...t.food, ...t.drops]) {
-    const rise = (x, y) => (t.heightAt(o.x + x, o.y + y) - t.heightAt(o.x - x, o.y - y)) / 40;
-    const slope = [rise(20, 0), rise(0, 20)].map((v) => Math.round(v * 50) / 50), key = [o.name, o.angle, o.scale, slope].join();
-    if (!made.has(key)) made.set(key, build(o.name, o.angle, o.scale, slope));
-    Object.assign(o, made.get(key), { z: t.heightAt(o.x, o.y) });
+    const { x, y, on } = o, rise = (a, b) => (ground(x + a, y + b) - ground(x - a, y - b)) / 40;
+    o.slope = on ? on.slope : [rise(20, 0), rise(0, 20)].map((v) => Math.round(v * 200) / 200);
+    o.z = on ? on.z + on.slope[0] * (x - on.x) + on.slope[1] * (y - on.y) + (TOPS[on.name] || 2.4) : ground(x, y);
+    const key = [o.name, o.angle, o.scale, o.args, o.slope].join();
+    if (!made.has(key)) made.set(key, build(o, o.slope));
+    Object.assign(o, made.get(key), { flat: o.name in TOPS || ['napkin', 'knife', 'carver', 'fork', 'spoon'].includes(o.name) });
   }
+  const dishes = t.food.filter((o) => TOPS[o.name]), RAMP = 14;
+  t.heightAt = (x, y, z) => {
+    const low = ground(x, y, z);
+    for (const o of dishes) {
+      const dx = x - o.x, dy = y - o.y, [r, r2 = r] = o.args;
+      if (Math.abs(dx) > r + 2 || Math.abs(dy) > r + 2) continue;
+      const c = Math.cos(o.angle), s = Math.sin(o.angle), u = Math.abs(dy * c - dx * s), v = Math.abs(dx * c + dy * s);
+      const inside = o.name === 'board' ? 30 - Math.hypot(Math.max(0, u - r + 30), Math.max(0, v - r2 + 30)) : (1 - Math.hypot(u / r, v / r2)) * r2;
+      if (inside > 0) return low + (o.z + o.slope[0] * dx + o.slope[1] * dy + TOPS[o.name] - low) * Math.min(1, inside / RAMP);
+    }
+    return low;
+  };
 };

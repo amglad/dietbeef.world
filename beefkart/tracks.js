@@ -741,7 +741,7 @@ const GUESTS = [ // where their plate is, which way they face, and what they're 
   { x: 1868, y: 1050, face: TAU / 2, r: 92, food: ['hotdog', 1.4, 42], drink: ['party', 1.0, 23] },
   { x: 1034, y: 1862, face: -TAU / 4, r: 96, food: ['steak', 1.6, 50], drink: ['soda', 1.0, 22, -14] },
 ];
-// Shared things. dish = what's painted on the wood (with its size, and the second size for long
+// Shared things. dish = what it's on (with its size, and the second size for long
 // ones), food = what stands there: picture, spot, scale, and how much of it is solid
 const SPREAD = [
   // Something to drink: a pitcher, with cups to fill and a cola for whoever doesn't want lemonade
@@ -763,7 +763,7 @@ const SPREAD = [
   // Steaks, resting on the cutting board
   { x: 1570, y: 1545, dish: 'board', r: 186, r2: 112, food: [['steak', -74, 6, 1.7, 52], ['steak', 78, -6, 1.7, 52]] },
 ];
-const SILVERWARE = [[1706, 662, 1.4, 2, 1.2], [1560, 1698, 0, 1, 1.5]]; // for the pie and the steaks: spot, direction, which (0 fork, 1 knife, 2 spoon), scale
+const SILVERWARE = [[1706, 662, 1.4, 2, 1.2], [1560, 1698, 0, 1, 1.5, 'carver']]; // for the pie and the steaks: spot, direction, which (0 fork, 1 knife, 2 spoon), scale, and a wooden handle for one
 const NAPKINS = [];
 for (const { x, y, face, r, food: [name, scale, room], drink } of GUESTS) {
   const at = (right, on) => [x - Math.sin(face) * right + Math.cos(face) * on, y + Math.cos(face) * right + Math.sin(face) * on];
@@ -811,14 +811,17 @@ const COOKOUT = {
     const { N, path, beside, solids } = t, random = randomFrom(44);
     // The food is solid shapes (see food.js). What has a front faces you as you come up to it
     t.food = [];
-    const set = (name, x, y, scale, angle) => t.food.push({ name, x, y, scale, angle });
+    const set = (name, x, y, scale, angle, more) => { const o = { name, x, y, scale, angle, ...more }; t.food.push(o); return o; };
     const ahead = (x, y) => { const k = path.reduce((best, p, j) => (Math.hypot(p.x - x, p.y - y) < Math.hypot(path[best].x - x, path[best].y - y) ? j : best), 0), from = t.pathAt(k - 26); return Math.atan2(y - from.y, x - from.x); };
     t.slicks = SAUCES.map(([part, side, r, sauce]) => ({ ...beside(part * N, side * t.pathAt(part * N).half), r, sauce }));
-    for (const { x, y, angle = 0, food, solid = [] } of SPREAD) {
+    for (const { x, y, angle = 0, dish, r, r2, food, solid = [] } of SPREAD) {
+      const on = dish && set(dish, x, y, 1, angle - TAU / 4, { args: dish === 'plate' ? [r] : dish === 'board' ? [r, r2, ...food.map(([, a, b]) => [a, -b])] : [r, r2] });
       const cos = Math.cos(angle), sin = Math.sin(angle), at = (a, b) => [x + a * cos - b * sin, y + a * sin + b * cos];
-      food.forEach(([name, a, b, scale, room], k) => { const [fx, fy] = at(a, b); set(name, fx, fy, scale, name === 'basket' ? angle - TAU / 4 : TURNED.includes(name) ? k * 0.7 + x : ahead(fx, fy)); if (room) solids.push({ x: fx, y: fy, r: room }); });
+      food.forEach(([name, a, b, scale, room], k) => { const [fx, fy] = at(a, b); set(name, fx, fy, scale, name === 'basket' ? angle - TAU / 4 : TURNED.includes(name) ? k * 0.7 + x : ahead(fx, fy), { on }); if (room) solids.push({ x: fx, y: fy, r: room }); });
       for (const [a, b, r] of solid) { const [sx, sy] = at(a, b); solids.push({ x: sx, y: sy, r }); }
     }
+    const cloths = NAPKINS.map(([x, y, a]) => set('napkin', x, y, 1, a + TAU / 4));
+    for (const [x, y, angle, kind, scale, what] of SILVERWARE) set(what || ['fork', 'knife', 'spoon'][kind], x, y, scale, angle, { on: kind ? null : cloths.find((c) => c.x === x && c.y === y) });
     // Ants, on their way to the pie
     for (let k = 0; k < 9; k++) set('ant', 1240 + k * 24, 762 - k * 6 + Math.sin(k * 0.7) * 8, 0.5, -0.24);
     // The hairpin is easier to read with a sign at the end of it
@@ -844,48 +847,21 @@ const COOKOUT = {
       if (edge < 44 || across < 7) return lip;
       return rough(x + plank * 700, y * 14, 90) > 0.72 ? grain[plank * 7 % 4] : planks[plank * 7 % 4];
     });
-    // Dishes
-    const dark = ink('#7c4c28'), china = ink('#f4f4f8'), rim = ink('#4878c8'), dip = ink('#d0d4e4'), steel = ink('#b8c0d4'), steel2 = ink('#d8e0f0'), steel3 = ink('#8890a8'), board = [ink('#c88c50'), ink('#b87c44')], bark = ink('#885028'), juice = ink('#a04834');
+    // Everything on the table is solid (see food.js). Only the shadows are painted
+    const dark = ink('#7c4c28'), shade = (was) => blend(was, dark, 0.6);
     for (const d of SPREAD) {
-      if (d.dish === 'plate') {
-        blob(d.x + 6, d.y + 9, d.r, (v) => (v < 1 ? dark : undefined), 0);
-        blob(d.x, d.y, d.r, (v) => (v > 1 ? undefined : v > 0.95 ? dip : v > 0.88 ? rim : v > 0.7 && v < 0.73 ? dip : china), 0);
-      } else if (d.dish === 'platter') {
-        panel(d.x + 7, d.y + 10, d.r, d.r2, d.angle, (u, v) => (Math.hypot(u / d.r, v / d.r2) < 1 ? dark : undefined));
-        panel(d.x, d.y, d.r, d.r2, d.angle, (u, v) => { const o = Math.hypot(u / d.r, v / d.r2); return o > 1 ? undefined : o > 0.96 ? steel3 : o > 0.86 ? steel2 : o > 0.82 ? steel3 : (u + v) % 60 < 9 && (u + v) % 60 > 0 ? steel2 : steel; });
-      } else if (d.dish === 'board') {
-        const corner = (u, v, by) => { const a = Math.max(0, Math.abs(u) - d.r + 30 + by), b = Math.max(0, Math.abs(v) - d.r2 + 30 + by); return Math.hypot(a, b) < 30; };
-        panel(d.x + 8, d.y + 11, d.r, d.r2, 0, (u, v) => (corner(u, v, 0) ? dark : undefined));
-        panel(d.x, d.y, d.r, d.r2, 0, (u, v) => (!corner(u, v, 0) ? undefined : !corner(u, v, 5) || (!corner(u, v, 18) && corner(u, v, 14)) ? bark : Math.hypot(u + d.r - 34, v) < 12 ? dark : rough(u, v * 9, 40) > 0.62 ? board[1] : board[0]));
-        for (const [, a, b] of d.food) blob(d.x + a, d.y + b, 64, (v, x, y, was) => (v < 1 ? blend(was, juice, 0.55) : undefined), 0.7);
-      }
+      if (d.dish === 'plate') blob(d.x + 6, d.y + 9, d.r, (v, x, y, was) => (v < 1 ? shade(was) : undefined), 0);
+      else if (d.dish === 'platter') panel(d.x + 7, d.y + 10, d.r, d.r2, d.angle, (u, v, was) => (Math.hypot(u / d.r, v / d.r2) < 1 ? shade(was) : undefined));
+      else if (d.dish === 'board') panel(d.x + 9, d.y + 13, d.r, d.r2, 0, (u, v, was) => (Math.hypot(Math.max(0, Math.abs(u) - d.r + 30), Math.max(0, Math.abs(v) - d.r2 + 30)) < 30 ? shade(was) : undefined));
     }
     // What stands on the wood itself has a shadow
     for (const { x: cx, y: cy, dish, food, angle = 0 } of SPREAD) if (!dish) for (const [name, a, b, scale, room] of food) {
-      const shade = (was) => blend(was, dark, 0.5);
       if (name === 'basket') panel(cx + 7, cy + 10, 62 * scale, 40 * scale, angle, (u, v, was) => shade(was)); else blob(cx + a + 5, cy + b + 7, room * 1.06, (v, x, y, was) => (v < 1 ? shade(was) : undefined), 0);
     }
-    const paper = ink('#f8f8f8'), fold = ink('#c8d0e0'), blue = ink('#5888d0');
-    for (const [x, y, a] of NAPKINS) {
-      panel(x + 4, y + 6, 40, 56, a, () => dark);
-      panel(x, y, 40, 56, a, (u, v) => (Math.abs(u) > 38 || Math.abs(v) > 54 || Math.abs(u) < 1.5 ? fold : Math.abs(v) > 40 && Math.abs(v) < 46 ? blue : paper));
-    }
+    for (const [x, y, a] of NAPKINS) panel(x + 4, y + 6, 40, 56, a, (u, v, was) => shade(was));
     // The track: a long checkered cloth with a white hem
     const cloth = [ink('#f8f4ec'), ink('#ec9890'), ink('#d84448')], hem = ink('#f8f8f8'), stitch = ink('#d04048');
     const check = (x, y) => (Math.floor(x / 48) & 1) + (Math.floor(y / 48) & 1);
-    const plastic = ink('#f8f8f8'), dull = ink('#c0c8dc'), line = ink('#606c94');
-    const cutlery = (u, v, kind) => { // how far inside its outline a spot is (minus = outside). u = along it, v = across
-      const w = Math.abs(v), handle = Math.min(5.4 - w, u - 2, 66 - u);
-      if (kind === 1) return Math.max(handle, u > 50 && u < 118 ? Math.min(v + 5.4, 8.4 - v - Math.max(0, u - 98) ** 2 / 30) : -9); // knife
-      if (kind === 2) return Math.max(handle, (1 - Math.hypot((u - 92) / 25, v / 12)) * 12); // spoon
-      const tines = u > 92 && w < 11 && Math.min(Math.abs(w - 3.6), 9) < 1.7 ? -1 : 9; // fork
-      return Math.max(Math.min(3.6 - w, u - 40, 80 - u), handle, Math.min(11 - w - Math.max(0, 80 - u) * 0.7, u - 66, 118 - u, tines));
-    };
-    for (const [cx, cy, angle, kind, scale] of SILVERWARE) {
-      const lay = (paint) => (u, v) => paint(cutlery(u / scale + 60, v / scale, kind), u / scale + 60, v / scale);
-      panel(cx + 5, cy + 7, 72 * scale, 16 * scale, angle, lay((inside) => (inside > 0 ? dark : undefined)));
-      panel(cx, cy, 72 * scale, 16 * scale, angle, lay((inside, u, v) => (inside > 1.4 ? ((v > 2 && inside < 3.6) || (u > 8 && u < 58 && Math.abs(v) < 1.2) ? dull : plastic) : inside > 0 ? line : undefined))); // (shaded on one side, with a groove down the handle)
-    }
     along(R + 40, (x, y, side, far, p) => {
       const d = Math.abs(side) - p.half + R;
       if (d < R - 6) return cloth[check(x, y)];
