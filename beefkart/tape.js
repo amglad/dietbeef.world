@@ -5,10 +5,10 @@
 // "buildStudio" makes the cassette and everything around it, and "stageStudio" is what moves. Whatever bounces
 // along with the music gets it from sound.js ("pulse"): every channel on the mixing desk is one part of the song,
 // and the keys that light up on the synths are the notes you hear. On the last lap somebody presses FAST FORWARD.
-import { AROUND, LETTERS, STEP, TRACKS, clamp, newCanvas, ink, turnTo } from './tracks.js?v=131';
-import { SONGS, channelOf, compile, listen } from './songs.js?v=131';
-import { lerp, skinOf, soft } from './rodeo.js?v=131';
-import { ball, block, builder, createView, skin, tube } from './world.js?v=131';
+import { AROUND, LETTERS, STEP, TRACKS, clamp, newCanvas, ink, turnTo } from './tracks.js?v=132';
+import { SONGS, channelOf, compile, listen } from './songs.js?v=132';
+import { lerp, skinOf, soft } from './rodeo.js?v=132';
+import { ball, block, builder, createView, skin, tube } from './world.js?v=132';
 
 const TAU = Math.PI * 2;
 const HALF = 130;                       // from the middle of the road to its edge
@@ -196,7 +196,7 @@ const paintAll = () => {
   art.mug = paint(256, 128, (pen) => { rect(pen, 0, 0, 256, 128, '#f4f0e8'); pen.fillStyle = '#282430'; for (const [x, y, a, b] of [[20, 40, 22, 17], [66, 96, 26, 18], [110, 30, 18, 24], [150, 100, 20, 15], [200, 44, 26, 20], [236, 104, 16, 14]]) { pen.beginPath(); pen.ellipse(x, y, a, b, x, 0, TAU); pen.fill(); } rect(pen, 0, 0, 256, 5, '#d8d4cc'); });
   // Three of Diet Beef's records, in their sleeves. (Just a color until the pictures are here)
   art.albums = ['#3868d8', '#58b0f8', '#a848b0'].map((color) => screen(256, 256, (pen) => rect(pen, 0, 0, 256, 256, color)));
-  { const covers = new Image(); covers.src = new URL('./albums.webp?v=131', import.meta.url);
+  { const covers = new Image(); covers.src = new URL('./albums.webp?v=132', import.meta.url);
     covers.onload = () => art.albums.forEach((album, n) => { const [, pen] = newCanvas(256, 256); pen.drawImage(covers, n * -256, 0); album.still.set(shrinkColors(pen.getImageData(0, 0, 256, 256).data)); album.clear(); album.done(); }); }
   art.vinyl = ['#c83828', '#f0a030', '#38a8b8'].map((label) => paint(128, 128, (pen) => { rect(pen, 0, 0, 128, 128, '#16141c'); for (let r = 61; r > 22; r -= 3) ring(pen, 64, 64, r, 1, '#302c3a'); pen.fillStyle = 'rgb(200 210 240 / 0.28)'; for (const a of [-0.9, 2.24]) { pen.beginPath(); pen.moveTo(64, 64); pen.arc(64, 64, 62, a, a + 0.36); pen.fill(); } disc(pen, 64, 64, 21, label); disc(pen, 64, 64, 3, '#16141c'); }));
   art.card = paint(16, 16, (pen) => rect(pen, 0, 0, 16, 16, '#e8e4dc'));
@@ -326,18 +326,16 @@ const buildStudio = (t) => {
   { const x = X + 1450, y = 2050 + 640; solid([tube([x, y, DESK], [x, y, DESK + 30], 120, skinOf('#e8f0f8')), tube([x, y, DESK + 30], [x, y, 170], 122, skinOf('#f09828'), 172), tube([x, y, 170], [x, y, 262], 176, skinOf('#f8f4e8'), 180), ...[0, 1, 2, 3, 4, 5].map((k) => ball([x + Math.cos(k * 1.05) * 100, y + Math.sin(k * 1.05) * 100, 264], [66, 66, 34], skinOf('#f8f4e8')))]); }
   // Records on display: each sleeve leans back on a little wooden stand, with its record sliding out on one side
   const record = (on, yaw, away, side, z, size, n, out = 1) => {
-    const half = size / 2, thick = 26, at = (s, up, back = 0) => on(away + up * 0.2 + back, side + s, z + 44 + up), [cx, cy] = [out * size * 0.34, half], spin = (a) => at(cx + Math.cos(a) * size * 0.47, cy + Math.sin(a) * size * 0.47, thick / 2), uv = (a) => [64 + Math.cos(a) * 63, 64 - Math.sin(a) * 63];
+    const half = size / 2, thick = 20, at = (s, up, back = 0) => on(away + up * 0.2 + back, side + s, z + up), [cx, cy] = [out * size * 0.34, half], spin = (a) => at(cx + Math.cos(a) * size * 0.47, cy + Math.sin(a) * size * 0.47, thick / 2), uv = (a) => [64 + Math.cos(a) * 63, 64 - Math.sin(a) * 63];
     face(at(-half, size), at(half, size), at(half, 0), at(-half, 0), art.albums[n].art, { cut: 420 });
     w.quad(at(-half, size, thick), at(half, size, thick), at(half, size), at(-half, size), art.card, [[0, 0], [15, 0], [15, 15], [0, 15]]);
     for (const m of [-1, 1]) { const q = [at(m * half, size), at(m * half, size, thick), at(m * half, 0, thick), at(m * half, 0)]; w.quad(...(m < 0 ? q.reverse() : q), art.card, [[0, 0], [15, 0], [15, 15], [0, 15]]); }
     for (let k = 0; k < 24; k++) { const a = -k / 24 * TAU, b = -(k + 1) / 24 * TAU, c = at(cx, cy, thick / 2); w.quad(c, spin(a), spin(b), c, art.vinyl[n], [[64, 64], uv(a), uv(b), [64, 64]]); }
-    const oak = skinOf('#8c5030'); solid([block(on(away + 40, side, z + 20), [110, half * 0.8, 20], oak, yaw), block(on(away - 52, side, z + 52), [14, half * 0.8, 20], oak, yaw)]);
+    const oak = skinOf('#8c5030'); solid([block(on(away + 40, side, (DESK + z) / 2), [95, half * 0.8, (z - DESK) / 2], oak, yaw), block(on(away - 42, side, z + 10), [10, half * 0.8, 20], oak, yaw)]);
   };
-  { const yaw = Math.atan2(1, -1.15); record(place(X - 1330, 2050 + 960, yaw), yaw, 60, 0, DESK, 1180, 0); } // Beef Tape Vol. 1 has the best spot
-  record(place(X + 1560, 2050 + 1440, 1.2), 1.2, 0, 0, DESK, 900, 1, -1); // Another Beer, next to the beer
-  { const on = place(X - 190, 2050 + 1440, S); box(on, S, -90, 0, DESK, DESK + 120, 300, 900, '#5c3820'); record(on, S, 0, 0, DESK + 120, 900, 2, -1); } // and the dishwasher, between the tape machine and the rack
+  for (const [x, y, yaw, size, n, out] of [[-1330, 960, Math.atan2(1, -1.15), 540, 0, 1], [1370, 1060, 0.67, 480, 1, -1], [860, -1110, N + 0.1, 500, 2, 1]]) record(place(X + x, 2050 + y, yaw), yaw, 0, 0, DESK + 130, size, n, out); // Beef Tape Vol. 1 in a corner, Another Beer next to the beer, and the dishwasher by the mixing desk
   // Headphones
-  { const x = X + 640, y = 2050 - 1130, arch = (a) => [x + Math.cos(a) * 250, y + 40, 90 + Math.sin(a) * 330]; solid([...Array.from({ length: 9 }, (_, k) => tube(arch(k / 9 * Math.PI), arch((k + 1) / 9 * Math.PI), 26, k > 1 && k < 7 ? skinOf('#8c5030') : steel)), ...[-1, 1].flatMap((m) => [tube([x + m * 250, y + 40, 30], [x + m * 170, y + 40, 30], 150, dark), tube([x + m * 290, y + 40, 30], [x + m * 250, y + 40, 30], 110, skinOf('#c83828'))]), tube([x, y + 40, DESK], [x, y + 40, 400], 20, skinOf('#8c5030'))]); }
+  { const x = X - 190, y = 2050 + 1230, arch = (a) => [x + Math.cos(a) * 250, y + 40, 90 + Math.sin(a) * 330]; solid([...Array.from({ length: 9 }, (_, k) => tube(arch(k / 9 * Math.PI), arch((k + 1) / 9 * Math.PI), 26, k > 1 && k < 7 ? skinOf('#8c5030') : steel)), ...[-1, 1].flatMap((m) => [tube([x + m * 250, y + 40, 30], [x + m * 170, y + 40, 30], 150, dark), tube([x + m * 290, y + 40, 30], [x + m * 250, y + 40, 30], 110, skinOf('#c83828'))]), tube([x, y + 40, DESK], [x, y + 40, 400], 20, skinOf('#8c5030'))]); }
 
   t.scene = w.finish();
   const turning = (list) => { const kinds = t.scene.kinds.filter((k) => k.art === list[0]); return (n) => { const { levels } = list[((Math.floor(n * list.length) % list.length) + list.length) % list.length]; for (const k of kinds) k.levels = levels; }; };
