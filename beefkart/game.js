@@ -7,16 +7,16 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=142';
-import { createSound } from './sound.js?v=142';
-import { KEYPAD, deleteTime, join, newRoom, sendTime, worldGhost, worldTimes } from './online.js?v=142';
-import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, paintPads, putBack, randomFrom, turnTo } from './tracks.js?v=142';
-import { drape } from './world.js?v=142';
-import { FIREWORKS, FUSE } from './rodeo.js?v=142'; // (and it adds its track to TRACKS)
-import './cheese.js?v=142'; // (so does this one)
-import './tape.js?v=142'; // (and this one)
-import './butter.js?v=142'; // (and this one)
-const VERSION = '?v=142'; // raise them all (here, the nine lines above, sound.js, world.js, rodeo.js, cheese.js, tape.js, butter.js and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=143';
+import { createSound } from './sound.js?v=143';
+import { KEYPAD, deleteTime, join, newRoom, sendTime, worldGhost, worldTimes } from './online.js?v=143';
+import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, paintPads, putBack, randomFrom, turnTo } from './tracks.js?v=143';
+import { drape } from './world.js?v=143';
+import { FIREWORKS, FUSE } from './rodeo.js?v=143'; // (and it adds its track to TRACKS)
+import './cheese.js?v=143'; // (so does this one)
+import './tape.js?v=143'; // (and this one)
+import './butter.js?v=143'; // (and this one)
+const VERSION = '?v=143'; // raise them all (here, the nine lines above, sound.js, world.js, rodeo.js, cheese.js, tape.js, butter.js and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -1492,6 +1492,10 @@ export const mount = async (section) => {
     const turn = k.drift ? (k.drift * 1.15 + k.steer * 0.9) * k.turning / TURNING : k.steer * k.turning * grip * (k.slick > 0 ? 0.8 : 1) * (ice ? 0.92 : 1) + woozy * Math.max(0, grip);
     k.angle = turnTo(k.angle + turn * dt);
     k.turned = turn;
+    if (track.valley && k.up === 0) { // the ground leans: it pulls you sideways, back down toward the road
+      const x = -sin * 8, y = cos * 8;
+      slide -= clamp((track.heightAt(k.x + x, k.y + y) - track.heightAt(k.x - x, k.y - y)) / 16, -0.6, 0.6) * track.valley.pull * dt * Math.min(1, Math.abs(ahead) / 60);
+    }
     // Dirt is slippery: sideways motion dies away, slower while drifting
     const kept = slide * Math.exp(-dt * (k.up > 0 ? 1 : k.slick > 0 ? 0.9 : ice ? 2.2 : k.drift ? 3 : 7));
     ahead += Math.abs(slide - kept) * (k.drift ? 0.45 : 0.2);
@@ -3861,11 +3865,11 @@ export const mount = async (section) => {
       const own = track.hilly ? track.heightAt(x, y, k.z) : 0, z = track.hilly && Math.abs(own - k.z) < 25 ? own : k.z || 0, air = k.up > 0 ? Math.max(0, (k.z || 0) + k.up - z) : 0;
       if (far > 34) list.push({ far, side, prop: { name: [0, 3, 4].includes(n) ? 'cow2' : 'cow1', turn: k.angle - Math.atan2(y - camera.y, x - camera.x), scale: 0.42, lift: air + Math.abs(Math.sin(spinning * 13 + n * 1.3)) * (air ? 1.5 : 5), shadow: 9 }, on: track.hilly ? { z, low: false } : k });
     }
-    const gate = track.gate.map((g) => see(g.x, g.y)), gateFar = gate.length && (gate[0][1] + gate[1][1]) / 2;
+    const gateZ = track.land ? track.heightAt(track.path[0].x, track.path[0].y) : 0, gate = track.gate.map((g) => see(g.x, g.y)), gateFar = gate.length && (gate[0][1] + gate[1][1]) / 2;
     if (gate.length && Math.max(gate[0][1], gate[1][1]) > 14 && gateFar < 1500) list.push({ far: gateFar, gate });
     // Up on the street, whatever's down on the ramps is drawn in its place, with only the part
     // that can be seen from here. From down there, the street comes first, then the tunnel
-    for (const o of list) { o.on ||= o.kart || o.milk; o.z = track.hilly && (o.on || o.bit || o.thing)?.z || 0; if (o.on && !o.on.low) o.on = null; }
+    for (const o of list) { o.on ||= o.kart || o.milk; o.z = o.gate ? gateZ : track.hilly && (o.on || o.bit || o.thing)?.z || 0; if (o.on && !o.on.low) o.on = null; }
     list.sort((a, b) => (base > 0 ? 0 : Boolean(a.on) - Boolean(b.on)) || b.far - a.far);
     let dug = base > 0, held = false;
     if (buried) { drawDug(); dug = true; list.splice(0, list.length, ...list.filter((o) => o.on)); }

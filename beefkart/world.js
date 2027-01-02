@@ -5,7 +5,7 @@
 // matter what order things are drawn in, and a floor or a wall can never show what's behind it.
 //
 // The karts and items are still flat pictures. "hide" says which part of one is behind something.
-import { LENS, SQUARE, clamp } from './tracks.js?v=142';
+import { LENS, SQUARE, clamp } from './tracks.js?v=143';
 
 const NEAR = 3;      // nothing closer to the camera than this is drawn
 const CELL = 640;    // the world is cut into squares this size, and only those in sight are drawn
@@ -148,7 +148,7 @@ export { facing };
 // ---- Rolling ground ----
 // A track that's one big painting, draped over its humps (track.land). Level parts are a few big squares
 export const drape = (t) => {
-  const { ground, land: { n, high, bumpy }, unit, size } = t, w = builder(), picture = (levels) => ({ lit: { 8: levels }, levels, holes: Boolean(t.space), w: levels[0].w, h: levels[0].h }), BIG = 8;
+  const { ground, land: { n, high, bumpy, base }, unit, size } = t, w = builder(), picture = (levels) => ({ lit: { 8: levels }, levels, holes: Boolean(t.space), w: levels[0].w, h: levels[0].h }), BIG = 8;
   const art = picture(ground.map(({ map, size: s }) => ({ map, w: s, h: s }))), past = picture(ground.map(({ beyond, size: s }) => ({ map: beyond, w: s / 16, h: s / 16 })));
   const piece = (i, j, many) => { // (never quite to the painting's last pixel: it would start again)
     const at = (a, b) => [Math.min(size, a * SQUARE), Math.min(size, b * SQUARE)], corners = [[i, j], [i + many, j], [i + many, j + many], [i, j + many]].map(([a, b]) => [Math.min(n, a), Math.min(n, b)]);
@@ -164,7 +164,7 @@ export const drape = (t) => {
   if (!t.space) for (let y = -FAR; y < size + FAR; y = y < 0 ? y + tiles : y < size ? size : y + tiles) for (let x = -FAR; x < size + FAR; x = x < 0 ? x + tiles : x < size ? size : x + tiles) {
     const x2 = x < 0 ? x + tiles : x < size ? size : x + tiles, y2 = y < 0 ? y + tiles : y < size ? size : y + tiles;
     if (x === 0 && y === 0) continue;
-    w.quad(...[[x, y], [x2, y], [x2, y2], [x, y2]].map(([a, b]) => [a, b, 0]), past, [[x, y], [x2, y], [x2, y2], [x, y2]].map((p) => p.map((v) => v / unit)), { two: true });
+    w.quad(...[[x, y], [x2, y], [x2, y2], [x, y2]].map(([a, b]) => [a, b, base]), past, [[x, y], [x2, y], [x2, y2], [x, y2]].map((p) => p.map((v) => v / unit)), { two: true });
   }
   Object.assign(t, { scene: w.finish(), view: createView(), reachAt: () => FAR });
 };
