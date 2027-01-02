@@ -7,9 +7,9 @@
 // goes the way the cheese does: 1 fresh wheels, 2 pressed and sliced into blocks, 3 the heat tunnel, 4 into boxes,
 // 5 a belt that runs sideways and drops the boxes into bigger ones (the other way each lap, see CROSS). On
 // the last lap the alarm goes, and the whole factory speeds up, belts and all.
-import { AROUND, STEP, TRACKS, clamp, newCanvas, randomFrom, ink, rough } from './tracks.js?v=143';
-import { easel, fan, grit, inks, layCourse, lerp, skinOf, soft } from './rodeo.js?v=143';
-import { ball, block, builder, createView, facing, skin, tube, wedge } from './world.js?v=143';
+import { AROUND, STEP, TRACKS, clamp, newCanvas, randomFrom, ink, rough } from './tracks.js?v=144';
+import { easel, fan, grit, inks, layCourse, lerp, skinOf, soft } from './rodeo.js?v=144';
+import { ball, block, builder, createView, facing, skin, tube, wedge } from './world.js?v=144';
 
 const TAU = Math.PI * 2;
 const HALF = 124, RAIL = 138, DEEP = 46; // from the middle of a belt to its edge, to the outside of its rails, and how thick it is

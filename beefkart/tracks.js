@@ -314,6 +314,12 @@ const layOut = (plan) => {
     t.pads = { ...plan.pads, middle, panels: [[tunnel.mouth, middle - gap / 2], [middle + gap / 2, tunnel.exit]] };
     t.pads.spots = Array.from({ length: Math.floor((tunnel.exit - tunnel.mouth) / 12) }, (_, k) => tunnel.mouth + 6 + k * 12).filter((at) => Math.abs(at - middle) > gap / 2).flatMap((at) => [-1, 1].map((side) => ({ at, side, ...beside(at, side * (plan.pads.from + plan.pads.to) / 2), low: true, z: sink(at) })));
   }
+  // Fences beside the road ("guards" in the plan). t.guards: each piece, and which way the road is from it
+  t.guards = (plan.guards || []).flatMap(([from, to, side]) => {
+    const spots = []; for (let k = from; k <= to; k += 4) spots.push(beside(k, side * (pathAt(k).half + 13)));
+    fence(spots.map((p) => [p.x, p.y]));
+    return spots.slice(1).map((b, n) => { const a = spots[n], long = Math.hypot(b.x - a.x, b.y - a.y), ux = (b.x - a.x) / long, uy = (b.y - a.y) / long; return { x: a.x, y: a.y, long, ux, uy, nx: uy * side, ny: -ux * side }; });
+  });
   plan.furnish(t, { place, fence, outerFence, pen, outsides, clear, road });
   for (const o of boxes) o.z = heightAt(o.x, o.y, o.z);
   if (land) { for (const o of things) o.z = heightAt(o.x, o.y); for (const f of fences) f.push(heightAt(f[0], f[1]), heightAt(f[2], f[3])); }
@@ -547,14 +553,14 @@ const FIELDS = [ // painted on the ground: ploughed soil, or rows of crops
 ];
 const YARD = { x: 1200, y: 985 }; // the barn's, right ahead as you come down to the wiggle
 const FARM = {
-  id: 'farm', times: 'farm-4', name: 'DIET MEADOWS', road: 66, unit: 1.25,
+  id: 'farm', times: 'farm-5', name: 'DIET MEADOWS', road: 66, unit: 1.25,
   rough: 0.5, // top speed off the road, compared to on it
   // Mitch's layout: a wide loop, a wiggle along the top, and islands of grass on the way home
   route: curve([
-    [2223, 1335, 82], [2262, 1163, 80], [2298, 991, 79], [2327, 818, 78], [2332, 647, 75], [2297, 487, 68], [2197, 361, 62], [2045, 277, 61], [1879, 242, 62], [1705, 260, 67],
-    [1555, 357, 65], [1480, 515, 58], [1368, 645, 52], [1198, 676, 43], [1026, 680, 42], [868, 756, 44], [699, 820, 56], [527, 766, 56], [360, 760, 77], [236, 880, 93],
-    [219, 1067, 94], [296, 1228, 75], [406, 1368, 64], [447, 1544, 58], [403, 1718, 60], [359, 1888, 75], [363, 2061, 95], [471, 2190, 92], [640, 2223, 62], [815, 2247, 59],
-    [992, 2239, 91], [1166, 2210, 168], [1335, 2159, 210], [1505, 2114, 183], [1686, 2077, 191], [1859, 2060, 168], [2004, 1968, 116], [2122, 1843, 115], [2169, 1675, 106], [2187, 1501, 86],
+    [2223, 1335, 96], [2262, 1163, 94], [2298, 991, 93], [2327, 818, 92], [2332, 647, 89], [2297, 487, 82], [2197, 361, 76], [2045, 277, 75], [1879, 242, 76], [1705, 260, 81],
+    [1555, 357, 78], [1480, 515, 74], [1368, 645, 70], [1198, 676, 68], [1026, 680, 68], [868, 756, 68], [699, 820, 70], [527, 766, 72], [360, 760, 88], [236, 880, 102],
+    [219, 1067, 102], [296, 1228, 90], [406, 1368, 80], [447, 1544, 76], [403, 1718, 80], [359, 1888, 94], [363, 2061, 112], [471, 2190, 110], [640, 2223, 88], [815, 2247, 82],
+    [992, 2239, 102], [1166, 2210, 168], [1335, 2159, 210], [1505, 2114, 183], [1686, 2077, 191], [1859, 2060, 168], [2004, 1968, 116], [2122, 1843, 115], [2169, 1675, 106], [2187, 1501, 100],
   ]),
   islands: [{ x: 1283, y: 2173, r: 100 }, { x: 1648, y: 2070, r: 78 }, { x: 1846, y: 2153, r: 52 }],
   boxRows: [0.09, 0.53], // where the two sets of item boxes are, as parts of a lap
@@ -564,12 +570,15 @@ const FARM = {
   sky: ['#2058d8', '#2868e0', '#3078e8', '#4088f0', '#5098f0', '#68a8f0', '#80b8f8', '#a0c8f8', '#c0d8f8', '#d8e8f8'],
   hills: farmHills, clouds: () => paintClouds(), earth: '#50a432',
   // The road lies a little lower than the grass on both sides. How high it is, in even steps around the lap, is measured from
-  // a picture Mitch sent: level past the start, down through the big turn to a hollow at the wiggle, slowly up the left side
-  // to the top at the bottom left corner, then down to the islands
+  // pictures Mitch sent: level past the start, down through the big turn, then slowly up through the wiggle and the left side
+  // to the top at the bottom left corner, and down to the islands
   valley: {
-    heights: [72, 78, 80, 76, 66, 56, 52, 51, 45, 30, 10, 2, 0, 8, 32, 50, 60, 66, 78, 92, 100, 82, 54, 36, 30, 32, 36, 46, 58, 67],
-    lip: 16, foot: 48, base: 50, steep: 0.1, tight: 0.004, most: 18, pull: 190, level: [{ x: 800, y: 1590, r: 125, down: 5 }, { x: 1200, y: 985, r: 200 }],
+heights: [60, 62, 60, 54, 42, 28, 14, 6, 4, 8, 14, 20, 27, 34, 40, 45, 50, 55, 63, 77, 90, 90, 68, 47, 36, 32, 34, 40, 48, 55],
+    lip: 16, foot: 48, base: 50, steep: 0.14, tight: 0.004, most: 30, pull: 190, level: [{ x: 800, y: 1590, r: 125, down: 5 }, { x: 1200, y: 985, r: 150 }],
   },
+  // Fences right beside the road, around the outside of the turns (and inside the last big one), which karts bounce off:
+  // from and to = points along the lap, side = 1 for the right of the road, -1 for the left
+  guards: [[62, 222, 1], [236, 286, -1], [294, 336, 1], [342, 372, -1], [378, 474, 1], [482, 530, -1], [538, 648, 1], [556, 612, -1], [764, 846, 1]],
   mounds: [ // the islands are little mounds, and there's a low hill under the orchard
     { x: 1283, y: 2173, long: 104, high: 30, round: true }, { x: 1648, y: 2070, long: 82, high: 24, round: true }, { x: 1846, y: 2153, long: 58, high: 16, round: true },
     { x: 1500, y: 1400, long: 330, high: 24, round: true },

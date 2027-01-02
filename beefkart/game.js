@@ -7,16 +7,16 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=143';
-import { createSound } from './sound.js?v=143';
-import { KEYPAD, deleteTime, join, newRoom, sendTime, worldGhost, worldTimes } from './online.js?v=143';
-import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, paintPads, putBack, randomFrom, turnTo } from './tracks.js?v=143';
-import { drape } from './world.js?v=143';
-import { FIREWORKS, FUSE } from './rodeo.js?v=143'; // (and it adds its track to TRACKS)
-import './cheese.js?v=143'; // (so does this one)
-import './tape.js?v=143'; // (and this one)
-import './butter.js?v=143'; // (and this one)
-const VERSION = '?v=143'; // raise them all (here, the nine lines above, sound.js, world.js, rodeo.js, cheese.js, tape.js, butter.js and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=144';
+import { createSound } from './sound.js?v=144';
+import { KEYPAD, deleteTime, join, newRoom, sendTime, worldGhost, worldTimes } from './online.js?v=144';
+import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, paintPads, putBack, randomFrom, turnTo } from './tracks.js?v=144';
+import { drape } from './world.js?v=144';
+import { FIREWORKS, FUSE } from './rodeo.js?v=144'; // (and it adds its track to TRACKS)
+import './cheese.js?v=144'; // (so does this one)
+import './tape.js?v=144'; // (and this one)
+import './butter.js?v=144'; // (and this one)
+const VERSION = '?v=144'; // raise them all (here, the nine lines above, sound.js, world.js, rodeo.js, cheese.js, tape.js, butter.js and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -1555,6 +1555,11 @@ export const mount = async (section) => {
         const d = Math.hypot(dx, dy) || 1;
         if (d >= room || s.gone) continue;
         if (s.time && tough(k)) knock(s, k); else bounce(k, dx / d, dy / d, room - d);
+      }
+      for (const w of track.guards) { // (a little thick, so nobody's fast enough to get through)
+        const dx = k.x - w.x, dy = k.y - w.y, along = dx * w.ux + dy * w.uy, out = dx * w.nx + dy * w.ny;
+        if (along < 0 || along > w.long || Math.abs(out + 6) >= r + 6) continue;
+        if (out > -6) bounce(k, w.nx, w.ny, r - out); else bounce(k, -w.nx, -w.ny, out + 12 + r);
       }
       if (!k.low) for (const [x1, y1, x2, y2] of storm.door > 0.6 || !track.shutters ? track.pens : [...track.pens, ...track.shutters]) {
         const gaps = [k.x - (x1 - r), x2 + r - k.x, k.y - (y1 - r), y2 + r - k.y], least = Math.min(...gaps);
