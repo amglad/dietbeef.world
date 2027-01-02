@@ -7,14 +7,15 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=124';
-import { createSound } from './sound.js?v=124';
-import { KEYPAD, join, newRoom } from './online.js?v=124';
-import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, paintPads, putBack, randomFrom, turnTo } from './tracks.js?v=124';
-import { drape } from './world.js?v=124';
-import { FIREWORKS, FUSE } from './rodeo.js?v=124'; // (and it adds its track to TRACKS)
-import './cheese.js?v=124'; // (so does this one)
-const VERSION = '?v=124'; // raise them all (here, the seven lines above, sound.js, world.js, rodeo.js and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=125';
+import { createSound } from './sound.js?v=125';
+import { KEYPAD, join, newRoom } from './online.js?v=125';
+import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, paintPads, putBack, randomFrom, turnTo } from './tracks.js?v=125';
+import { drape } from './world.js?v=125';
+import { FIREWORKS, FUSE } from './rodeo.js?v=125'; // (and it adds its track to TRACKS)
+import './cheese.js?v=125'; // (so does this one)
+import './tape.js?v=125'; // (and this one)
+const VERSION = '?v=125'; // raise them all (here, the eight lines above, sound.js, world.js, rodeo.js, cheese.js, tape.js and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -35,7 +36,7 @@ const CLASSES = [
   { name: '150CC', cut: 'WELL DONE', engine: 1.2, cpu: 0.99, chase: [0.95, 1.1] },
 ];
 const CPU_MIX = { sirloin: 0.01, chuck: -0.005, patty: 0.02, tbone: -0.015, brisket: 0.01, slider: -0.01, mignon: 0, dietbeef: 0.015 }; // some are a bit better than others
-const LAPS = 3;
+const LAPS = 3; // (a track can have its own number: laps)
 const COUNTS = [1, 2, 4, 8, 12, 16]; // how many races a quick race can be
 // Items. Each row is a place in the race, first to last: how likely each item is
 // there. Leaders get things to defend with, the back of the pack gets the big stuff.
@@ -78,7 +79,7 @@ const ROPED = 3;           // the same, for whoever threw the lasso that caught 
 // Off the edge in space: seconds spent falling, then being lowered back by a UFO
 const FALL_TIME = 0.8, RESCUE_TIME = 1.3;
 const POINTS = [10, 8, 6, 5, 4, 3, 2, 1]; // for each place in a grand prix race
-const CUPS = [{ name: 'HOOF CUP', art: 'cup-hoof', tracks: [0, 1, 2, 3] }, { name: 'HORN CUP', art: 'cup-horn', tracks: [5, null, null, 4] }]; // each cup's tracks, by their place in TRACKS (add new ones at the end; null = not made yet, so there's no grand prix there)
+const CUPS = [{ name: 'HOOF CUP', art: 'cup-hoof', tracks: [0, 1, 2, 3] }, { name: 'HORN CUP', art: 'cup-horn', tracks: [5, 6, null, 4] }]; // each cup's tracks, by their place in TRACKS (add new ones at the end; null = not made yet, so there's no grand prix there)
 const VENT = 3.6, VENT_ON = 1.3; // steam vents: seconds between blasts, and how long each lasts
 const BELL_TIME = 7, HERD_TIME = 3.2, SAUCE_TIME = 1.7;
 const GOLD_TIME = 5.6;      // seconds of golden hot sauce, from the first squirt
@@ -155,6 +156,7 @@ export const mount = async (section) => {
   // ---- The track ----
   const MAP = 58; // how big the little map is
   let track = null, N = 1, boxes = [], mapArt = null, onMap = null;
+  const lapCount = () => track.laps || LAPS;
   const pathAt = (k) => track.pathAt(k), offTrack = (x, y, z) => track.offTrack(x, y, z);
   const useTrack = (id) => {
     if (track?.id === id) return;
@@ -221,9 +223,9 @@ export const mount = async (section) => {
     streaks(dt);
     if (!track.drops) return;
     const first = field.reduce((a, b) => (b.at > a.at ? b : a)); // (it's all aimed at whoever's in front, player or CPU)
-    if (mode === 'race' && lapOf(first) >= LAPS) storm.open = true;
+    if (mode === 'race' && lapOf(first) >= lapCount()) storm.open = true;
     if (!storm.open) return;
-    const come = N * (LAPS - 1) - topSpeed / STEP * (track.space ? 2.9 : 2.4); // each one starts down when they're this far from it
+    const come = N * (lapCount() - 1) - topSpeed / STEP * (track.space ? 2.9 : 2.4); // each one starts down when they're this far from it
     for (const d of track.drops) {
       if (d.time < 0) {
         if (first.at < come + d.at) continue;
@@ -293,9 +295,9 @@ export const mount = async (section) => {
     if (!track.blackout) return;
     const lap = Math.max(...field.map(lapOf)), racing = mode === 'race' || mode === 'finish';
     storm.rain += ((racing ? [0.45, 1, 1.8][lap - 1] : 0.45) - storm.rain) * Math.min(1, dt * 0.8);
-    if (racing && lap === LAPS && !storm.open) { storm.open = true; strike(1); storm.next = 5; tap('powerdown'); }
+    if (racing && lap === lapCount() && !storm.open) { storm.open = true; strike(1); storm.next = 5; tap('powerdown'); }
     if (storm.open && !storm.rolling && mode === 'race') { // is anyone on the last lap nearly there?
-      const { from, x1: x, y } = track.short, there = N * (LAPS - 1) + from;
+      const { from, x1: x, y } = track.short, there = N * (lapCount() - 1) + from;
       if (field.some((k) => !k.done && k.at < there && k.at > there - HEADS_UP * topSpeed / STEP)) { storm.rolling = true; hear('shutter', { x, y }, 2800); }
     }
     if (storm.rolling) storm.door = Math.min(1, storm.door + dt / ROLL_UP);
@@ -873,8 +875,8 @@ export const mount = async (section) => {
   // Most tracks go around three times. One that goes from one end to the other has three legs instead,
   // and track.marks says where each one ends
   const mark = (laps) => (track.marks ? track.marks[laps - 1] : N * laps);
-  const lapOf = (k) => (track.marks ? 1 + (k.at >= mark(1)) + (k.at >= mark(2)) : clamp(Math.floor(k.at / N) + 1, 1, LAPS));
-  const whichLap = () => `${track.marks ? 'LEG' : 'LAP'} ${lapOf(you)}/${LAPS}`;
+  const lapOf = (k) => (track.marks ? 1 + (k.at >= mark(1)) + (k.at >= mark(2)) : clamp(Math.floor(k.at / N) + 1, 1, lapCount()));
+  const whichLap = () => `${track.marks ? 'LEG' : 'LAP'} ${lapOf(you)}/${lapCount()}`;
   const say = (text, color = '#f8d838', size = 2) => { news = { text, color, size, age: 0 }; }; // big words, for a moment
   // Around the islands of grass in a road, for a kart heading for this point and this far right of
   // the middle: on the side it's already on, once it's close
@@ -1163,11 +1165,11 @@ export const mount = async (section) => {
       for (const o of field) if (o !== k && ringOf(o) > 0 && ringOf(o) < 10 && Math.hypot(o.x - k.x, o.y - k.y) < 50 && level2(o, k) && k.up < 12 && circling(o).some((c) => Math.hypot(c.x - k.x, c.y - k.y) < 8 * k.size) && !phasing(o, k) && spinOut(k, null, 'pattyhit', o)) {
         if (o.far) { o.ring--; shout('spent', karts.indexOf(k), karts.indexOf(o)); } else spend(o);
       }
-      if (k.roll > 0 && (k.roll -= dt) <= 0) { hold(k, deal(k)); k.wait = (0.6 + Math.random() * 2.5) / level.engine; }
+      if (k.roll > 0 && (k.roll -= dt) <= 0) { hold(k, deal(k)); k.wait = (0.6 + Math.random() * 2.5) / level.engine * (track.frenzy ? 0.5 : 1); }
       for (const b of boxes) if (b.gone <= 0 && Math.hypot(b.x - k.x, b.y - k.y) < 9 + 7 * k.size && level2(b, k)) {
         crack(b, k);
         shout('box', karts.indexOf(k), boxes.indexOf(b));
-        if (!k.item && k.roll <= 0 && k.herd <= 0 && !k.done) k.roll = rules().items === 1 ? 0.8 : 1.2; // one item at a time
+        if (!k.item && k.roll <= 0 && k.herd <= 0 && !k.done) k.roll = rules().items === 1 || track.frenzy ? 0.8 : 1.2; // one item at a time
       }
     }
     for (const b of boxes) b.gone -= dt;
@@ -1233,7 +1235,7 @@ export const mount = async (section) => {
       const dx = o.x - k.x, dy = o.y - k.y, front = dx * cos + dy * sin;
       return o !== k && front > from && front < to && Math.abs(dy * cos - dx * sin) < wide;
     });
-    const straight = [4, 12, 20, 28].every((j) => Math.abs(lineAt(k, j).bend) < 0.003), bored = k.wait < -9;
+    const straight = [4, 12, 20, 28].every((j) => Math.abs(lineAt(k, j).bend) < 0.003), bored = k.wait < (track.frenzy ? -3.5 : -9);
     const ready = { milk: near(-150, -15, 30), gas: near(-190, -25, 40), clang: near(-55, 45, 45), patty: near(25, 260, 9), sauce: straight && place > 0, lasso: place > 0 && (order[place - 1].at - k.at) * STEP < 700, bull: place > 0 && (order[place - 1].at - k.at) * STEP < 1500, drone: place > 0, bell: true, herd: true }[kind];
     if (ready || bored) { useItem(k); if (k.item) k.wait = kind === 'patty' ? 0.7 : k.golden ? 0.8 : SAUCE_TIME; } // (a moment before the next, if there are more)
   };
@@ -2127,7 +2129,7 @@ export const mount = async (section) => {
   let stageTime = -3;
   const act = (dt) => {
     stageTime = mode === 'ready' ? clock - 3 : mode === 'race' || mode === 'finish' ? raceTime : stageTime + dt;
-    track.stage.step(dt, { time: stageTime, mode, field, you, tough, spinOut, hear, bounce, bits, say, lapOf, calm, top: topSpeed });
+    track.stage.step(dt, { time: stageTime, mode, field, you, tough, spinOut, hear, bounce, bits, say, lapOf, calm, top: topSpeed, pulse: mode === 'paused' ? null : sound.pulse() });
     if (front() && track.marks && you.at > track.marks[2] + 10) { const { angle } = camera; lineUp(); camera.angle = angle; } // (behind the menus: from the top again)
   };
 
@@ -2160,7 +2162,7 @@ export const mount = async (section) => {
     if (mode === 'race' || mode === 'finish') {
       raceTime += dt;
       if (mode === 'race' && field.length < 2) film();
-      for (const k of field) if (!k.done && !k.far && k.at >= mark(LAPS)) k.done = crossed(k, LAPS);
+      for (const k of field) if (!k.done && !k.far && k.at >= mark(lapCount())) k.done = crossed(k, lapCount());
       if (online) {
         tell(); quitting -= dt;
         if (mode === 'finish' && overOnline() && clock > (movedOn(online.round) ? 6 : 15)) return afterRace(); // (so the host isn't left waiting for someone who's wandered off)
@@ -2168,8 +2170,8 @@ export const mount = async (section) => {
       rank();
       if (mode === 'race') {
         const lap = lapOf(you);
-        if (lap > you.lap || (you.done && you.laps.length < LAPS)) you.laps.push(you.done || crossed(you, you.lap));
-        if (lap > you.lap) { you.lap = lap; if (lap === LAPS) { say(track.marks ? 'FINAL LEG!' : 'FINAL LAP!'); if (track.finale) sound.music(track.finale, { delay: 0.1, fade: 0.2 }); else { tap('final'); sound.music(track.id, { again: true, delay: 1.4, fade: 0.12, from: 'loop', speed: 1.12, shift: 1 }); } } else { say(track.marks ? 'CHECKPOINT!' : `LAP ${lap}`); tap('lap'); } }
+        if (lap > you.lap || (you.done && you.laps.length < lapCount())) you.laps.push(you.done || crossed(you, you.lap));
+        if (lap > you.lap) { you.lap = lap; if (lap === lapCount()) { say(track.marks ? 'FINAL LEG!' : 'FINAL LAP!'); if (track.finale) sound.music(track.finale, { delay: 0.1, fade: 0.2 }); else { tap('final'); sound.music(track.id, { again: true, delay: 1.4, fade: 0.12, from: 'loop', speed: 1.12, shift: 1 }); } } else { say(track.marks ? 'CHECKPOINT!' : `LAP ${lap}`); tap('lap'); } }
         const p = lineAt(you, 0), forward = you.vx * Math.cos(p.angle) + you.vy * Math.sin(p.angle);
         const straying = wrongWay > 0.8;
         wrongWay = forward < -40 && Math.cos(you.angle - p.angle) < 0 ? wrongWay + dt : 0;
@@ -3034,7 +3036,7 @@ export const mount = async (section) => {
     const { row, place, ghost: rival } = record, high = tall(), middle = W / 2, best = place === 0, color = best ? '#f8d838' : '#f8f8f8';
     write(best ? 'NEW RECORD!' : place > 0 ? `${PLACES[place]} BEST` : 'FINISH!', middle, high ? 26 : 7, { size: 2, color });
     write(timeText(row.time), middle, high ? 54 : 29, { size: 3, color });
-    write(row.laps.map((t) => timeText(t)).join('  '), middle, high ? 90 : 59, { color: '#d0d8e8' });
+    write(row.laps.length > 3 ? row.laps.map(lapText).join(' ') : row.laps.map((t) => timeText(t)).join('  '), middle, high ? 90 : 59, { color: '#d0d8e8' });
     const wide = Math.min(W - 16, 200), left = Math.round((W - wide) / 2), top = high ? 128 : 88, step = high ? 25 : Math.min(19, Math.floor((H - top - 33) / 5));
     if (rival) { const by = rival.time - row.time; write(by > 0 ? `YOU BEAT THE GHOST BY ${by.toFixed(2)}` : by < 0 ? `THE GHOST WON BY ${(-by).toFixed(2)}` : 'A TIE WITH THE GHOST!', middle, top - 14, { color: by > 0 ? '#70d048' : '#f8f8f8' }); }
     else write('BEST TIMES', middle, top - 14, { color: '#f8d838' });
@@ -3365,11 +3367,11 @@ export const mount = async (section) => {
       right(String(n + 1), x + 15, y + Math.floor(h / 2) - 5, on ? PLAIN : MEDALS[n] || '#f8f8f8');
       if (!r) continue;
       const laps = r.laps.map(lapText), total = lettering(timeText(r.time), color, 1, 1);
-      const splits = (from, gap, y) => laps.forEach((lap, k) => { // lap | lap | lap
+      const splits = (from, gap, y) => (laps.length > 3 ? text(`BEST LAP ${lapText(Math.min(...r.laps))}`, from + (high ? 0 : 87 + gap * 2 - 84), y, dim) : laps.forEach((lap, k) => { // lap | lap | lap
         const at = from + k * (29 + gap);
         text(lap, at, y, dim);
         if (k) { pen.globalAlpha = 0.85; pen.fillStyle = dim; pen.fillRect(Math.round(at - gap / 2) + 1, y + 1, 1, 9); pen.globalAlpha = 1; }
-      });
+      }));
       drawKartIn(r.cow, r.kart, x + 27, y + h / 2 - 1, 0.25);
       if (high) { // two lines: the time over its laps, and the cow over its kart
         const roomy = w >= 214, names = x + w - (roomy ? 70 : 58), apart = h > 24 ? 11 : 9, top = y + Math.round((h - 1 - apart - 9) / 2), kart = nameOf(KARTS, r.kart);
@@ -3420,7 +3422,7 @@ export const mount = async (section) => {
     pen.drawImage(previews, 0, picks.track * PH, PW, PH, x, y, PW, PH);
     write(name, x + PW / 2, y + PH + 9, { color: '#f8d838' });
     const trial = type() === 'trial', c = CLASSES[trial ? 2 : picks.level];
-    write(trial ? `${c.name} - ${LAPS} ${TRACKS[picks.track].course ? 'LEGS' : 'LAPS'}` : c.name, x + PW / 2, y + PH + 21);
+    write(trial ? `${c.name} - ${TRACKS[picks.track].laps || LAPS} ${TRACKS[picks.track].id === 'rodeo' ? 'LEGS' : 'LAPS'}` : c.name, x + PW / 2, y + PH + 21);
     // You, and the ghost if there is one
     const mid = high ? middle : middle + 6 + PW / 2, foot = high ? Math.round((y + PH + 36 + room) / 2) + 24 : y + PH - 2, me = RACERS[picks.cow], mine = KARTS[picks.kart];
     drawShadow(mid - (ghost ? 34 : 0), foot - 2, 24 * me.size);

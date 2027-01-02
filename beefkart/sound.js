@@ -1,7 +1,7 @@
 // ==== BEEFKART's sound: every instrument, effect and moo is made here, with no recordings ====
 // Works like a 16-bit console: short waves made up front, played back at different speeds,
 // through one shared echo. The songs themselves are in songs.js.
-import { SONGS, compile } from './songs.js?v=124'; // (raise this along with the others: see the top of game.js)
+import { SONGS, compile, listen } from './songs.js?v=125'; // (raise this along with the others: see the top of game.js)
 
 const RATE = 32000, TAU = Math.PI * 2, LOW = 0.0001;
 const hz = (note) => 440 * 2 ** ((note - 69) / 12);
@@ -322,6 +322,7 @@ const EFFECTS = {
   slicehit: (p) => { p.drum(0, 'z', 1.2); p.note(0, 'bell', 79, 0.25, 0.3); p.tone(0.04, { f: 700, to: 170, time: 0.4, vol: 0.24, wave: 'triangle', wave2: 14 }); },
   weighed: (p) => { p.note(0, 'bell', 84, 0.25, 0.5); p.note(0.09, 'bell', 91, 0.35, 0.5); },
   heavy: (p) => { p.note(0, 'pulse', 55, 0.16, 0.5); p.note(0.2, 'pulse', 50, 0.3, 0.5); },
+  wind: (p) => { p.drum(0, 'w', 0.9); p.drum(0.05, 'k', 0.6); for (let n = 0; n < 9; n++) p.tone(0.1 + n * 0.075, { f: 420 * 1.14 ** n, to: 560 * 1.15 ** n, time: 0.07, vol: 0.12, wave: 'triangle', low: 3600, a: 0.012 }); }, // a button going down, and tape winding up to speed
   alarm: (p) => { for (let n = 0; n < 3; n++) { p.tone(n * 0.52, { f: 520, to: 780, time: 0.26, vol: 0.2, low: 2200, a: 0.03 }); p.tone(n * 0.52 + 0.26, { f: 780, to: 520, time: 0.24, vol: 0.2, low: 2200, a: 0.02 }); } },
   firework: (p) => { p.drum(0, 'm', 0.5); p.drum(0.07, 'k', 0.35); }, // a soft thud, from far away
   lights: (p) => { p.drum(0, 'k', 1); p.drum(0, 'm', 0.8); p.drum(0.3, 'k', 0.8); }, // the floodlights slam on
@@ -342,7 +343,7 @@ const EFFECTS = {
 };
 const LEVELS = { // evens them out: how loud each one should be in the game
   stomp: 0.6, stomphit: 0.95, cuphit: 2, boothit: 1.4, boot: 1, chute: 0.9, firework: 0.5, lights: 0.9,
-  press: 0.75, thud: 1.4, cheesehit: 2.1, presshit: 1, slice: 0.9, slicehit: 1.2, weighed: 0.9, heavy: 2, alarm: 0.8,
+  press: 0.75, thud: 1.4, cheesehit: 2.1, presshit: 1, slice: 0.9, slicehit: 1.2, weighed: 0.9, heavy: 2, alarm: 0.8, wind: 0.8,
   gas: 1.5, stink: 1.3, clang: 1.3, clanghit: 0.9, clanged: 1,
   honk: 1.1, carhit: 0.9, pad: 2.1, bog: 1.3, swap: 1.9,
   bull: 0.65, bullhit: 0.8, drone: 1.9, aim: 2.9, locked: 2.2, cleaver: 1.1, cleaverhit: 1.1,
@@ -616,6 +617,13 @@ export const createSound = (settings, given) => {
       music.gain.setTargetAtTime(settings.music ? (muffled ? 0.34 : 0.62) : 0, now, 0.06);
       effects.gain.setTargetAtTime(settings.effects ? 0.9 : 0, now, 0.03);
       duck.frequency.setTargetAtTime(muffled ? 750 : 18000, now, 0.08);
+    },
+    // What's being heard right now, for meters and lights that move along with it (see "listen" in songs.js). Null without sound
+    pulse() {
+      const s = special || song;
+      if (!s || ctx?.state !== 'running') return null;
+      const sixteenth = 15 / (SONGS[s.name].bpm * s.speed), step = s.step - (s.next - ctx.currentTime) / sixteenth;
+      return { song: s.name, ...listen(s.score, step < 0 ? step + s.score.steps.length : step, s.shift) };
     },
     music: playSong, place, effect, moo, hold, readyUp, readyMenus,
     tune(name) { key = SONGS[name].key || 0; }, // the key for effects before a song has begun

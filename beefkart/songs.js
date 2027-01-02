@@ -262,6 +262,37 @@ export const SONGS = {
       sing: '-/16 | -/8 G5/4 A5/4 | -/16 | -/8 F5/4 G5/4 | -/16 | -/8 Eb5/4 F5/4 | G5/16 | D#5/12 -/4' },
   },
 
+  // Beef Tape: a tight little studio band playing way too fast, recorded straight to cassette. A call and answer between a
+  // worn-out synth and a cut-up voice; the chorus jumps between keys three half steps apart, and then it all goes up one
+  tape: {
+    bpm: 148, swing: 0.55, key: 2, tape: true, gain: 1.2, order: ['I', 'A', 'A2', 'B', 'C', 'D', 'A2', 'B2'], loop: 1,
+    parts: {
+      lead: { on: 'vhs', vol: 0.5, echo: 0.28 }, brass: { on: 'brass', vol: 0.4, pan: -0.25, echo: 0.15 }, low: { on: 'reed', vol: 0.28, pan: 0.3, play: 'harmony' }, chop: { on: 'chop', vol: 0.4, pan: 0.3, echo: 0.4 }, sing: { on: 'strings', vol: 0.32, pan: 0.2, echo: 0.3 },
+      robot: { on: 'pulse', vol: 0.4, pan: -0.2, echo: 0.4 }, clav: { on: 'clav', vol: 0.42, pan: -0.4, play: 'chord', voices: 3 }, keys: { on: 'epiano', vol: 0.44, pan: 0.35, play: 'chord', voices: 4 }, pad: { on: 'haze', vol: 0.26, play: 'chord', voices: 3 },
+      bass: { on: 'slap', vol: 0.53, play: 'bass' }, drums: { vol: 0.52, play: 'drums' }, perc: { vol: 0.34, pan: 0.25, play: 'drums', echo: 0.2 },
+    },
+    patterns: { clav: '..x..x....x..x..', keys: 'x-----..x---....', bass: 'R..R..8...5.R.l.', drums: { k: 'x..x....x.x.....', g: '....x.......x...', h: 'x.x.x.x.x.x.x.xo' }, perc: { y: '..o...x...o..x..', z: '.......o......x.' } },
+    I: { louder: 1.5, chords: 'Dm9 | Dm9 | Dm9 | A7#9', clav: '................|..x..x....x..x..|..x..x....x..x..|..x..x....x..x..', keys: null, bass: '............5.7.|R..R..8...5.R.l.|R..R..8...5.R.l.|R..R..8...5.R.l.', drums: { k: '................|x..x....x.x.....|x..x....x.x.....|x..x....x.x.....', g: '................|....x.......x...|....x.......x...|....x.......x.xx' }, perc: { w: 'x...x...x...x...|................|................|................', y: '................|..o...x...o..x..' } }, // one, two, three, four
+    A: { louder: 1.25, chords: 'Dm9 | Dm9 | Bbmaj7 | C6 | Dm9 | Dm9 | Ebmaj7 | A7#9',
+      lead: 'D5/3 F5/3 A5/2 G5/2 F5/2 D5/4 | -/16 | D5/3 F5/3 A5/2 C6/2 A5/2 F5/4 | -/4 G5/2 A5/2 E5/8 | D5/3 F5/3 A5/2 G5/2 F5/2 D5/4 | -/16 | Bb5/6 G5/2 Eb5/8 | C#5/3 E5/3 G5/2 Bb5/2 A5/2 -/4',
+      chop: '-/16 | -/4 C5/2 D5/2 F5/4 E5/2 C5/2 | -/16 | -/16 | -/16 | -/4 C5/2 D5/2 F5/3 A5/5 | -/16 | -/16' },
+    A2: { louder: 1.15, chords: 'Dm9 | Dm9 | Bbmaj7 | C6 | Dm9 | Dm9 | Ebmaj7 | A7#9', low: 'brass', pad: 'x---------------',
+      brass: 'D5/3 F5/3 A5/2 G5/2 F5/2 D5/4 | -/4 C5/2 D5/2 F5/4 E5/2 C5/2 | D5/3 F5/3 A5/2 C6/2 A5/2 F5/4 | -/4 G5/2 A5/2 E5/8 | D5/3 F5/3 A5/2 G5/2 F5/2 D5/4 | -/4 F5/2 G5/2 A5/4 C6/4 | Bb5/6 G5/2 Eb5/8 | C#5/3 E5/3 G5/2 Bb5/2 A5/2 -/4',
+      lead: '-/16 | -/16 | -/16 | -/8 C6/3 B5/3 G5/2 | -/16 | -/16 | -/8 D6/3 Bb5/3 G5/2 | -/12 E6/2 C#6/2' },
+    B: { louder: 1.1, chords: 'Fmaj7 | Abmaj7 | Bbm9 | Dbmaj7 | Fmaj7 | Abmaj7 | Gm7 | A7', pad: 'x---------------', clav: null, keys: 'x--.x--.x---x---', bass: 'R...R.8.5...R.l.', drums: { k: 'x...x...x...x...', g: '....x.......x...', h: '..x...x...x...x.', x: 'x...............|................|................|................' },
+      lead: 'A5/6 C6/2 E6/8 | Eb6/6 C6/2 G5/8 | F5/6 Ab5/2 C6/8 | C6/4 Ab5/4 F5/8 | A5/6 C6/2 E6/8 | G6/6 Eb6/2 C6/8 | D6/4 Bb5/4 F5/4 G5/4 | C#6/4 E6/4 A5/4 -/4',
+      sing: 'C5/16 | -/8 C5/4 Eb5/4 | Db5/16 | -/8 F5/4 Ab5/4 | C5/16 | -/8 Eb5/4 G5/4 | F5/16 | E5/12 -/4' },
+    C: { louder: 1.75, chords: 'Dm7 | Dm7 | Ebmaj7 | Ebmaj7 | Dm7 | Dm7 | Bbmaj7 | A7#9', clav: null, keys: null, bass: 'R.R...8.R..5..7.|R.R...8.........', drums: { k: 'x.....x.x.......', g: '....x.......x...', h: 'x.x.x.x.x.x.x.x.' }, perc: { y: 'x..x..x..x..x.x.', z: '..x....x..x....x', b: '................|............x.x.' }, // everyone stops but the rhythm section, and the machines trade lines
+      robot: 'D5/1 D5/1 -/2 F5/2 -/2 G5/2 -/2 A5/2 -/2 | -/16 | D5/1 D5/1 -/2 G5/2 -/2 Bb5/2 -/2 D6/2 -/2 | -/16 | D5/1 D5/1 -/2 F5/2 -/2 G5/2 -/2 C6/2 -/2 | -/16 | D5/1 D5/1 -/2 F5/2 -/2 A5/2 -/2 D6/2 -/2 | E6/2 C#6/2 Bb5/2 G5/2 E5/2 C#5/2 -/4',
+      chop: '-/16 | -/2 C6/2 A5/2 G5/2 F5/4 D5/4 | -/16 | -/2 D6/2 Bb5/2 G5/2 F5/4 Eb5/4 | -/16 | -/2 C6/2 A5/2 G5/2 F5/4 A5/4 | -/16 | -/16' },
+    D: { louder: 1.1, chords: 'Em9 | Em9 | Cmaj7 | D6 | Gmaj7 | Bbmaj7 | Am9 | A7b9', pad: 'x---------------', // up a step, and somewhere new
+      lead: 'B5/3 G5/3 F#5/2 E5/8 | D5/2 E5/2 G5/4 F#5/4 D5/4 | E5/3 G5/3 B5/2 D6/8 | B5/4 A5/4 F#5/8 | B5/6 D6/2 F#6/8 | F6/6 D6/2 A5/8 | C6/4 B5/4 G5/4 E5/4 | Bb5/4 G5/4 E5/4 C#5/4',
+      brass: '-/16 | -/12 B4/2 B4/2 | -/16 | -/12 D5/2 D5/2 | -/8 D5/4 B4/4 | -/8 D5/4 F5/4 | -/16 | -/12 E5/2 G5/2' },
+    B2: { chords: 'Fmaj7 | Abmaj7 | Bbm9 | Dbmaj7 | Fmaj7 | Abmaj7 | Ebmaj7 | A7', low: 'lead', pad: 'x---------------', clav: null, keys: 'x--.x--.x---x---', bass: 'R.R.8.R.5.R.R.l.', drums: { k: 'x...x...x...x...', g: '....x.......x...', h: 'x.x.x.x.x.x.x.x.', x: 'x...............|................|................|................' },
+      lead: 'A5/6 C6/2 E6/8 | Eb6/6 C6/2 G5/8 | F5/6 Ab5/2 C6/8 | C6/4 Ab5/4 F5/8 | A5/6 C6/2 E6/8 | G6/6 Eb6/2 C6/8 | Bb5/4 D6/4 G6/8 | E6/4 C#6/4 A5/4 -/4',
+      brass: '-/16 | -/8 C5/2 C5/2 Eb5/4 | -/16 | -/8 F5/2 F5/2 Ab5/4 | -/16 | -/8 Eb5/2 Eb5/2 G5/4 | -/16 | -/12 A4/2 A4/2' },
+  },
+
   // Finishing well. First place gets all of it, second and third a smaller band
   win: {
     bpm: 117, shuffle: 0.58, gain: 1.25, order: ['I', 'A'], loop: 1,
@@ -379,4 +410,26 @@ export const compile = (song) => {
     at += count * 16;
   }
   return { notes: notes.sort((a, b) => a.at - b.at), steps: at, loop: starts[song.loop || 0] };
+};
+
+// ---- Watching them ----
+// What a song sounds like at this moment (in sixteenths from its start), for anything that moves along with it:
+// parts = how loud each channel is (0 to 1), bands = the same from low to high, held = the notes being played
+export const channelOf = (n) => (n.drum ? { k: 'k', m: 'k', g: 'g', s: 'g', c: 'g', h: 'h', o: 'h', t: 'h', x: 'h' }[n.drum] || 'perc' : n.part);
+const DRUM_BANDS = { k: [0, 1, 1, 0.5], g: [4, 0.5, 0.9, 0.9, 0.7, 0.5], h: [13, 0.5, 0.8, 0.7], perc: [6, 0.5, 0.7, 0.4] }; // the first band each one is in, then how much it's in each
+export const listen = (score, step, shift = 0) => {
+  const { notes } = score, parts = {}, bands = new Array(16).fill(0), held = [];
+  let low = 0, high = notes.length;
+  while (low < high) { const mid = (low + high) >> 1; if (notes[mid].at < step - 32) low = mid + 1; else high = mid; }
+  for (let k = low; k < notes.length && notes[k].at <= step; k++) {
+    const n = notes[k], age = step - n.at, id = channelOf(n), now = Math.min(1, n.loud ** 0.5) * (n.drum ? Math.exp(-age * 0.55) : age < n.long ? 0.62 + 0.38 * Math.exp(-age * 0.5) : 0.62 * Math.exp((n.long - age) * 0.9));
+    if (now < 0.03) continue;
+    parts[id] = Math.max(parts[id] || 0, now);
+    if (n.drum) { const [from, ...much] = DRUM_BANDS[id]; much.forEach((v, j) => { bands[from + j] = Math.max(bands[from + j], v * now); }); continue; }
+    if (age < n.long * 0.92) held.push({ part: n.part, note: n.note + shift });
+    const at = (n.note - 32) / 4.2;
+    for (const [up, v] of [[0, 1], [2.9, 0.55], [4.5, 0.35]]) for (const j of [Math.floor(at + up), Math.floor(at + up) + 1]) if (j >= 0 && j < 16) bands[j] = Math.max(bands[j], v * now * (1 - Math.abs(at + up - j) * 0.5));
+  }
+  const all = Object.values(parts);
+  return { step, parts, bands, held, loud: Math.min(1, all.reduce((a, v) => a + v, 0) * 0.17 + (parts.k || 0) * 0.25) };
 };
