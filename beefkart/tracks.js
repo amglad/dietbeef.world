@@ -165,21 +165,22 @@ const layOut = (plan) => {
   const isLow = (x, y, was = false) => { const k = lowAt(x, y); return k > tunnel?.down && k < tunnel.up && Math.abs(across(k, x, y)) < tunnel.wall + 6 && (!roofed(k) || was); };
   const depthAt = (x, y) => { const k = lowAt(x, y); if (k < 0) return 0; const p = path[k]; return sink(k + ((x - p.x) * Math.cos(p.angle) + (y - p.y) * Math.sin(p.angle)) / STEP); };
   // A road that lies lower than the land around it ("valley" in the plan): it follows "heights" (even steps around the
-  // lap), a bit higher on the outside of turns (at most "steep"), and the grass rises by "lip" within "foot" of its edges.
+  // lap), leaning into turns around its middle (at most "steep"), and the grass rises by "lip" within "foot" of its edges.
   // From there the land is stretched smoothly from one part of the road to the next, and out to "base" at the painting's
   // edge. level: round spots that stay flat (a pond, a yard). high has the mounds in it already
   const lowRoad = (n, high) => {
     const { heights, lip, foot, base, steep, tight, most, level } = plan.valley, M = n + 1, K = heights.length, far = new Float32Array(M * M).fill(1e9), set = new Uint8Array(M * M), z = new Float32Array(M * M).fill(base);
     const ease = (u) => u * u * (3 - 2 * u), around = (reach, get) => { let sum = 0; for (let j = -reach; j <= reach; j++) sum += get(j); return sum / (reach * 2 + 1); };
-    const rough = path.map((p, k) => { const t = k / N * K, i = Math.floor(t), u = ease(t - i); return heights[i] * (1 - u) + heights[(i + 1) % K] * u; });
-    path.forEach((p, k) => { p.rise = around(18, (j) => rough[(k + j + N) % N]); });
+    const rough = path.map((p, k) => { const t = k / N * K, i = Math.floor(t), u = t - i; return heights[i] * (1 - u) + heights[(i + 1) % K] * u; });
+    path.forEach((p, k) => { p.rise = around(30, (j) => rough[(k + j + N) % N]); }); // (an even slope from one height to the next, with no steps in it)
+    const bends = path.map((p, k) => around(14, (j) => pathAt(k + j).bend)), lean = path.map((p, k) => around(20, (j) => { const b = bends[(k + j + N) % N]; return clamp(b / tight, -1, 1) * steep; })); // (plus = a turn to the right)
     path.forEach((p, k) => {
-      const bend = around(14, (j) => pathAt(k + j).bend), slope = Math.min(clamp(Math.abs(bend) / tight, 0, 1) * steep, most / p.half / 2), reach = p.half + foot;
+      const cap = most / p.half / 2, slope = clamp(lean[k], -cap, cap), reach = p.half + foot;
       for (let j = Math.max(0, Math.ceil((p.y - reach) / SQUARE)); j <= Math.min(n, (p.y + reach) / SQUARE); j++) for (let i = Math.max(0, Math.ceil((p.x - reach) / SQUARE)); i <= Math.min(n, (p.x + reach) / SQUARE); i++) {
         const dx = i * SQUARE - p.x, dy = j * SQUARE - p.y, d = Math.hypot(dx, dy), at = j * M + i;
         if (d > reach || d >= far[at]) continue;
-        const out = (dy * Math.cos(p.angle) - dx * Math.sin(p.angle)) * -Math.sign(bend);
-        far[at] = d; set[at] = 1; z[at] = p.rise + slope * clamp(out + p.half, 0, p.half * 2) + lip * ease(clamp((d - p.half) / foot, 0, 1));
+        const side = dy * Math.cos(p.angle) - dx * Math.sin(p.angle);
+        far[at] = d; set[at] = 1; z[at] = p.rise - slope * clamp(side, -p.half, p.half) + lip * ease(clamp((d - p.half) / foot, 0, 1));
       }
     });
     for (let k = 0; k < M; k++) for (const at of [k, n * M + k, k * M, k * M + n]) set[at] = 1;
@@ -573,15 +574,15 @@ const FARM = {
   // pictures Mitch sent: level past the start, down through the big turn, then slowly up through the wiggle and the left side
   // to the top at the bottom left corner, and down to the islands
   valley: {
-heights: [60, 62, 60, 54, 42, 28, 14, 6, 4, 8, 14, 20, 27, 34, 40, 45, 50, 55, 63, 77, 90, 90, 68, 47, 36, 32, 34, 40, 48, 55],
-    lip: 16, foot: 48, base: 50, steep: 0.14, tight: 0.004, most: 30, pull: 190, level: [{ x: 800, y: 1590, r: 125, down: 5 }, { x: 1200, y: 985, r: 150 }],
+heights: [58, 59, 58, 52, 42, 30, 18, 12, 10, 13, 18, 24, 29, 35, 41, 45, 49, 53, 60, 72, 83, 83, 64, 46, 37, 34, 35, 41, 47, 53],
+    lip: 14, foot: 48, base: 50, steep: 0.12, tight: 0.0045, most: 25, pull: 190, level: [{ x: 800, y: 1590, r: 125, down: 5 }, { x: 1200, y: 985, r: 150 }],
   },
   // Fences right beside the road, around the outside of the turns (and inside the last big one), which karts bounce off:
   // from and to = points along the lap, side = 1 for the right of the road, -1 for the left
   guards: [[62, 222, 1], [236, 286, -1], [294, 336, 1], [342, 372, -1], [378, 474, 1], [482, 530, -1], [538, 648, 1], [556, 612, -1], [764, 846, 1]],
   mounds: [ // the islands are little mounds, and there's a low hill under the orchard
-    { x: 1283, y: 2173, long: 104, high: 30, round: true }, { x: 1648, y: 2070, long: 82, high: 24, round: true }, { x: 1846, y: 2153, long: 58, high: 16, round: true },
-    { x: 1500, y: 1400, long: 330, high: 24, round: true },
+    { x: 1283, y: 2173, long: 104, high: 26, round: true }, { x: 1648, y: 2070, long: 82, high: 21, round: true }, { x: 1846, y: 2153, long: 58, high: 14, round: true },
+    { x: 1500, y: 1400, long: 330, high: 20, round: true },
   ],
   furnish(t, { place, outerFence, pen, clear }) {
     const { path, N, size, solids, offTrack, pastEdge, islands } = t, random = randomFrom(12);

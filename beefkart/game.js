@@ -7,16 +7,16 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=144';
-import { createSound } from './sound.js?v=144';
-import { KEYPAD, deleteTime, join, newRoom, sendTime, worldGhost, worldTimes } from './online.js?v=144';
-import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, paintPads, putBack, randomFrom, turnTo } from './tracks.js?v=144';
-import { drape } from './world.js?v=144';
-import { FIREWORKS, FUSE } from './rodeo.js?v=144'; // (and it adds its track to TRACKS)
-import './cheese.js?v=144'; // (so does this one)
-import './tape.js?v=144'; // (and this one)
-import './butter.js?v=144'; // (and this one)
-const VERSION = '?v=144'; // raise them all (here, the nine lines above, sound.js, world.js, rodeo.js, cheese.js, tape.js, butter.js and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=145';
+import { createSound } from './sound.js?v=145';
+import { KEYPAD, deleteTime, join, newRoom, sendTime, worldGhost, worldTimes } from './online.js?v=145';
+import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, paintPads, putBack, randomFrom, turnTo } from './tracks.js?v=145';
+import { drape } from './world.js?v=145';
+import { FIREWORKS, FUSE } from './rodeo.js?v=145'; // (and it adds its track to TRACKS)
+import './cheese.js?v=145'; // (so does this one)
+import './tape.js?v=145'; // (and this one)
+import './butter.js?v=145'; // (and this one)
+const VERSION = '?v=145'; // raise them all (here, the nine lines above, sound.js, world.js, rodeo.js, cheese.js, tape.js, butter.js and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
