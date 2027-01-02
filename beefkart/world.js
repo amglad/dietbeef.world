@@ -5,7 +5,7 @@
 // matter what order things are drawn in, and a floor or a wall can never show what's behind it.
 //
 // The karts and items are still flat pictures. "hide" says which part of one is behind something.
-import { LENS, SQUARE, clamp } from './tracks.js?v=148';
+import { LENS, SQUARE, clamp } from './tracks.js?v=149';
 
 const NEAR = 3;      // nothing closer to the camera than this is drawn
 const CELL = 640;    // the world is cut into squares this size, and only those in sight are drawn
@@ -293,10 +293,12 @@ export const createView = () => {
       const i = LENS / far, x = w / 2 + side * i, y = cy + (cam.z - o.z) * i, wide = o.shadow * i, tall = Math.max(1, wide * 0.3), most = 1 / Math.max(1, far - o.shadow - 9);
       for (let b = Math.max(0, Math.ceil(y - tall)); b <= Math.min(h - 1, y + tall); b++) { const half = wide * Math.sqrt(1 - ((b - y) / tall) ** 2); for (let a = Math.max(0, Math.round(x - half)), k = b * w + a; a < Math.min(w, x + half); a++, k++) if (near[k] && near[k] < most) { const c = out[k]; out[k] = (255 << 24 | (c >>> 16 & 255) * 0.66 << 16 | (c >>> 8 & 255) * 0.62 << 8 | (c & 255) * 0.66) >>> 0; } }
     }
+    let flats = 2; // (flat things have a number each, and no lines within them: seen from low down, they'd be nothing but lines)
     for (const { o, far, side } of close) { // (see-through only when it's between you and your kart)
       const from = { ...cam, x: cam.x - o.x, y: cam.y - o.y, z: cam.z - o.z - (o.lift || 0) }, thin = !dive && far - Math.min(o.reach, 40) < 66 && Math.abs(side) - o.reach < Math.max(far, 20) * 0.45;
       for (const kind of o.body.kinds) kind.thin = thin;
-      for (const { data, which } of o.body.cells) for (let k = 0, n = 0; k < data.length; k += FACE, n++) face(data, k, o.body.kinds[which[n]], cos, sin, from, 1);
+      for (const { data, which } of o.body.cells) for (let k = 0, n = 0; k < data.length; k += FACE, n++) face(data, k, o.body.kinds[which[n]], cos, sin, from, o.flat ? flats : 1);
+      if (o.flat) flats = flats < 255 ? flats + 1 : 2;
     }
     // Shapes that move
     const spot = new Float32Array(FACE);
@@ -313,8 +315,8 @@ export const createView = () => {
     // A dark line around the moving ones, wherever something much farther starts
     if (models.length || close.length) for (let y = 1, k = w + 1; y < h - 1; y++, k += 2) for (let x = 1; x < w - 1; x++, k++) {
       if (!solidAt[k]) continue;
-      const less = near[k] * 0.93;
-      if (near[k - 1] < less || near[k + 1] < less || near[k - w] < less || near[k + w] < less) out[k] = 0xff1c0c18;
+      const less = near[k] * 0.93, own = solidAt[k] > 1 ? solidAt[k] : -1;
+      if ((near[k - 1] < less && solidAt[k - 1] !== own) || (near[k + 1] < less && solidAt[k + 1] !== own) || (near[k - w] < less && solidAt[k - w] !== own) || (near[k + w] < less && solidAt[k + w] !== own)) out[k] = 0xff1c0c18;
     }
     // Far away, everything fades into the haze, in a few steps (or smoothly)
     if (fog) {

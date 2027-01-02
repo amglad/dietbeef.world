@@ -4,18 +4,18 @@
 // How the picture is made: every track's ground, walls and buildings are made of triangles, which world.js
 // draws. Most tracks (see tracks.js) are one big painting seen from above, draped over their hills. Karts,
 // trees and barns are flat pictures standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=148';
-import { createSound } from './sound.js?v=148';
-import { KEYPAD, deleteTime, join, newRoom, sendTime, worldGhost, worldTimes } from './online.js?v=148';
-import { AROUND, EDGE, LENS, LETTERS, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, paintPads, putBack, randomFrom, turnTo } from './tracks.js?v=148';
-import { drape } from './world.js?v=148';
-import { raiseCity } from './city.js?v=148';
-import { setTable } from './food.js?v=148';
-import { FIREWORKS, FUSE } from './rodeo.js?v=148'; // (and it adds its track to TRACKS)
-import './cheese.js?v=148'; // (so does this one)
-import './tape.js?v=148'; // (and this one)
-import './butter.js?v=148'; // (and this one)
-const VERSION = '?v=148'; // raise them all (here, the eleven lines above, sound.js, world.js, city.js, food.js, rodeo.js, cheese.js, tape.js, butter.js and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=149';
+import { createSound } from './sound.js?v=149';
+import { KEYPAD, deleteTime, join, newRoom, sendTime, worldGhost, worldTimes } from './online.js?v=149';
+import { AROUND, EDGE, LENS, LETTERS, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, paintPads, putBack, randomFrom, turnTo } from './tracks.js?v=149';
+import { drape } from './world.js?v=149';
+import { raiseCity } from './city.js?v=149';
+import { setTable } from './food.js?v=149';
+import { FIREWORKS, FUSE } from './rodeo.js?v=149'; // (and it adds its track to TRACKS)
+import './cheese.js?v=149'; // (so does this one)
+import './tape.js?v=149'; // (and this one)
+import './butter.js?v=149'; // (and this one)
+const VERSION = '?v=149'; // raise them all (here, the eleven lines above, sound.js, world.js, city.js, food.js, rodeo.js, cheese.js, tape.js, butter.js and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
