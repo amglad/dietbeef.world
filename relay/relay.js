@@ -1,11 +1,14 @@
 // The BEEFKART relay. It runs on Cloudflare, not on dietbeef.world, and does one job:
 // passing messages between the players in a room. It never sees names or saves anything
 // about anyone. The game itself is in the beefkart folder.
+// (The site's reviews live on this server too. They're separate: see reviews.js.)
 //
 //   POST /new        makes a room, and answers with its code: { "code": "4071" }
 //   /room/4071?key=&cow=&kart=  joins it (a WebSocket). The key is a random id each device
 //                    makes up, so that one that drops out can come back to its own place
 import { DurableObject } from 'cloudflare:workers';
+import { reviews } from './reviews.js';
+export { Reviews } from './reviews.js';
 
 const SITES = ['https://dietbeef.world', 'https://www.dietbeef.world']; // the only pages that may use it
 const DIGITS = 4;          // in a room's code. Only numbers, so nobody mistakes it for a name, or a name for it
@@ -22,9 +25,10 @@ const allowed = (site, env) => SITES.includes(site) || (env.LOCAL && /^http:\/\/
 export default {
   async fetch(request, env) {
     const url = new URL(request.url), site = request.headers.get('Origin');
-    if (url.pathname === '/') return new Response('The BEEFKART relay is running. (12)');
+    if (url.pathname === '/') return new Response('The BEEFKART relay is running. (13)');
     if (!allowed(site, env)) return new Response('Not from here', { status: 403 });
     const headers = { 'Access-Control-Allow-Origin': site, Vary: 'Origin' };
+    if (/^\/reviews(\/|$)/.test(url.pathname)) return reviews(request, env, url.pathname, headers);
 
     if (url.pathname === '/new' && request.method === 'POST') {
       for (let tries = 0; tries < 8; tries++) {
