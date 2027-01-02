@@ -39,7 +39,7 @@
        The script draws the callout's corners itself. */
     @supports (corner-shape: superellipse(1.5)) {
       :root { --soft: 1.3333; }
-      .card, .card .download, .go, .contact span, .object { corner-shape: superellipse(1.5); }
+      .card, .card .download, .go, .contact span, .stars span, .object, .reviews :is(.review, .note, .pill, input, select, textarea, .rating), .sure { corner-shape: superellipse(1.5); }
     }
     /* Same colors in dark mode, on purpose */
     @media (prefers-color-scheme: dark) {
@@ -224,7 +224,8 @@
     .metalcow { top: 22%; width: calc(var(--u) * 1.1); }
     .glass-object { bottom: 12%; width: calc(var(--u) * 0.75); }
     .contact { top: 30%; width: calc(var(--u) * 0.85); }
-    .contact span {
+    .stars { top: 42%; width: calc(var(--u) * 0.97); }
+    .contact span, .stars span {
       display: block;
       padding: 0.85em 0;
       border-radius: calc(1.05em * var(--soft));
@@ -460,6 +461,117 @@
     }
     .card .fine { font-size: min(0.75rem, 3vw); }
     .card p:last-child { margin-bottom: 0; } /* even space above and below now the link is outside */
+
+    /* The reviews page has two views: .wall, where the reviews float by, and
+       .writing, the form for leaving one. reviews.js swaps them, and makes each
+       .review from what people wrote. */
+    .reviews { padding: env(safe-area-inset-top, 0px) 0 calc(env(safe-area-inset-bottom, 0px) + 2.5vh); }
+    .reviews .wall, .reviews .writing { flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; align-items: center; gap: min(8px, 1vh); }
+    .reviews [hidden] { display: none; }
+    .reviews :is(.wall, .writing) { animation: appear 0.3s; }
+    @keyframes appear { from { opacity: 0; } }
+    .reviews .back { position: static; translate: none; padding: 8px 16px; border: 0; background: none; font-family: inherit; text-decoration: underline; cursor: pointer; }
+    .reviews .pill, .sure .pill {
+      padding: 0.7em 1.3em;
+      border: 0;
+      border-radius: 99px;
+      background: #fff;
+      color: #142d5a;
+      font: 600 1rem/1 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+      cursor: pointer;
+    }
+    .pill svg { width: 0.9em; height: 0.72em; margin-left: 0.3em; }
+    .pill:disabled { opacity: 0.6; cursor: default; }
+    .reviews :is(.pill, .back, input, select, textarea, .rating button):focus-visible, .sure .pill:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+    .floating {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      width: 100%;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      overflow: clip;
+      touch-action: pan-y; /* sideways swipes move the reviews */
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    .review {
+      position: absolute;
+      left: 0;
+      box-sizing: border-box;
+      padding: 1em 1.25em;
+      border-radius: calc(24px * var(--soft));
+      background: rgb(20 45 90 / 0.6);
+      font-size: 1rem;
+      line-height: 1.35;
+      text-align: left;
+      overflow-wrap: anywhere;
+    }
+    .review h2 { margin: 0 0 0.35em; font-size: 0.85em; font-weight: 600; opacity: 0.8; }
+    .review .given { margin-bottom: 0.25em; font-size: 0.85em; }
+    .review p { margin: 0; white-space: pre-line; }
+    .review .who { margin-top: 0.5em; font-weight: 600; }
+    .review .delete { margin-top: 0.6em; padding: 0.4em 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
+    .reviews .note { position: absolute; top: 38%; max-width: 80vw; box-sizing: border-box; margin: 0; padding: 1em 1.4em; border-radius: calc(24px * var(--soft)); background: rgb(20 45 90 / 0.6); font-weight: 600; }
+    .reviews .note:empty { visibility: hidden; }
+    .writing .scroller { /* scrolls if the screen is too short for the form */
+      flex: 1;
+      min-height: 0;
+      width: 100%;
+      display: flex;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+    .writing form { box-sizing: border-box; width: min(440px, 100% - 2rem); margin: auto; text-align: left; }
+    .writing label, .writing .last { display: block; margin: 0 0 6px; font-weight: 600; }
+    .writing :is(input, select, textarea) {
+      display: block;
+      box-sizing: border-box;
+      width: 100%;
+      margin: 0 0 16px;
+      padding: 0.6em 0.8em;
+      border: 0;
+      border-radius: calc(12px * var(--soft));
+      background: #fff;
+      color: #142d5a;
+      color-scheme: light;
+      font: 1rem/1.35 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; /* smaller than 1rem and iPhones zoom in on it */
+      text-overflow: ellipsis;
+    }
+    .rating { display: flex; flex-wrap: wrap; justify-content: center; margin-bottom: 26px; padding: 0.25em 0; border-radius: calc(12px * var(--soft)); background: #fff; }
+    .rating button { padding: 0.2em 0.25em; border: 0; background: none; font-size: 1.5rem; line-height: 1.2; cursor: pointer; transition: opacity 0.15s, filter 0.15s; -webkit-tap-highlight-color: transparent; }
+    .rating button.off { opacity: 0.25; filter: grayscale(1); }
+    .rating.no { animation: shake 0.35s; }
+    @keyframes shake { 20%, 60% { transform: translateX(-7px); } 40%, 80% { transform: translateX(7px); } }
+    /* In the white box, where red is easy to read. The box grows by what its margin gives up, so nothing below moves */
+    .rating:has(.denied:not(:empty)) { margin-bottom: 4px; }
+    .writing .denied { width: 100%; margin: 0; color: #d3121f; font-size: 0.85rem; font-weight: 600; line-height: 22px; text-align: center; }
+    .denied:empty { display: none; }
+    .writing textarea { height: 8.5em; margin-bottom: 4px; resize: none; }
+    .writing .count { margin: 0 0 8px; font-size: 0.75rem; text-align: right; }
+    /* "are you sure", on top of everything */
+    .sure {
+      box-sizing: border-box;
+      width: min(340px, 100vw - 2rem);
+      padding: 22px;
+      border: 0;
+      border-radius: calc(24px * var(--soft));
+      background: rgb(20 45 90 / 0.96);
+      color: #fff;
+      font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+      line-height: 1.4;
+      text-align: center;
+    }
+    .sure::backdrop { background: rgb(10 25 70 / 0.45); }
+    .sure p { margin: 0 0 8px; font-weight: 600; text-wrap: balance; }
+    .sure .small { font-size: 0.75rem; font-weight: 400; }
+    .sure .choices { display: flex; justify-content: center; gap: 10px; margin-top: 16px; }
+    .sure .pill { padding: 0.75em 1em; white-space: nowrap; }
+    .sure .no { background: rgb(255 255 255 / 0.18); color: #fff; }
+    @media (prefers-reduced-motion: reduce) {
+      .reviews :is(.wall, .writing, .rating) { animation: none; }
+    }
   </style>
 </head>
 <body>
@@ -478,49 +590,56 @@
     <!-- The carousel shows these in order, left to right, then loops around.
          data-swing is how many seconds one bob takes.
          Paste each song's links between the quotes: data-title is the heading
-         in the box, data-apple and data-spotify are the links. -->
+         in the box, data-apple and data-spotify are the links.
+         data-review puts an object in the reviews page's list of things to review.
+         It's saved with each review, so don't change one once it's in use. -->
     <div class="sky">
-      <button aria-expanded="false" class="item object cow" data-swing="6" type="button" aria-label="beef tape vol. 1: choose where to listen"
+      <button aria-expanded="false" class="item object cow" data-review="beef-tape-vol-1" data-swing="6" type="button" aria-label="beef tape vol. 1: choose where to listen"
         data-title="beef tape vol. 1"
         data-apple="https://music.apple.com/us/album/beef-tape-vol-1/1896460951"
         data-spotify="https://open.spotify.com/album/0NbQYJS6NzekZ7aVEpvZIt">
         <img src="/images/cow.webp" width="700" height="548" alt="">
       </button>
       <!-- data-go is where the callout's button leads, data-go-label is its text -->
-      <button aria-expanded="false" class="item object beefkart" data-swing="6.5" type="button" aria-label="BEEFKART: play now"
+      <button aria-expanded="false" class="item object beefkart" data-review="beefkart" data-swing="6.5" type="button" aria-label="BEEFKART: play now"
         data-title="BEEFKART"
         data-go="/beefkart/" data-go-label="play now">
         <img src="/images/beefkart.png" width="756" height="648" alt="">
       </button>
-      <button aria-expanded="false" class="item object beer" data-swing="5" type="button" aria-label="Another Beer, How Beautifully Modern: choose where to listen"
+      <button aria-expanded="false" class="item object beer" data-review="another-beer" data-swing="5" type="button" aria-label="Another Beer, How Beautifully Modern: choose where to listen"
         data-title="Another Beer, How Beautifully Modern"
         data-apple="https://music.apple.com/us/album/another-beer-how-beautifully-modern-single/6837787643"
         data-spotify="https://open.spotify.com/album/6KgS4SjPg5OR1V1PIDiBEN">
         <img src="/images/beer.webp" width="357" height="700" alt="">
       </button>
-      <button aria-expanded="false" class="item object bigmono" data-swing="6" type="button" aria-label="BIGMONO: download free"
+      <!-- No data-title, so the callout shows only its button -->
+      <button aria-expanded="false" class="item object stars" data-review="reviews" data-swing="6" type="button" aria-label="5 star reviews: read them"
+        data-go="/reviews/" data-go-label="read them">
+        <span>5 star reviews</span>
+      </button>
+      <button aria-expanded="false" class="item object bigmono" data-review="bigmono" data-swing="6" type="button" aria-label="BIGMONO: download free"
         data-title="BIGMONO"
         data-go="/bigmono/" data-go-label="download free">
         <img src="/images/bigmono-red-filled.webp" width="600" height="600" alt="">
       </button>
       <!-- data-open: goes straight to its page, with no callout -->
-      <button aria-expanded="false" class="item object metalcow" data-swing="5.5" type="button" aria-label="metal cow"
+      <button aria-expanded="false" class="item object metalcow" data-review="metal-cow" data-swing="5.5" type="button" aria-label="metal cow"
         data-open="/metal-cow/">
         <img src="/images/metalcow/metalcow-15.webp" width="1100" height="649" alt="">
       </button>
-      <button aria-expanded="false" class="item object glass-object" data-swing="7" type="button" aria-label="sheet of glass: download free"
+      <button aria-expanded="false" class="item object glass-object" data-review="sheet-of-glass" data-swing="7" type="button" aria-label="sheet of glass: download free"
         data-title="sheet of glass"
         data-go="/sheet-of-glass/" data-go-label="download free">
         <img src="/images/glass-border.png" width="1280" height="896" alt="">
       </button>
-      <button aria-expanded="false" class="item object dishwasher" data-swing="7" type="button" aria-label="this might just be two hours of my dishwasher running but you'll have to listen to the whole thing to find out: choose where to listen"
+      <button aria-expanded="false" class="item object dishwasher" data-review="dishwasher" data-swing="7" type="button" aria-label="this might just be two hours of my dishwasher running but you'll have to listen to the whole thing to find out: choose where to listen"
         data-title="this might just be two hours of my dishwasher running but you'll have to listen to the whole thing to find out"
         data-apple="https://music.apple.com/us/album/this-might-just-be-two-hours-of-my-dishwasher/1611928009"
         data-spotify="https://open.spotify.com/album/7AELWfW2O2BPfKXKaJ3A8y">
         <img src="/images/dishwasher.webp" width="568" height="700" alt="">
       </button>
       <!-- No data-title, so the callout shows only its button -->
-      <button aria-expanded="false" class="item object contact" data-swing="5.5" type="button" aria-label="i'm on email: send me one"
+      <button aria-expanded="false" class="item object contact" data-review="email" data-swing="5.5" type="button" aria-label="i'm on email: send me one"
         data-go="mailto:email@dietbeef.world" data-go-label="send me one">
         <span>i'm on email</span>
       </button>
@@ -576,6 +695,52 @@
     <h1 class="hidden-title" tabindex="-1">metal cow</h1>
     <div class="spinner" data-frames="/images/metalcow/metalcow-NN.webp" data-count="23" data-first="15" data-mirror=".metalcow img" aria-label="metal cow: drag to spin" role="img"></div>
     <a class="back" href="/">back to diet beef</a>
+  </section>
+
+  <!-- What people think. reviews/reviews.js runs this page, and the reviews are
+       kept on the same server as BEEFKART's multiplayer (relay/reviews.js). -->
+  <section class="product reviews" id="reviews" data-path="/reviews/" data-title="5 star reviews - diet beef" inert>
+    <h1 class="hidden-title" tabindex="-1">reviews</h1>
+    <div class="wall">
+      <ul class="floating"></ul>
+      <p class="note" role="status"></p>
+      <button class="pill leave" type="button">leave a review</button>
+      <a class="back" href="/">back to diet beef</a>
+    </div>
+    <div class="writing" hidden>
+      <div class="scroller">
+        <form class="card" autocomplete="off">
+          <label for="review-name">who are you</label>
+          <input id="review-name" name="name" maxlength="40" required>
+          <label for="review-what">what are you reviewing</label>
+          <select id="review-what" name="what" required><option value="">pick one</option></select>
+          <p class="last" id="review-stars">how many stars</p>
+          <!-- It's always five. reviews.js turns down anything else -->
+          <div class="rating" role="group" aria-labelledby="review-stars">
+            <button type="button" aria-label="1 star">⭐️</button><button type="button" aria-label="2 stars">⭐️</button><button type="button" aria-label="3 stars">⭐️</button><button type="button" aria-label="4 stars">⭐️</button><button type="button" aria-label="5 stars" aria-pressed="true">⭐️</button>
+            <p class="denied" role="alert"></p>
+          </div>
+          <label for="review-text">how do you feel about it</label>
+          <textarea id="review-text" name="text" maxlength="500" required></textarea>
+          <p class="count"><span>0</span>/500</p>
+          <p class="last">is that it</p>
+          <button class="pill" type="submit">yes <svg viewBox="0 0 15 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 6h12M9 2l4 4-4 4"/></svg></button>
+        </form>
+      </div>
+      <button class="back" type="button">back to reviews</button>
+    </div>
+    <dialog class="sure" id="sure-send" aria-labelledby="sure-send-title">
+      <p id="sure-send-title">Are you sure? This review can't be deleted.</p>
+      <p class="small">but I might delete it if I don't like it</p>
+      <p class="small problem" role="alert"></p>
+      <div class="choices"><button class="pill no" type="button">no go back</button><button class="pill yes" type="button">yeah send it</button></div>
+    </dialog>
+    <!-- Only Mitch sees this one -->
+    <dialog class="sure" id="sure-delete" aria-labelledby="sure-delete-title">
+      <p id="sure-delete-title">delete this review?</p>
+      <p class="small problem" role="alert"></p>
+      <div class="choices"><button class="pill no" type="button">no go back</button><button class="pill yes" type="button">yeah delete it</button></div>
+    </dialog>
   </section>
 
   <!-- The racing game. Everything about it is in the beefkart folder, and only
@@ -716,12 +881,12 @@
     addEventListener('pointercancel', letGo);
     sky.addEventListener('dragstart', (event) => event.preventDefault());
     // Keep the page still when a finger moves up or down (no bounce, no
-    // pull-to-refresh). Left alone: pinching, moving around while zoomed in, and
-    // any screen too short to fit the page.
+    // pull-to-refresh). Left alone: pinching, moving around while zoomed in, the
+    // review form, and any screen too short to fit the page.
     const content = document.querySelector('.content');
     document.addEventListener('touchmove', (event) => {
       const zoomed = (window.visualViewport?.scale ?? 1) > 1.01;
-      if (event.touches.length > 1 || zoomed || content.scrollHeight > innerHeight) return;
+      if (event.touches.length > 1 || zoomed || content.scrollHeight > innerHeight || event.target.closest?.('.writing')) return;
       if (event.cancelable) event.preventDefault();
     }, { passive: false });
     // Sideways scrolling on a trackpad
@@ -981,7 +1146,7 @@
     // A product page fits on the screen, so a mouse wheel or trackpad has nothing
     // to scroll there. Ignore it, so the browser doesn't bounce the page and pause the strip.
     addEventListener('wheel', (event) => {
-      if (root.classList.contains('zoomed')) event.preventDefault();
+      if (root.classList.contains('zoomed') && !event.target.closest?.('.writing')) event.preventDefault();
     }, { passive: false });
     // ---- Drag to spin: each picture is one step of a full turn ----
     for (const spinner of document.querySelectorAll('.spinner')) {
@@ -1076,6 +1241,23 @@
       });
     }
 
+    // ---- Reviews: load the page's script the first time it's opened ----
+    {
+      const section = document.getElementById('reviews');
+      let page = null;
+      section.addEventListener('open', async () => {
+        try {
+          // After changing reviews.js, raise this number, so browsers don't use an old saved copy
+          page ??= (await import('/reviews/reviews.js?v=2')).mount(section);
+          if (section.classList.contains('shown')) page.open();
+        } catch (error) {
+          console.error(error);
+          section.querySelector('.note').textContent = "the reviews didn't load. refresh the page to try again.";
+        }
+      });
+      section.addEventListener('close', () => page?.close());
+    }
+
     // Play the download arrow's drop on every click, even quick repeats
     for (const button of document.querySelectorAll('.card .download')) {
       button.addEventListener('click', () => {
@@ -1087,7 +1269,10 @@
     }
 
     // The browser's back and forward buttons
-    addEventListener('popstate', () => showProduct(productAt(location.pathname)));
+    addEventListener('popstate', () => {
+      const product = productAt(location.pathname);
+      if (!product?.classList.contains('shown')) showProduct(product); // (the review form is a step within its page)
+    });
 
     layout();
     frameSky();

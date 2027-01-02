@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>5 star reviews - diet beef</title>
+  <meta name="description" content="Read reviews of everything diet beef, or leave one">
+  <link rel="icon" href="/favicon.ico?v=3" sizes="16x16 32x32 48x48">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3">
+  <!-- The reviews page lives inside the homepage (index.html, id="reviews").
+       This address just sends visitors there; it shows the page straight away
+       and puts /reviews/ back in the address bar. -->
+  <script>
+    // Mitch's private link ends in #owner=(the key). It's remembered in that browser, which
+    // then shows a delete button on every review. #owner= with nothing after it forgets it.
+    try {
+      const owner = location.hash.match(/^#owner=(\w*)$/);
+      if (owner) owner[1] ? localStorage.setItem('reviews-owner', owner[1]) : localStorage.removeItem('reviews-owner');
+    } catch { /* this browser doesn't save anything */ }
+    location.replace('/?p=reviews');
+  </script>
+  <style>html { background: #235edc; }</style>
+</head>
+<body>
+  <noscript><a href="/" style="color:#fff">diet beef</a></noscript>
+</body>
+</html>
