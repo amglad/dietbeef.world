@@ -166,17 +166,35 @@ const layOut = (plan) => {
   const depthAt = (x, y) => { const k = lowAt(x, y); if (k < 0) return 0; const p = path[k]; return sink(k + ((x - p.x) * Math.cos(p.angle) + (y - p.y) * Math.sin(p.angle)) / STEP); };
   // Rolling ground, on a track that has "mounds" (an empty list = flat, for now). Each is a smooth hump: where its
   // middle is, how far it reaches (long = along its angle, wide = across it), how much of that is level on top
-  // (0 to 1), and how high. The heights are worked out once, at the corners of little squares, and the picture is
+  // (0 to 1), and how high. "round" = a round one, "long" from its middle to its foot. Turns can be banked too ("banks":
+  // the steepest they get, and how tight a turn that's for): level at the inside edge, and rising to the outside
+  // one. Toward the painting's edge it all comes down to the level ground past it. The heights are worked out once, at the corners of little squares, and the picture is
   // made of exactly the same squares (see "drape" in world.js), so what you see is what you drive on
   const land = plan.mounds && (() => {
     const n = Math.ceil(size / SQUARE), high = new Float32Array((n + 1) ** 2);
-    for (const { x, y, angle = 0, long, wide = long, flat = 0, high: top } of plan.mounds) {
+    for (const { x, y, angle = 0, long, wide = long, flat = 0, high: top, round = false } of plan.mounds) {
       const cos = Math.cos(angle), sin = Math.sin(angle);
       for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) {
-        const dx = i * SQUARE - x, dy = j * SQUARE - y, a = Math.abs(dx * cos + dy * sin) / long, b = Math.abs(dy * cos - dx * sin) / wide;
+        const dx = i * SQUARE - x, dy = j * SQUARE - y, a = (round ? Math.hypot(dx, dy) : Math.abs(dx * cos + dy * sin)) / long, b = round ? 0 : Math.abs(dy * cos - dx * sin) / wide;
         if (a < 1 && b < 1) high[j * (n + 1) + i] += top * [a, b].reduce((v, d) => v * (d < flat ? 1 : (1 + Math.cos((d - flat) / (1 - flat) * Math.PI)) / 2), 1);
       }
     }
+    if (plan.banks) {
+      const { steep, tight, most, foot } = plan.banks, far = new Float32Array(high.length).fill(1e9), rise = new Float32Array(high.length);
+      path.forEach((p, k) => {
+        let bend = 0;
+        for (let j = -14; j <= 14; j++) bend += pathAt(k + j).bend / 29; // (so it comes and goes slowly)
+        const slope = Math.min(clamp(Math.abs(bend) / tight, 0, 1) * steep, most / p.half / 2), reach = p.half + foot;
+        for (let j = Math.max(0, Math.ceil((p.y - reach) / SQUARE)); j <= Math.min(n, (p.y + reach) / SQUARE); j++) for (let i = Math.max(0, Math.ceil((p.x - reach) / SQUARE)); i <= Math.min(n, (p.x + reach) / SQUARE); i++) {
+          const dx = i * SQUARE - p.x, dy = j * SQUARE - p.y, d = Math.hypot(dx, dy), at = j * (n + 1) + i;
+          if (d > reach || d >= far[at]) continue;
+          const out = (dy * Math.cos(p.angle) - dx * Math.sin(p.angle)) * -Math.sign(bend), past = clamp((out - p.half) / foot, 0, 1);
+          far[at] = d; rise[at] = slope * clamp(out + p.half, 0, p.half * 2) * (1 - past * past * (3 - 2 * past));
+        }
+      });
+      rise.forEach((z, k) => { high[k] += z; });
+    }
+    for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const u = clamp(Math.min(i, j, n - i, n - j) * SQUARE / 160, 0, 1); high[j * (n + 1) + i] *= u * u * (3 - 2 * u); }
     const bumpy = new Uint8Array(n * n); // (squares that aren't level)
     for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k++) bumpy[k] = [0, 1, n + 1, n + 2].some((o) => high[j * (n + 1) + i + o]) ? 1 : 0;
     return { n, high, bumpy, any: (x, y) => bumpy[Math.min(n - 1, Math.floor(y / SQUARE)) * n + Math.min(n - 1, Math.floor(x / SQUARE))], at: (x, y) => { // (each square is two triangles)
@@ -518,7 +536,7 @@ const FIELDS = [ // painted on the ground: ploughed soil, or rows of crops
 ];
 const YARD = { x: 1200, y: 985 }; // the barn's, right ahead as you come down to the wiggle
 const FARM = {
-  id: 'farm', times: 'farm-2', name: 'DIET MEADOWS', road: 66, unit: 1.25,
+  id: 'farm', times: 'farm-3', name: 'DIET MEADOWS', road: 66, unit: 1.25,
   rough: 0.5, // top speed off the road, compared to on it
   // Mitch's layout: a wide loop, a wiggle along the top, and islands of grass on the way home
   route: curve([
@@ -535,7 +553,16 @@ const FARM = {
   rails: ['#48404c', '#f0e8e0', '#b8b0bc'],
   sky: ['#2058d8', '#2868e0', '#3078e8', '#4088f0', '#5098f0', '#68a8f0', '#80b8f8', '#a0c8f8', '#c0d8f8', '#d8e8f8'],
   hills: farmHills, clouds: () => paintClouds(), earth: '#50a432',
-  mounds: [],
+  // Long, gentle hills: up the home straight and over, along the wiggle, down the left side, one more before the islands
+  // (you see them from the top), and one in the orchard to look at. The pond, the barn and the start are on level ground
+  mounds: [
+    { x: 2330, y: 800, long: 520, wide: 480, high: 62, angle: Math.PI / 2 }, { x: 1040, y: 640, long: 400, wide: 270, high: 40 },
+    { x: 390, y: 1480, long: 430, wide: 300, high: 56, angle: Math.PI / 2 }, { x: 800, y: 2240, long: 340, wide: 300, high: 38 },
+    { x: 1480, y: 1330, long: 430, wide: 330, high: 46 },
+    // The islands are little mounds
+    { x: 1283, y: 2173, long: 104, high: 30, round: true }, { x: 1648, y: 2070, long: 82, high: 24, round: true }, { x: 1846, y: 2153, long: 58, high: 16, round: true },
+  ],
+  banks: { steep: 0.15, tight: 0.004, most: 26, foot: 75 },
   furnish(t, { place, outerFence, pen, clear }) {
     const { path, N, size, solids, offTrack, pastEdge, islands } = t, random = randomFrom(12);
     const cow = (x, y, angle, more) => place(random() < 0.5 ? 'cow1' : 'cow2', x, y, { scale: 0.52, angle, ...more });

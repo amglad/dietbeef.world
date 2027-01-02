@@ -5,8 +5,8 @@
 //
 // COURSE is where it goes and how high. "build" makes everything along it, and "stage" is what
 // moves: dropped drinks, the cowboys who dropped them, and the bull.
-import { LETTERS, STEP, TRACKS, clamp, ink, newCanvas, randomFrom, rough, turnTo, AROUND } from './tracks.js?v=141';
-import { ball, block, builder, createView, facing, shades, skin, tube } from './world.js?v=141';
+import { LETTERS, STEP, TRACKS, clamp, ink, newCanvas, randomFrom, rough, turnTo, AROUND } from './tracks.js?v=142';
+import { ball, block, builder, createView, facing, shades, skin, tube } from './world.js?v=142';
 
 const TAU = Math.PI * 2;
 const HALF = 105, SIDE = 150;   // from the middle of the road to its edge, and to the wall or fence beyond
