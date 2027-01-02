@@ -1,7 +1,7 @@
 // ==== BEEFKART's sound: every instrument, effect and moo is made here, with no recordings ====
 // Works like a 16-bit console: short waves made up front, played back at different speeds,
 // through one shared echo. The songs themselves are in songs.js.
-import { SONGS, compile, listen } from './songs.js?v=127'; // (raise this along with the others: see the top of game.js)
+import { SONGS, compile, listen } from './songs.js?v=128'; // (raise this along with the others: see the top of game.js)
 
 const RATE = 32000, TAU = Math.PI * 2, LOW = 0.0001;
 const hz = (note) => 440 * 2 ** ((note - 69) / 12);
@@ -83,6 +83,11 @@ const INSTRUMENTS = {
   uke: { bases: [60, 70], make: (f) => pluck(f, 0.8, { bright: 0.45, keep: 0.985 }), vol: 1.07 },
   banjo: { bases: [67, 77], make: (f) => pluck(f, 0.7, { bright: 0.95, keep: 0.984, snap: 0.3 }), vol: 1.23 },
   upright: { bases: [40], make: (f) => struck(f, 0.9, [[1, 1, 0.8], [2, 0.6, 0.45], [3, 0.3, 0.25], [4, 0.14, 0.14], [5, 0.08, 0.1]], 0.12), env: [0.003, 0.1, 1, 0.06], vol: 0.85 },
+  // For a beat tape. A drum machine's cowbell, played as a tune: two square waves that don't quite fit together
+  phonk: { bases: [69, 79], make: (f) => { const out = new Float32Array(RATE * 0.75); for (const [times, loud] of [[1, 1], [1.504, 0.55]]) for (let h = 1; h * times * f < 7500; h += 2) for (let n = 0; n < out.length; n++) { const t = n / RATE; out[n] += loud / h ** 1.15 * Math.sin(TAU * f * times * h * t) * (0.45 * Math.exp(-t * 38) + 0.55 * Math.exp(-t * (6 + h * 0.5))); } return out; }, vol: 0.55 },
+  drive: { bases: [36, 43], make: (f) => { const out = new Float32Array(RATE * 1.5); for (let n = 0, phase = 0; n < out.length; n++) { const t = n / RATE; phase += f * (1 + 1.1 * Math.exp(-t * 45)) / RATE; out[n] = Math.tanh(Math.sin(TAU * phase) * (1 + 3.4 * Math.exp(-t * 1.5)) + 0.16) * Math.exp(-t * 1.3); } return out; }, env: [0.003, 0.1, 1, 0.05], vol: 0.85 }, // a long booming bass drum, turned up until it breaks up
+  reese: { bases: [40], loop: true, make: (f) => cycles(f, falling(22, 0.95), [-2, 0, 1]), env: [0.012, 0.2, 0.9, 0.06], sweep: [420, 1250, 620, 0.5], vol: 0.85 }, // three saws pulling against each other
+  koto: { bases: [64, 76], make: (f) => pluck(f, 1.1, { bright: 0.75, keep: 0.991, snap: 0.12 }), vol: 0.95 },
   slap: { bases: [40], make: (f) => { const p = pluck(f, 0.9, { bright: 0.8, keep: 0.993, snap: 0.6 }), s = struck(f, 0.9, [[1, 0.9, 0.7], [2, 0.35, 0.4]]); return p.map((v, n) => v * 0.8 + s[n]); }, env: [0.002, 0.1, 1, 0.04], vol: 0.95 },
 };
 const hiss = (seconds, fade, tone = 0) => { // noise dying away. Tone above 0 = duller, below 0 = brighter
@@ -94,6 +99,7 @@ const mix = (...waves) => { const out = new Float32Array(Math.max(...waves.map((
 const thump = (from, to, seconds, fall = 28) => { const out = new Float32Array(RATE * seconds); for (let n = 0, phase = 0; n < out.length; n++) { const t = n / RATE; phase += (to + (from - to) * Math.exp(-t * fall)) / RATE; out[n] = Math.sin(TAU * phase) * Math.exp((-t / seconds) * 3.2); } return out; };
 const DRUMS = {
   k: [() => mix([thump(190, 48, 0.28), 1], [hiss(0.012, 0.008), 0.3]), 0.95],
+  a: [() => mix([thump(310, 195, 0.13), 1], [struck(330, 0.1, [[1, 1, 0.06], [1.6, 0.5, 0.04]]), 0.4], [hiss(0.16, 0.13, 0.25), 0.7]), 0.66], // off an old record: woody, a little dull
   s: [() => mix([thump(260, 170, 0.12), 0.55], [hiss(0.2, 0.15, -0.6), 0.8]), 0.62],
   h: [() => hiss(0.045, 0.035, -0.35), 0.24],
   o: [() => hiss(0.22, 0.2, -0.35), 0.22],

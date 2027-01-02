@@ -262,46 +262,47 @@ export const SONGS = {
       sing: '-/16 | -/8 G5/4 A5/4 | -/16 | -/8 F5/4 G5/4 | -/16 | -/8 Eb5/4 F5/4 | G5/16 | D#5/12 -/4' },
   },
 
-  // Beef Tape: a tight little studio band playing way too fast, recorded straight to cassette. A call and answer between a
-  // worn-out synth and a cut-up voice; the chorus jumps between keys three half steps apart, and then it all goes up one
+  // Beef Tape: a beat tape, so it's one short beat after another. Phonk with a cowbell hook and an overdriven bass,
+  // then a jungle break, drum and bass, and a slow dusty one to breathe, and at the end the hook over the break
   tape: {
-    bpm: 148, swing: 0.55, key: 2, tape: true, gain: 1.2, order: ['I', 'A', 'A2', 'B', 'C', 'D', 'A2', 'B2'], loop: 1,
+    bpm: 160, swing: 0.53, key: 2, tape: true, gain: 1.1, order: ['I', 'A', 'A2', 'B', 'C', 'D', 'A3', 'B'], loop: 1,
     parts: {
-      lead: { on: 'vhs', vol: 0.5, echo: 0.28 }, brass: { on: 'brass', vol: 0.4, pan: -0.25, echo: 0.15 }, low: { on: 'reed', vol: 0.28, pan: 0.3, play: 'harmony' }, chop: { on: 'chop', vol: 0.4, pan: 0.3, echo: 0.4 }, sing: { on: 'strings', vol: 0.32, pan: 0.2, echo: 0.3 },
-      robot: { on: 'pulse', vol: 0.4, pan: -0.2, echo: 0.4 }, clav: { on: 'clav', vol: 0.42, pan: -0.4, play: 'chord', voices: 3 }, keys: { on: 'epiano', vol: 0.44, pan: 0.35, play: 'chord', voices: 4 }, pad: { on: 'haze', vol: 0.26, play: 'chord', voices: 3 },
-      bass: { on: 'slap', vol: 0.53, play: 'bass' }, drums: { vol: 0.52, play: 'drums' }, perc: { vol: 0.34, pan: 0.25, play: 'drums', echo: 0.2 },
+      lead: { on: 'phonk', vol: 0.66, echo: 0.22 }, koto: { on: 'koto', vol: 0.66, pan: 0.35, echo: 0.35 }, synth: { on: 'vhs', vol: 0.74, pan: -0.1, echo: 0.35 }, chop: { on: 'chop', vol: 0.6, pan: 0.25, echo: 0.5 },
+      pad: { on: 'haze', vol: 0.52, play: 'chord', voices: 4, pump: true }, keys: { on: 'epiano', vol: 0.68, pan: -0.3, play: 'chord', voices: 4, echo: 0.2 },
+      bass: { on: 'drive', vol: 0.34, play: 'bass' }, reese: { on: 'reese', vol: 0.44, play: 'bass' }, drums: { vol: 0.8, play: 'drums' }, perc: { vol: 0.4, pan: 0.3, play: 'drums', echo: 0.25 }, dust: { vol: 0.5, play: 'drums' },
     },
-    patterns: { clav: '..x..x....x..x..', keys: 'x-----..x---....', bass: 'R..R..8...5.R.l.', drums: { k: 'x..x....x.x.....', g: '....x.......x...', h: 'x.x.x.x.x.x.x.xo' }, perc: { y: '..o...x...o..x..', z: '.......o......x.' } },
-    I: { louder: 1.5, chords: 'Dm9 | Dm9 | Dm9 | A7#9', clav: '................|..x..x....x..x..|..x..x....x..x..|..x..x....x..x..', keys: null, bass: '............5.7.|R..R..8...5.R.l.|R..R..8...5.R.l.|R..R..8...5.R.l.', drums: { k: '................|x..x....x.x.....|x..x....x.x.....|x..x....x.x.....', g: '................|....x.......x...|....x.......x...|....x.......x.xx' }, perc: { w: 'x...x...x...x...|................|................|................', y: '................|..o...x...o..x..' } }, // one, two, three, four
-    A: { louder: 1.25, chords: 'Dm9 | Dm9 | Bbmaj7 | C6 | Dm9 | Dm9 | Ebmaj7 | A7#9',
-      lead: 'D5/3 F5/3 A5/2 G5/2 F5/2 D5/4 | -/16 | D5/3 F5/3 A5/2 C6/2 A5/2 F5/4 | -/4 G5/2 A5/2 E5/8 | D5/3 F5/3 A5/2 G5/2 F5/2 D5/4 | -/16 | Bb5/6 G5/2 Eb5/8 | C#5/3 E5/3 G5/2 Bb5/2 A5/2 -/4',
-      chop: '-/16 | -/4 C5/2 D5/2 F5/4 E5/2 C5/2 | -/16 | -/16 | -/16 | -/4 C5/2 D5/2 F5/3 A5/5 | -/16 | -/16' },
-    A2: { louder: 1.15, chords: 'Dm9 | Dm9 | Bbmaj7 | C6 | Dm9 | Dm9 | Ebmaj7 | A7#9', low: 'brass', pad: 'x---------------',
-      brass: 'D5/3 F5/3 A5/2 G5/2 F5/2 D5/4 | -/4 C5/2 D5/2 F5/4 E5/2 C5/2 | D5/3 F5/3 A5/2 C6/2 A5/2 F5/4 | -/4 G5/2 A5/2 E5/8 | D5/3 F5/3 A5/2 G5/2 F5/2 D5/4 | -/4 F5/2 G5/2 A5/4 C6/4 | Bb5/6 G5/2 Eb5/8 | C#5/3 E5/3 G5/2 Bb5/2 A5/2 -/4',
-      lead: '-/16 | -/16 | -/16 | -/8 C6/3 B5/3 G5/2 | -/16 | -/16 | -/8 D6/3 Bb5/3 G5/2 | -/12 E6/2 C#6/2' },
-    B: { louder: 1.1, chords: 'Fmaj7 | Abmaj7 | Bbm9 | Dbmaj7 | Fmaj7 | Abmaj7 | Gm7 | A7', pad: 'x---------------', clav: null, keys: 'x--.x--.x---x---', bass: 'R...R.8.5...R.l.', drums: { k: 'x...x...x...x...', g: '....x.......x...', h: '..x...x...x...x.', x: 'x...............|................|................|................' },
-      lead: 'A5/6 C6/2 E6/8 | Eb6/6 C6/2 G5/8 | F5/6 Ab5/2 C6/8 | C6/4 Ab5/4 F5/8 | A5/6 C6/2 E6/8 | G6/6 Eb6/2 C6/8 | D6/4 Bb5/4 F5/4 G5/4 | C#6/4 E6/4 A5/4 -/4',
-      sing: 'C5/16 | -/8 C5/4 Eb5/4 | Db5/16 | -/8 F5/4 Ab5/4 | C5/16 | -/8 Eb5/4 G5/4 | F5/16 | E5/12 -/4' },
-    C: { louder: 1.75, chords: 'Dm7 | Dm7 | Ebmaj7 | Ebmaj7 | Dm7 | Dm7 | Bbmaj7 | A7#9', clav: null, keys: null, bass: 'R.R...8.R..5..7.|R.R...8.........', drums: { k: 'x.....x.x.......', g: '....x.......x...', h: 'x.x.x.x.x.x.x.x.' }, perc: { y: 'x..x..x..x..x.x.', z: '..x....x..x....x', b: '................|............x.x.' }, // everyone stops but the rhythm section, and the machines trade lines
-      robot: 'D5/1 D5/1 -/2 F5/2 -/2 G5/2 -/2 A5/2 -/2 | -/16 | D5/1 D5/1 -/2 G5/2 -/2 Bb5/2 -/2 D6/2 -/2 | -/16 | D5/1 D5/1 -/2 F5/2 -/2 G5/2 -/2 C6/2 -/2 | -/16 | D5/1 D5/1 -/2 F5/2 -/2 A5/2 -/2 D6/2 -/2 | E6/2 C#6/2 Bb5/2 G5/2 E5/2 C#5/2 -/4',
-      chop: '-/16 | -/2 C6/2 A5/2 G5/2 F5/4 D5/4 | -/16 | -/2 D6/2 Bb5/2 G5/2 F5/4 Eb5/4 | -/16 | -/2 C6/2 A5/2 G5/2 F5/4 A5/4 | -/16 | -/16' },
-    D: { louder: 1.1, chords: 'Em9 | Em9 | Cmaj7 | D6 | Gmaj7 | Bbmaj7 | Am9 | A7b9', pad: 'x---------------', // up a step, and somewhere new
-      lead: 'B5/3 G5/3 F#5/2 E5/8 | D5/2 E5/2 G5/4 F#5/4 D5/4 | E5/3 G5/3 B5/2 D6/8 | B5/4 A5/4 F#5/8 | B5/6 D6/2 F#6/8 | F6/6 D6/2 A5/8 | C6/4 B5/4 G5/4 E5/4 | Bb5/4 G5/4 E5/4 C#5/4',
-      brass: '-/16 | -/12 B4/2 B4/2 | -/16 | -/12 D5/2 D5/2 | -/8 D5/4 B4/4 | -/8 D5/4 F5/4 | -/16 | -/12 E5/2 G5/2' },
-    B2: { chords: 'Fmaj7 | Abmaj7 | Bbm9 | Dbmaj7 | Fmaj7 | Abmaj7 | Ebmaj7 | A7', low: 'lead', pad: 'x---------------', clav: null, keys: 'x--.x--.x---x---', bass: 'R.R.8.R.5.R.R.l.', drums: { k: 'x...x...x...x...', g: '....x.......x...', h: 'x.x.x.x.x.x.x.x.', x: 'x...............|................|................|................' },
-      lead: 'A5/6 C6/2 E6/8 | Eb6/6 C6/2 G5/8 | F5/6 Ab5/2 C6/8 | C6/4 Ab5/4 F5/8 | A5/6 C6/2 E6/8 | G6/6 Eb6/2 C6/8 | Bb5/4 D6/4 G6/8 | E6/4 C#6/4 A5/4 -/4',
-      brass: '-/16 | -/8 C5/2 C5/2 Eb5/4 | -/16 | -/8 F5/2 F5/2 Ab5/4 | -/16 | -/8 Eb5/2 Eb5/2 G5/4 | -/16 | -/12 A4/2 A4/2' },
+    patterns: { bass: 'R---..R-..R-..5.|R---..R-....8.l.', perc: { y: '..o...x...o..x..' } },
+    I: { louder: 1.8, chords: 'Dm9 | Dm9 | Dm9 | A7b9', bass: 'R---..R-..R-..5.|R---..R-....8.l.|R---..R-..R-..5.|R-------........', drums: { k: 'x.....x...x.....|x.....x.....x...|x.....x...x.....|x...............', c: '........x.......|........x.......|........x.......|................', a: '................|................|................|........x.x.x.xx', t: 'x.x.x.x.x.x.x.x.|x.x.x.x.x.x.xxxx' }, dust: { v: 'x...............' }, // no tune yet
+      koto: '-/16 | A5/1 Bb5/1 D6/2 -/12 | -/16 | -/4 Bb5/1 A5/1 G5/2 -/8' },
+    A: { louder: 1.2, chords: 'Dm9 | Dm9 | Gm9 | A7b9 | Dm9 | Dm9 | Ebmaj7 | A7b9', drums: { k: 'x.....x...x.....|x.....x.....x...', c: '........x.......', t: 'x.x.x.x.x.x.x.x.|x.x.x.xxx.x.x.x.|x.x.x.x.x.x.x.x.|x.x.x.x.x.x.xxxx' },
+      lead: 'D5/2 -/1 D5/1 F5/2 -/2 E5/2 D5/2 A4/4 | -/4 A4/2 C5/2 D5/2 -/2 F5/4 | D5/2 -/1 D5/1 F5/2 -/2 G5/2 F5/2 Bb5/4 | A5/6 -/2 G5/2 F5/2 E5/4 | D5/2 -/1 D5/1 F5/2 -/2 E5/2 D5/2 A4/4 | -/4 A4/2 C5/2 D5/2 -/2 A5/4 | Bb5/2 -/1 Bb5/1 A5/2 -/2 G5/2 F5/2 Eb5/4 | E5/4 -/4 C#5/2 E5/2 A4/4' },
+    A2: { louder: 1.1, chords: 'Dm9 | Dm9 | Gm9 | A7 | Dm9 | Dm9 | Ebmaj7 | A7', pad: 'x---------------', bass: 'R-..R-..R-..R-5.|R-..R-..R-8.R-l.', drums: { k: 'x...x...x...x...', c: '....x.......x...', o: '..o...o...o...o.', t: 'x.xxx.xxx.xxx.xx' },
+      lead: 'D5/2 -/1 D5/1 F5/2 -/2 E5/2 D5/2 A4/4 | -/4 A4/2 C5/2 D5/2 -/2 F5/4 | D5/2 -/1 D5/1 F5/2 -/2 G5/2 F5/2 Bb5/4 | A5/6 -/2 G5/2 F5/2 E5/4 | D5/2 -/1 D5/1 F5/2 -/2 E5/2 D5/2 A4/4 | -/4 A4/2 C5/2 D5/2 -/2 A5/4 | Bb5/2 -/1 Bb5/1 A5/2 -/2 G5/2 F5/2 Eb5/4 | E5/4 -/4 C#5/2 E5/2 A4/4',
+      koto: '-/16 | A5/1 Bb5/1 D6/2 -/12 | -/16 | -/6 D6/1 C#6/1 -/8 | -/16 | D6/1 C6/1 A5/2 -/12 | -/16 | -/4 Bb5/1 A5/1 G5/2 -/8' },
+    B: { louder: 1.3, chords: 'Dm9 | Dm9 | Bbmaj9 | Bbmaj9 | Fm9 | Fm9 | Ebmaj9 | A7b9', bass: null, reese: 'R---------------|R---------5-----', pad: 'x---------------', drums: { k: 'x.x.......xx....|x.x.......x.....|x.x.......xx....|x.x...x...x.....', a: '....x..o.o..x..o|....x..o.o....x.|....x..o.o..x..o|....x..o.x..x.xx', t: 'x.x.x.x.x.x.x.x.', x: 'x...............|................|................|................|................|................|................|................' }, // the break, chopped up
+      chop: 'A5/1 A5/1 -/2 A5/2 C6/2 A5/4 -/4 | -/16 | F5/1 F5/1 -/2 F5/2 A5/2 D6/4 -/4 | -/8 C6/2 A5/2 F5/4 | Ab5/1 Ab5/1 -/2 Ab5/2 C6/2 Eb6/4 -/4 | -/16 | G5/1 G5/1 -/2 G5/2 Bb5/2 D6/4 -/4 | -/4 C#6/4 E6/2 C#6/2 A5/4' },
+    C: { louder: 1.1, chords: 'Bbmaj9 | Am7 | Gm9 | Fmaj9 | Bbmaj9 | Am7 | Abmaj9 | A7', bass: null, reese: 'R--.R-.R--.5-.R.|R--.R-.R--.8-.l.', keys: '..x--...x--.....|..x--.....x--...', perc: null, drums: { k: 'x.........x.....|x.........x..o..', a: '....x.......x...|....x..o....x..o', t: 'x.xxx.xxx.xxx.xx', o: '..............o.' }, // smooth and fast
+      synth: 'D5/6 F5/2 A5/8 | G5/6 E5/2 C5/8 | Bb4/4 D5/4 F5/4 A5/4 | G5/12 -/4 | D5/6 F5/2 C6/8 | G5/6 A5/2 E5/8 | Eb5/4 G5/4 Bb5/4 C6/4 | C#6/8 A5/4 -/4' },
+    D: { louder: 1.65, chords: 'Ebmaj9 | Dm9 | Ebmaj9 | Dm9 | Fm9 | Gm9 | Abmaj9 | A7', bass: null, reese: 'R-----..R-......|R-----..R-..5-l.', keys: 'x-------..x-----', dust: { v: 'x...............' }, drums: { k: 'x.....x...x.....|x.........x.....|x.....x...x.....|x.........x.....|x.....x...x.....|x.........x.....|x.....x...x.....|x...............', a: '........x.......|........x......o|........x.......|........x......o|........x.......|........x......o|........x.......|....x...x.x.xxxx', t: 'x.o.x.o.x.o.x.o.' }, // half as fast, off a dusty record
+      koto: 'Bb5/4 G5/4 F5/2 G5/6 | -/8 A5/2 F5/2 D5/4 | Bb5/4 G5/4 D6/8 | -/8 C6/2 A5/2 F5/4 | Ab5/4 C6/4 Eb6/8 | D6/4 Bb5/4 A5/8 | C6/4 G5/4 Eb5/8 | E5/2 G5/2 C#6/4 -/8' },
+    A3: { louder: 1.05, chords: 'Dm9 | Dm9 | Gm9 | A7 | Dm9 | Dm9 | Ebmaj7 | A7', pad: 'x---------------', drums: { k: 'x.x.......xx....|x.x.......x.....|x.x.......xx....|x.x...x...x.....', a: '....x..o.o..x..o|....x..o.o....x.|....x..o.o..x..o|....x..o.x..x.xx', t: 'x.x.x.x.x.x.x.x.', x: 'x...............|................|................|................|................|................|................|................' }, // both at once
+      lead: 'D5/2 -/1 D5/1 F5/2 -/2 E5/2 D5/2 A4/4 | -/4 A4/2 C5/2 D5/2 -/2 F5/4 | D5/2 -/1 D5/1 F5/2 -/2 G5/2 F5/2 Bb5/4 | A5/6 -/2 G5/2 F5/2 E5/4 | D5/2 -/1 D5/1 F5/2 -/2 E5/2 D5/2 A4/4 | -/4 A4/2 C5/2 D5/2 -/2 A5/4 | Bb5/2 -/1 Bb5/1 A5/2 -/2 G5/2 F5/2 Eb5/4 | E5/4 -/4 C#5/2 E5/2 A4/4',
+      koto: '-/16 | A5/1 Bb5/1 D6/2 -/12 | -/16 | -/6 D6/1 C#6/1 -/8 | -/16 | D6/1 C6/1 A5/2 -/12 | -/16 | -/4 Bb5/1 A5/1 G5/2 -/8', chop: '-/16 | -/16 | -/16 | -/8 E6/2 C#6/2 A5/4 | -/16 | -/16 | -/16 | -/16' },
   },
 
-  // Beef Tape from above, while the camera comes down: two bars that build, one hit, and then a breath for 3, 2, 1
+  // Beef Tape from above, while the camera comes down: two bars of the break, one hit, and then a breath for 3, 2, 1
   tapeIntro: {
-    bpm: 148, swing: 0.55, key: 2, tape: true, gain: 1.2, order: ['A', 'Z'], loop: 1,
-    parts: { brass: { on: 'brass', vol: 0.42, pan: -0.25, echo: 0.3 }, robot: { on: 'pulse', vol: 0.36, pan: 0.2, echo: 0.4 }, clav: { on: 'clav', vol: 0.42, pan: -0.4, play: 'chord', voices: 3 }, keys: { on: 'epiano', vol: 0.46, pan: 0.35, play: 'chord', voices: 4, echo: 0.3 }, bass: { on: 'slap', vol: 0.56, play: 'bass' }, drums: { vol: 0.54, play: 'drums' }, perc: { vol: 0.34, pan: 0.25, play: 'drums', echo: 0.2 } },
+    bpm: 160, swing: 0.53, key: 2, tape: true, gain: 1.1, order: ['A', 'Z'], loop: 1,
+    parts: {
+      lead: { on: 'phonk', vol: 0.66, echo: 0.22 }, koto: { on: 'koto', vol: 0.66, pan: 0.35, echo: 0.35 }, synth: { on: 'vhs', vol: 0.74, pan: -0.1, echo: 0.35 }, chop: { on: 'chop', vol: 0.6, pan: 0.25, echo: 0.5 },
+      pad: { on: 'haze', vol: 0.52, play: 'chord', voices: 4, pump: true }, keys: { on: 'epiano', vol: 0.68, pan: -0.3, play: 'chord', voices: 4, echo: 0.2 },
+      bass: { on: 'drive', vol: 0.34, play: 'bass' }, reese: { on: 'reese', vol: 0.44, play: 'bass' }, drums: { vol: 0.8, play: 'drums' }, perc: { vol: 0.4, pan: 0.3, play: 'drums', echo: 0.25 }, dust: { vol: 0.5, play: 'drums' },
+    },
     patterns: {},
-    A: { louder: 1.6, chords: 'Dm9 | Bbmaj7 | Dm9', clav: '................|..x..x....x..x..|x---............', keys: '................|................|x-------........', bass: 'R..R..8...5.R.l.|R..R..8...5.5.7.|R-----..........',
-      drums: { k: 'x..x....x.x.....|x..x....x.x.....|x...............', g: '................|....x.......x.xx|................', h: 'x.x.x.x.x.x.x.xo|x.x.x.x.x.x.x.x.|................' }, perc: { y: '..o...x...o..x..|..o...x...o..x..|................' },
-      robot: '-/16 | -/8 D5/2 F5/2 A5/2 C6/2 | -/16', brass: '-/16 | -/16 | D5/6 -/10' },
-    Z: { chords: 'Dm9', clav: null, keys: null, bass: null, drums: null, perc: null },
+    A: { louder: 1.3, chords: 'Dm9 | A7b9 | Dm9', bass: 'R---..R-..R-..5.|R---..R-..5-7-8-|R---------......', pad: '................|................|x---------......', dust: { v: 'x...............|................|................' },
+      drums: { k: 'x.....x...x.....|x.x.......x.....|x...............', c: '........x.......|................|................', a: '................|....x..o.o..x.xx|................', t: 'x.x.x.x.x.x.x.x.|x.x.x.x.x.x.xxxx|................' },
+      lead: 'D5/2 -/1 D5/1 F5/2 -/2 E5/2 D5/2 A4/4 | -/4 A4/2 C#5/2 E5/2 G5/2 A5/2 C#6/2 | D6/6 -/10', koto: '-/16 | -/16 | D5/6 -/10' },
+    Z: { chords: 'Dm9' },
   },
 
   // Finishing well. First place gets all of it, second and third a smaller band
@@ -426,7 +427,7 @@ export const compile = (song) => {
 // ---- Watching them ----
 // What a song sounds like at this moment (in sixteenths from its start), for anything that moves along with it:
 // parts = how loud each channel is (0 to 1), bands = the same from low to high, held = the notes being played
-export const channelOf = (n) => (n.drum ? { k: 'k', m: 'k', g: 'g', s: 'g', c: 'g', h: 'h', o: 'h', t: 'h', x: 'h' }[n.drum] || 'perc' : n.part);
+export const channelOf = (n) => (n.drum ? { k: 'k', m: 'k', g: 'g', s: 'g', c: 'g', a: 'g', h: 'h', o: 'h', t: 'h', x: 'h' }[n.drum] || 'perc' : n.part);
 const DRUM_BANDS = { k: [0, 1, 1, 0.5], g: [4, 0.5, 0.9, 0.9, 0.7, 0.5], h: [13, 0.5, 0.8, 0.7], perc: [6, 0.5, 0.7, 0.4] }; // the first band each one is in, then how much it's in each
 export const listen = (score, step, shift = 0) => {
   const { notes } = score, parts = {}, bands = new Array(16).fill(0), held = [];

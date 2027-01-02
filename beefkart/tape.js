@@ -5,10 +5,10 @@
 // "buildStudio" makes the cassette and everything around it, and "stageStudio" is what moves. Whatever bounces
 // along with the music gets it from sound.js ("pulse"): every channel on the mixing desk is one part of the song,
 // and the keys that light up on the synths are the notes you hear. On the last lap somebody presses FAST FORWARD.
-import { AROUND, LETTERS, STEP, TRACKS, clamp, newCanvas, ink, turnTo } from './tracks.js?v=127';
-import { SONGS, channelOf, compile, listen } from './songs.js?v=127';
-import { lerp, skinOf, soft } from './rodeo.js?v=127';
-import { ball, block, builder, createView, skin, tube } from './world.js?v=127';
+import { AROUND, LETTERS, STEP, TRACKS, clamp, newCanvas, ink, turnTo } from './tracks.js?v=128';
+import { SONGS, channelOf, compile, listen } from './songs.js?v=128';
+import { lerp, skinOf, soft } from './rodeo.js?v=128';
+import { ball, block, builder, createView, skin, tube } from './world.js?v=128';
 
 const TAU = Math.PI * 2;
 const HALF = 130;                       // from the middle of the road to its edge
@@ -37,7 +37,7 @@ const course = (() => {
   };
   const index = (d) => (d + EARLY) / lap; // as a part of the lap
   return {
-    spot, lap, jumps: [], at: {}, end: N, lead: 0,
+    spot, lap, c, s, middle: index(long), jumps: [], at: {}, end: N, lead: 0,
     turns: [index(long * 2 + arc / 2), index(long * 4 + arc * 1.5)], // the far end of each turn
     path() {
       const list = Array.from({ length: N }, (_, k) => { const [x, y] = spot(k / N * lap - EARLY); return { x, y, z: 0, half: HALF, room: [1e4, 1e4] }; }), at = (k) => list[(k + N) % N];
@@ -129,10 +129,10 @@ const paintCassette = () => {
   pen.lineWidth = HALF * 2; pen.strokeStyle = '#f4ece0'; pen.stroke(); pen.setLineDash([dash, dash]); pen.strokeStyle = '#d03028'; pen.stroke(); pen.setLineDash([]);
   pen.lineWidth = HALF * 2 - 30; pen.strokeStyle = '#4c3028'; pen.stroke();
   for (const [off, wide, color] of [[-88, 10, '#58392f'], [-52, 20, '#543529'], [-14, 7, '#5f4034'], [22, 16, '#452a23'], [60, 9, '#5a3b30'], [94, 12, '#432921']]) { way(off); pen.closePath(); pen.lineWidth = wide; pen.strokeStyle = color; pen.stroke(); } // the shine along it
-  // Arrows, so it's plain to see that you go straight across
+  // Arrows, so it's plain to see that you go straight across: right after the start line, and again on the other side
   const long = Math.sqrt(APART ** 2 - ROUND ** 2), arc = course.lap / 2 - long * 2;
   const arrow = (d, color) => { const [x, y] = course.spot(d), [x2, y2] = course.spot(d + 2), a = Math.atan2(y2 - y, x2 - x); pen.save(); pen.translate(x, y); pen.rotate(a); pen.fillStyle = color; pen.beginPath(); for (const [i, j] of [[26, 0], [-12, 46], [-34, 46], [4, 0], [-34, -46], [-12, -46]]) pen.lineTo(i, j); pen.fill(); pen.restore(); };
-  for (const half of [0, 1]) { const o = half * course.lap / 2; for (const d of [long * 2 - 140, long * 2 - 92]) arrow(o + d, '#f4ece0'); for (const part of [0.2, 0.34, 0.66, 0.8]) arrow(o + long * 2 + arc * part, '#f0b030'); }
+  for (const half of [0, 1]) { const o = half * course.lap / 2; for (const d of [20, 76, 132, long * 2 - 140, long * 2 - 92]) arrow(o + d, '#f4ece0'); for (const part of [0.2, 0.34, 0.66, 0.8]) arrow(o + long * 2 + arc * part, '#f0b030'); }
   // The start line: cowhide, framed in black
   { const [x, y] = course.spot(-40), [x2, y2] = course.spot(-38); pen.save(); pen.translate(x, y); pen.rotate(Math.atan2(y2 - y, x2 - x)); rect(pen, -17, -HALF + 2, 34, HALF * 2 - 4, '#282430'); rect(pen, -13, -HALF + 2, 26, HALF * 2 - 4, '#f8f0e8'); pen.beginPath(); pen.rect(-13, -HALF + 2, 26, HALF * 2 - 4); pen.clip(); for (let k = 0; k < 13; k++) { pen.fillStyle = '#282430'; pen.beginPath(); pen.ellipse(Math.sin(k * 2.6) * 11, -HALF + 12 + k * 20, 9, 7 + k % 3 * 3, k, 0, TAU); pen.fill(); } pen.restore(); }
   for (const x of [TAPE.x1 + 58, TAPE.x2 - 58]) for (const y of [TAPE.y1 + 58, TAPE.y2 - 58]) { disc(pen, x, y, 31, '#141018'); disc(pen, x, y, 26, '#98a0ac'); disc(pen, x - 3, y - 3, 20, '#c8d0d8'); rect(pen, x - 18, y - 4, 36, 8, '#404450'); rect(pen, x - 4, y - 18, 8, 36, '#404450'); }
@@ -144,7 +144,7 @@ const paintCassette = () => {
 };
 
 // ---- Everything else ----
-const CHANNELS = [['KICK', 'k'], ['SNARE', 'g'], ['HAT', 'h'], ['PERC', 'perc'], ['BASS', 'bass'], ['CLAV', 'clav'], ['KEYS', 'keys'], ['LEAD', 'lead'], ['HORNS', 'brass'], ['VOX', 'chop'], ['STRINGS', 'sing'], ['ROBOT', 'robot']];
+const CHANNELS = [['KICK', 'k'], ['SNARE', 'g'], ['HAT', 'h'], ['PERC', 'perc'], ['BASS', 'bass'], ['REESE', 'reese'], ['KEYS', 'keys'], ['BELL', 'lead'], ['KOTO', 'koto'], ['VOX', 'chop'], ['PAD', 'pad'], ['SYNTH', 'synth']];
 const WHITE = [0, 2, 4, 5, 7, 9, 11], FIRST = 48, OCTAVES = 4; // the synths' keys: the lowest C they have, and how many octaves
 const spin = (many, size, turn, draw) => Array.from({ length: many }, (_, n) => paint(size, size, (pen) => { pen.translate(size / 2, size / 2); pen.rotate(n / many * turn); draw(pen, size / 2); })); // pictures of something going around
 const paintAll = () => {
@@ -335,7 +335,7 @@ const buildStudio = (t) => {
 };
 
 // ---- What moves ----
-const live = { crowd: 0, shake: 0, rings: [], rockets: [], flash: null, spot: null, hurry: 1, rush: null }; // (what game.js looks at: see rodeo.js)
+const live = { crowd: 0, shake: 0, guide: null, rings: [], rockets: [], flash: null, spot: null, hurry: 1, rush: null }; // (what game.js looks at: see rodeo.js)
 const GREEN = '#38e070', YELLOW = '#f8d838', HOT = '#ff3828';
 
 // The song itself, for the computer's screen, the drum machine, and for when there's no sound to follow
@@ -358,7 +358,7 @@ const stageStudio = (t) => {
     for (let o = 0; o < OCTAVES; o++) { WHITE.forEach((n, k) => { if (on.has(o * 12 + n)) p.rect(11 + (o * 7 + k) * 17.57, 64, 16, 62, '#58d8f8'); }); for (const [n, k] of [[1, 0], [3, 1], [6, 3], [8, 4], [10, 5]]) p.rect(22 + (o * 7 + k) * 17.57, 64, 11, 38, on.has(o * 12 + n) ? '#f858a8' : '#181418'); }
   };
   const SCREENS = [
-    [art.vu, (p, dt) => { const all = { drums: Math.max(level('k'), level('g')), bass: level('bass'), master: music.loud, keys: Math.max(level('keys'), level('clav')), tune: Math.max(level('lead'), level('brass'), level('chop'), level('robot')) }; Object.entries(all).forEach(([id, v], k) => point(p, 12 + k * 202, 6, 192, 104, ease(`vu ${id}`, v * 0.95, dt, 16, 5))); }],
+    [art.vu, (p, dt) => { const all = { drums: Math.max(level('k'), level('g')), bass: Math.max(level('bass'), level('reese')), master: music.loud, keys: Math.max(level('keys'), level('pad')), tune: Math.max(level('lead'), level('koto'), level('chop'), level('synth')) }; Object.entries(all).forEach(([id, v], k) => point(p, 12 + k * 202, 6, 192, 104, ease(`vu ${id}`, v * 0.95, dt, 16, 5))); }],
     [art.ladders, (p, dt) => CHANNELS.forEach(([, id], n) => { const v = ease(`led ${id}`, level(id), dt, 40, 7) * 11; for (let k = 0; k < 11; k++) if (v > k + 0.3) p.rect(n * 42.66 + 9, 56 - k * 5, 24, 4, k > 8 ? HOT : k > 6 ? YELLOW : GREEN); })],
     [art.bars, (p, dt) => music.bands.forEach((v, n) => { const high = ease(`bar ${n}`, v, dt, 40, 7) * 17, top = slow[`top ${n}`] = Math.max(high, (slow[`top ${n}`] || 0) - dt * 9); for (let k = 0; k < high; k++) p.rect(8 + n * 15.1, 56 - k * 3, 12, 2, k > 13 ? HOT : k > 9 ? YELLOW : '#38d8e8'); p.rect(8 + n * 15.1, 56 - Math.round(top) * 3, 12, 1, '#f8f8f8'); })],
     [art.daw, (p) => { // the song slides past the playhead
@@ -366,15 +366,15 @@ const stageStudio = (t) => {
       p.rect(149, 20, 2, 230, '#f8f8f8'); const tall = 8 + slow['vu master'] * 46, shake = Math.sin(clock * 47) * 2; p.rect(437, 90 - tall, 3, tall * 2, '#58ff98'); p.rect(436 + shake, 90 - tall * 0.5, 1, tall, '#a0ffc8');
       const beat = Math.floor(music.step / 4); p.words(`${String((beat >> 2) + 1).padStart(2, '0')}:${beat % 4 + 1}`, 384, 184, 4, '#f8d838'); p.words(live.rush === null ? 'PLAY' : 'FFWD', 390, 222, 4, live.rush === null ? GREEN : HOT);
     }],
-    [art.mini, (p) => keysOn(p, ['lead', 'bass', 'robot'])],
-    [art.poly, (p) => { keysOn(p, ['keys', 'sing', 'clav', 'chop']); let was = 33; for (let x = 0; x < 114; x += 3) { const y = 33 + Math.sin(x * 0.16 + clock * 9) * 17 * (slow['vu tune'] || 0) + Math.sin(x * 0.43 + clock * 21) * 8 * (slow['vu keys'] || 0); p.line(374 + x - 3, x ? was : y, 374 + x, y, GREEN); was = y; } }],
+    [art.mini, (p) => keysOn(p, ['lead', 'bass', 'reese', 'synth'])],
+    [art.poly, (p) => { keysOn(p, ['keys', 'pad', 'koto', 'chop']); let was = 33; for (let x = 0; x < 114; x += 3) { const y = 33 + Math.sin(x * 0.16 + clock * 9) * 17 * (slow['vu tune'] || 0) + Math.sin(x * 0.43 + clock * 21) * 8 * (slow['vu keys'] || 0); p.line(374 + x - 3, x ? was : y, 374 + x, y, GREEN); was = y; } }],
     [art.steps, (p) => { const now = Math.floor(music.step) % 16; for (let k = 0; k < 16; k++) { const hit = song.beats[Math.floor(music.step / 16) % song.beats.length][k]; p.rect(6 + k * 15.4, 42, 13, 18, '#282430'); p.rect(7 + k * 15.4, 43, 11, 15, k === now ? '#ffffff' : ['#c83828', '#e87828', '#f0c038', '#f8f0e0'][k >> 2]); p.rect(10 + k * 15.4, 45, 5, 3, k === now || hit ? HOT : '#601810'); } }],
     [art.wall, (p, dt) => { const warm = live.rush === null ? ['#8848d8', '#c048c8', '#f05898', '#f89858', '#f8d868'] : ['#a82028', '#e03028', '#f86830', '#f8a838', '#f8f0a0']; for (let n = 0; n < 16; n++) { const v = ease(`wall ${n}`, music.bands[n], dt, 30, 5) * 11; for (const x of [128 + n * 8, 120 - n * 8]) for (let k = 0; k < v; k++) p.rect(x + 1, 61 - k * 6 - 4, 6, 4, warm[Math.min(4, k >> 1)]); } }],
-    [art.pair, (p, dt) => { point(p, 18, 2, 104, 60, ease('left', Math.max(music.loud * 0.9, level('clav')), dt, 16, 5)); point(p, 134, 2, 104, 60, ease('right', Math.max(music.loud * 0.85, level('keys')), dt, 16, 5)); }],
+    [art.pair, (p, dt) => { point(p, 18, 2, 104, 60, ease('left', Math.max(music.loud * 0.9, level('koto')), dt, 16, 5)); point(p, 134, 2, 104, 60, ease('right', Math.max(music.loud * 0.85, level('keys')), dt, 16, 5)); }],
   ];
   const waits = SCREENS.map(() => 0);
 
-  const reset = () => { Object.assign(live, { shake: 0, rush: null, hurry: 1 }); };
+  const reset = () => { Object.assign(live, { shake: 0, guide: null, rush: null, hurry: 1 }); };
   const step = (dt, api) => {
     const { time, mode, field, hear, bounce, you, bits, lapOf, calm, pulse } = api, going = mode === 'race' || mode === 'finish';
     if (live.rush === null && mode === 'race' && field.some((k) => lapOf(k) >= LAPS)) { live.rush = time; hear('wind', you); } // whoever's first starts the last lap
@@ -385,6 +385,11 @@ const stageStudio = (t) => {
     t.turnHubs(calm ? 0 : wound * 6); t.turnReels(calm ? 0 : wound * 1.9);
     tick++;
     if (!calm || tick < 20) SCREENS.forEach(([p, draw], n) => { waits[n] += dt; if (tick > 20 && (tick + n) % 3) return; p.clear(); draw(p, waits[n]); p.done(); waits[n] = 0; }); // (a third of them each time)
+    // Small arrows across both wrong ways out of the crossing, only on your own screen: before the start, and whenever you're about to cross
+    const cross = [0, 1].find((n) => { const gap = (((you.at / t.path.length - course.middle - n / 2 + 0.5) % 1) + 1) % 1 - 0.5; return gap * course.lap > (you.at < course.middle * t.path.length ? -700 : -330) && gap * course.lap < 90; });
+    const shown = cross !== undefined && (mode === 'race' || (mode === 'ready' && time > -3));
+    if (shown && live.guide?.cross !== cross) live.guide = { cross, age: 0, away: 0 };
+    if (live.guide) { live.guide.age += dt; if (!shown && (live.guide.away += dt) > 0.3) live.guide = null; }
     if (t.mug && Math.random() < dt * 5 && !calm) bits.push({ x: t.mug[0] + (Math.random() - 0.5) * 140, y: t.mug[1] + (Math.random() - 0.5) * 140, z: 0, up: t.mug[2], rise: 90 + Math.random() * 40, vx: 20, vy: 0, light: true, life: 1.6, size: 16 + Math.random() * 16, color: '#b0a0b0' });
     if (!going) return;
     for (const k of field) { // the rim around the cassette
@@ -403,7 +408,15 @@ const stageStudio = (t) => {
     for (let k = 0; k < 3; k++) list.push(block([px, py, 250], [34, 34 * Math.tan(Math.PI / 6), 250], skinOf(['#f0b030', '#e8a020', '#f8c040'][k]), a + k * Math.PI / 3));
     list.push(tube([px, py, 500], [px, py, 548], 38, skinOf('#b8c0cc')), tube([px, py, 512], [px, py, 518], 40, skinOf('#788090')), tube([px, py, 530], [px, py, 536], 40, skinOf('#788090')), tube([px, py, 548], [px, py, 600], 36, skinOf('#f08898')));
     t.faders.forEach((at, n) => { const id = CHANNELS[n][1], [x, y, z] = at(ease(`fader ${id}`, level(id), 1 / 60, 9, 2)); list.push(block([x, y, z], [46, 32, 18], n % 4 === 3 ? skinOf('#d83028') : white, 0), block([x, y, z + 15], [6, 33, 5], dark, 0)); });
-    const push = ease('cone', Math.max(level('k'), level('bass') * 0.6), 1 / 60, 40, 9) * 34;
+    const push = ease('cone', Math.max(level('k'), level('bass') * 0.6, level('reese') * 0.5), 1 / 60, 40, 9) * 34;
+    if (live.guide) {
+      const { cross, age, away } = live.guide, size = soft(age / 0.3) * (1 - soft(away / 0.3)), { c, s } = course, ahead = cross ? [-c, -s] : [c, -s], other = cross ? [c, -s] : [-c, -s];
+      for (const m of [-1, 1]) for (const n of [-1, 0, 1]) {
+        const lit = Math.floor(age * 4) % 3 === n + 1, color = skinOf(lit ? '#fff0a0' : '#f0b030'), at = (u, z) => [X + other[0] * m * 205 + ahead[0] * (n * 66 + u * size), Y + other[1] * m * 205 + ahead[1] * (n * 66 + u * size), 34 + z * size], tip = at(13, 0), thick = 4.5 * size + 0.1;
+        for (const k of [-1, 1]) list.push(tube(at(-9, k * 20), tip, thick, color));
+        list.push(ball(tip, [thick, thick, thick], color));
+      }
+    }
     for (const cone of t.cones) { const [front, back, cap] = cone(push); list.push(tube(back, front, 262, white, 236), ball(cap, [26, 92, 92], skinOf('#383840'))); }
     return list;
   };
