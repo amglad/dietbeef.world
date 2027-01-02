@@ -7,16 +7,16 @@
 // ground is, and copy the matching line out of the painting, shrunk to fit. That's
 // the 1992 trick known as "Mode 7". Karts, trees and barns are flat pictures
 // standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=136';
-import { createSound } from './sound.js?v=136';
-import { KEYPAD, join, newRoom } from './online.js?v=136';
-import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, paintPads, putBack, randomFrom, turnTo } from './tracks.js?v=136';
-import { drape } from './world.js?v=136';
-import { FIREWORKS, FUSE } from './rodeo.js?v=136'; // (and it adds its track to TRACKS)
-import './cheese.js?v=136'; // (so does this one)
-import './tape.js?v=136'; // (and this one)
-import './butter.js?v=136'; // (and this one)
-const VERSION = '?v=136'; // raise them all (here, the nine lines above, sound.js, world.js, rodeo.js, cheese.js, tape.js, butter.js and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=137';
+import { createSound } from './sound.js?v=137';
+import { KEYPAD, join, newRoom } from './online.js?v=137';
+import { AROUND, EDGE, LENS, LETTERS, PIECE, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, paintPads, putBack, randomFrom, turnTo } from './tracks.js?v=137';
+import { drape } from './world.js?v=137';
+import { FIREWORKS, FUSE } from './rodeo.js?v=137'; // (and it adds its track to TRACKS)
+import './cheese.js?v=137'; // (so does this one)
+import './tape.js?v=137'; // (and this one)
+import './butter.js?v=137'; // (and this one)
+const VERSION = '?v=137'; // raise them all (here, the nine lines above, sound.js, world.js, rodeo.js, cheese.js, tape.js, butter.js and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -3290,11 +3290,12 @@ export const mount = async (section) => {
       });
     }
   };
-  // The middle of a track's picture, cut to fit
+  // A track's picture, cut to fit around the cow in front. (LEADS: how far across it is. Same order as the pictures)
+  const LEADS = [45, 60, 113, 48, 35, 40, 37, 35];
   const drawPeek = (n, x, y, w, h) => {
     const PW = previews.width, PH = previews.height / TRACKS.length;
     pen.fillStyle = '#180c1c'; pen.fillRect(x - 1, y - 1, w + 2, h + 2);
-    pen.drawImage(previews, (PW - w) >> 1, n * PH + Math.round((PH - h) * 0.7), w, h, x, y, w, h);
+    pen.drawImage(previews, clamp(Math.round(LEADS[n] - w * 0.32), 0, PW - w), n * PH + Math.round((PH - h) * 0.7), w, h, x, y, w, h);
   };
   // A track that's still to come: a question mark, on a dark picture
   const drawUnknown = (s, size = 4) => {
