@@ -33,6 +33,7 @@ const url = await page.evaluate(async (scenes) => {
     if (!['farm', 'rodeo', 'cheese', 'tape'].includes(id)) { debug.fetchSheet({ id, sheet: true }); await wait(() => debug.sheets[id]); }
     for (const { cow, kart } of scene.cast) await wait(() => debug.pairing(cow, kart));
     debug.useTrack(id);
+    if (id === 'tape') await new Promise((r) => setTimeout(r, 800)); // (its album covers are still on their way)
     const set = comet && (({ shower, spot }) => shower.push({ ...spot(comet[0], comet[1]), time: comet[2], scale: 0.8 }));
     pen.putImageData(debug.picture({ sky: 35, eye: 18, ...scene, w, h, set }), 0, h * k++);
   }
