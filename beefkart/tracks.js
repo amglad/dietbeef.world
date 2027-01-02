@@ -773,6 +773,7 @@ for (const { x, y, face, r, food: [name, scale, room], drink } of GUESTS) {
   NAPKINS.push([...at(-r - 46, -6), face + TAU / 4]);
   SILVERWARE.push([...at(-r - 46, -6), face, 0, 1.15], [...at(r + 24, -14), face, 1, 1.15], [...at(r + 54, -14), face, 2, 1.15]);
 }
+const TURNED = ['hotdog', 'cob', 'melon', 'ribs', 'steak']; // these lie any which way
 const SAUCES = [ // puddles on the road that make karts slide: part of a lap, side, size, sauce
   [0.274, -0.62, 25, 'ketchup'], [0.798, 0.62, 25, 'mustard'],
 ];
@@ -803,27 +804,31 @@ const COOKOUT = {
   // diagonal, down around the top right corner, up to the turn after it, down into the hairpin (so you look into it from
   // above), up and over to the right side, and the bump on the way home. The start is level
   valley: {
-    tops: [[0.03, 30], [0.09, 30], [0.185, 60], [0.29, 15], [0.4, 54], [0.505, 10], [0.615, 52], [0.715, 18], [0.8, 46], [0.885, 14], [0.97, 30]],
+    tops: [[0.03, 30], [0.09, 30], [0.185, 51], [0.29, 21], [0.4, 46], [0.505, 17], [0.615, 46], [0.715, 22], [0.8, 41], [0.885, 20], [0.97, 30]],
     lip: 6, foot: 34, base: 30, steep: 0.07, tight: 0.005, most: 12, pull: 190,
   },
   furnish(t, { place, road }) {
-    const { N, beside, solids } = t, random = randomFrom(44);
+    const { N, path, beside, solids } = t, random = randomFrom(44);
+    // The food is solid shapes (see food.js). What has a front faces you as you come up to it
+    t.food = [];
+    const set = (name, x, y, scale, angle) => t.food.push({ name, x, y, scale, angle });
+    const ahead = (x, y) => { const k = path.reduce((best, p, j) => (Math.hypot(p.x - x, p.y - y) < Math.hypot(path[best].x - x, path[best].y - y) ? j : best), 0), from = t.pathAt(k - 26); return Math.atan2(y - from.y, x - from.x); };
     t.slicks = SAUCES.map(([part, side, r, sauce]) => ({ ...beside(part * N, side * t.pathAt(part * N).half), r, sauce }));
     for (const { x, y, angle = 0, food, solid = [] } of SPREAD) {
       const cos = Math.cos(angle), sin = Math.sin(angle), at = (a, b) => [x + a * cos - b * sin, y + a * sin + b * cos];
-      food.forEach(([name, a, b, scale, room], k) => place(name, ...at(a, b), { scale, angle: name === 'basket' ? angle - TAU / 4 : k * 0.7 + x, solid: room }));
+      food.forEach(([name, a, b, scale, room], k) => { const [fx, fy] = at(a, b); set(name, fx, fy, scale, name === 'basket' ? angle - TAU / 4 : TURNED.includes(name) ? k * 0.7 + x : ahead(fx, fy)); if (room) solids.push({ x: fx, y: fy, r: room }); });
       for (const [a, b, r] of solid) { const [sx, sy] = at(a, b); solids.push({ x: sx, y: sy, r }); }
     }
     // Ants, on their way to the pie
-    for (let k = 0; k < 9; k++) place('ant', 1240 + k * 24, 762 - k * 6 + Math.sin(k * 0.7) * 8, { scale: 0.5, angle: -0.24 });
+    for (let k = 0; k < 9; k++) set('ant', 1240 + k * 24, 762 - k * 6 + Math.sin(k * 0.7) * 8, 0.5, -0.24);
     // The hairpin is easier to read with a sign at the end of it
     const turn = t.path.reduce((most, p, k) => (Math.abs(p.bend) > Math.abs(t.path[most].bend) ? k : most), 0), spot = beside(turn - 14, t.path[turn].bend > 0 ? -road - 44 : road + 44);
-    place(t.path[turn].bend > 0 ? 'turn-right' : 'turn-left', spot.x, spot.y, { scale: 0.8, solid: 12 });
+    set(t.path[turn].bend > 0 ? 'turn-right' : 'turn-left', spot.x, spot.y, 0.8, ahead(spot.x, spot.y)); solids.push({ ...spot, r: 12 });
     t.drops = COURSES.map(([part, side, what]) => { const [name, scale, r, grip] = SERVED[what]; return { at: Math.round(part * N), plan: side, name, scale, r, grip }; });
     // A crowd at the start line
     for (const m of [-1, 1]) for (let k = 0; k < 5; k++) {
       const p = beside(-12 + k * 5, m * (t.path[0].half + 34 + random() * 22));
-      if (t.pastEdge(p.x, p.y) > 20 && t.things.every((o) => Math.hypot(o.x - p.x, o.y - p.y) > 34)) place(k % 2 ? 'cow1' : 'cow2', p.x, p.y, { scale: 0.52, angle: t.path[0].angle - m * TAU / 4 + (random() - 0.5) });
+      if (t.pastEdge(p.x, p.y) > 20 && [...t.things, ...t.food].every((o) => Math.hypot(o.x - p.x, o.y - p.y) > 34)) place(k % 2 ? 'cow1' : 'cow2', p.x, p.y, { scale: 0.52, angle: t.path[0].angle - m * TAU / 4 + (random() - 0.5) });
     }
   },
   beyond: (x, y) => ink((x >> 5) + (y >> 5) & 1 ? '#60a840' : '#68b048'),
@@ -854,6 +859,11 @@ const COOKOUT = {
         panel(d.x, d.y, d.r, d.r2, 0, (u, v) => (!corner(u, v, 0) ? undefined : !corner(u, v, 5) || (!corner(u, v, 18) && corner(u, v, 14)) ? bark : Math.hypot(u + d.r - 34, v) < 12 ? dark : rough(u, v * 9, 40) > 0.62 ? board[1] : board[0]));
         for (const [, a, b] of d.food) blob(d.x + a, d.y + b, 64, (v, x, y, was) => (v < 1 ? blend(was, juice, 0.55) : undefined), 0.7);
       }
+    }
+    // What stands on the wood itself has a shadow
+    for (const { x: cx, y: cy, dish, food, angle = 0 } of SPREAD) if (!dish) for (const [name, a, b, scale, room] of food) {
+      const shade = (was) => blend(was, dark, 0.5);
+      if (name === 'basket') panel(cx + 7, cy + 10, 62 * scale, 40 * scale, angle, (u, v, was) => shade(was)); else blob(cx + a + 5, cy + b + 7, room * 1.06, (v, x, y, was) => (v < 1 ? shade(was) : undefined), 0);
     }
     const paper = ink('#f8f8f8'), fold = ink('#c8d0e0'), blue = ink('#5888d0');
     for (const [x, y, a] of NAPKINS) {

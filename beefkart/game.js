@@ -4,17 +4,18 @@
 // How the picture is made: every track's ground, walls and buildings are made of triangles, which world.js
 // draws. Most tracks (see tracks.js) are one big painting seen from above, draped over their hills. Karts,
 // trees and barns are flat pictures standing on it, drawn bigger or smaller by distance.
-import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=147';
-import { createSound } from './sound.js?v=147';
-import { KEYPAD, deleteTime, join, newRoom, sendTime, worldGhost, worldTimes } from './online.js?v=147';
-import { AROUND, EDGE, LENS, LETTERS, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, paintPads, putBack, randomFrom, turnTo } from './tracks.js?v=147';
-import { drape } from './world.js?v=147';
-import { raiseCity } from './city.js?v=147';
-import { FIREWORKS, FUSE } from './rodeo.js?v=147'; // (and it adds its track to TRACKS)
-import './cheese.js?v=147'; // (so does this one)
-import './tape.js?v=147'; // (and this one)
-import './butter.js?v=147'; // (and this one)
-const VERSION = '?v=147'; // raise them all (here, the ten lines above, sound.js, world.js, city.js, rodeo.js, cheese.js, tape.js, butter.js and index.html) after changing the game or its art
+import { CELL, KARTS, RACERS, SPRITES } from './sprites.js?v=148';
+import { createSound } from './sound.js?v=148';
+import { KEYPAD, deleteTime, join, newRoom, sendTime, worldGhost, worldTimes } from './online.js?v=148';
+import { AROUND, EDGE, LENS, LETTERS, SPACE, STEP, TRACKS, breakOff, buildTrack, clamp, jagged, newCanvas, paintPads, putBack, randomFrom, turnTo } from './tracks.js?v=148';
+import { drape } from './world.js?v=148';
+import { raiseCity } from './city.js?v=148';
+import { setTable } from './food.js?v=148';
+import { FIREWORKS, FUSE } from './rodeo.js?v=148'; // (and it adds its track to TRACKS)
+import './cheese.js?v=148'; // (so does this one)
+import './tape.js?v=148'; // (and this one)
+import './butter.js?v=148'; // (and this one)
+const VERSION = '?v=148'; // raise them all (here, the eleven lines above, sound.js, world.js, city.js, food.js, rodeo.js, cheese.js, tape.js, butter.js and index.html) after changing the game or its art
 
 // ---- Things to play with ----
 const TOP_SPEED = 300;     // units per second (a track is 2048 across)
@@ -162,6 +163,7 @@ export const mount = async (section) => {
     track = null; // (lets go of the old one first, to save memory)
     track = buildTrack(id);
     if (track.land) drape(track); else if (track.town) raiseCity(track);
+    if (track.food) setTable(track);
     N = track.N;
     // The little map: the track's outline, drawn once to fit
     const { path } = track, xs = path.map((p) => p.x), ys = path.map((p) => p.y), left = Math.min(...xs), top = Math.min(...ys), wide = Math.max(...xs) - left, high = Math.max(...ys) - top, most = Math.max(wide, high);
@@ -194,6 +196,9 @@ export const mount = async (section) => {
   // Giant hands come down and set the table while you race on it
   const DOWN = 1.45, LET_GO = 0.3, AWAY = 1.1; // seconds
   const landed = (d) => d.time >= DOWN && !d.gone;
+  const aloft = (d) => 300 * (1 - Math.min(1, d.time / DOWN)) ** 1.6; // how far it still has to come down
+  // Everything solid on the table: what was always there, and what the hands have brought so far
+  const onTable = () => track.food && [...track.food, ...(storm.open ? track.drops.filter((d) => d.time >= 0 && !d.gone).map((d) => ({ ...d, z: track.heightAt(d.x, d.y), lift: aloft(d), shadow: d.r * (0.6 + 0.5 * Math.min(1, d.time / DOWN)) })) : [])];
   const obstacles = () => (track.drops && storm.open && !track.space ? [...track.solids, ...track.drops.filter(landed)] : track.solids);
   const knock = (d, k) => { // a herd or a golden cow goes right through
     if (!k.far) shout('knock', karts.indexOf(k), track.drops.indexOf(d));
@@ -3468,7 +3473,7 @@ export const mount = async (section) => {
     track.stage?.cheer(beat, calm);
     const lights = track.stir?.(storm, !calm && Math.floor(beat * 2.5) % 2 === 1, beat);
     pen.setTransform(1, 0, 0, 1, 0, 0);
-    pen.drawImage(track.view.draw(track.scene, { x: camera.x, y: camera.y, z: base, angle: camera.angle, pitch }, { w: W, h: H, foot: horizon + tilt, reach: track.reachAt(camera.at), models: track.stage?.models(near), fog: track.fogAt?.(camera.at, camera.z), open: Boolean(track.land), lights }), 0, 0);
+    pen.drawImage(track.view.draw(track.scene, { x: camera.x, y: camera.y, z: base, angle: camera.angle, pitch }, { w: W, h: H, foot: horizon + tilt, reach: track.reachAt(camera.at), models: track.stage?.models(near), things: onTable(), fog: track.fogAt?.(camera.at, camera.z), open: Boolean(track.land), lights }), 0, 0);
     pen.setTransform(1, 0, 0, 1, 0, tilt);
 
     // Everything standing up, far to near
@@ -3500,7 +3505,7 @@ export const mount = async (section) => {
     }
     for (const b of bits) { const [side, far] = see(b.x, b.y); if (far > 45) list.push({ far, side, bit: b, on: b }); }
     if (base > 1) for (const s of track.glints || []) if (storm.open ? s.open && storm.door > 0.5 : !s.open) { const [side, far] = see(s.x, s.y); if (far > 40 && far < 1500) drawGlint(s, W / 2 + side * LENS / far, horizon + eye * LENS / far, LENS / far); }
-    // The hands, what they're holding, and its shadow on the table
+    // The hands. (What they're holding is solid: see "onTable")
     const falling = (c, side, far, u) => { // a comet, u = how much of its fall is done
       const near = LENS / far, up = (1 - u) * 420;
       list.push({ far, side: side + up * 0.75, prop: { name: 'comet', frame: Math.floor(beat * 12) % 3, scale: c.scale || c.r / 17, lift: up, still: true } });
@@ -3518,11 +3523,9 @@ export const mount = async (section) => {
         return;
       }
       if (d.time < 0) return;
-      const [side, far] = see(d.x, d.y), high = 300 * (1 - Math.min(1, d.time / DOWN)) ** 1.6, away = Math.max(0, d.time - DOWN - LET_GO) / AWAY;
+      const [side, far] = see(d.x, d.y), high = aloft(d), away = Math.max(0, d.time - DOWN - LET_GO) / AWAY;
       if (far < 24 || far > 1500) return;
-      const near = LENS / far, on = { z: track.heightAt(d.x, d.y) }, over = eyeOver(d.x, d.y, far, side);
-      if (!d.gone) { if (over < 9e4) drawShadow(W / 2 + side * near, horizon + over * near, d.r * near * (d.time < DOWN ? 0.6 + 0.7 * d.time / DOWN : 1.1)); list.push({ far, side, prop: { name: d.name, frame: 0, scale: d.scale, lift: high, still: true }, on }); }
-      if (away < 1) list.push({ far: far - 0.5, side, prop: { name: `hand${k % 3}`, frame: d.time < DOWN ? 0 : 1, scale: 1.25, lift: high + d.grip + 380 * away ** 1.5, still: true, arm: true }, on });
+      if (away < 1) list.push({ far: far - 0.5, side, prop: { name: `hand${k % 3}`, frame: d.time < DOWN ? 0 : 1, scale: 1.25, lift: high + d.grip + 380 * away ** 1.5, still: true, arm: true, front: d.r + 8 }, on: { z: track.heightAt(d.x, d.y) } });
     });
     // Items: spills lie flat, so they go under everything
     for (const s of spills) { const [side, far] = see(s.x, s.y); if (far > 14 && far < 900) { eye = eyeOver(s.x, s.y, far, side, s.z); if (eye < 9e4 && eye > 1) drawSpill(s, far, side); eye = base; } }

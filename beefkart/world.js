@@ -5,7 +5,7 @@
 // matter what order things are drawn in, and a floor or a wall can never show what's behind it.
 //
 // The karts and items are still flat pictures. "hide" says which part of one is behind something.
-import { LENS, SQUARE, clamp } from './tracks.js?v=147';
+import { LENS, SQUARE, clamp } from './tracks.js?v=148';
 
 const NEAR = 3;      // nothing closer to the camera than this is drawn
 const CELL = 640;    // the world is cut into squares this size, and only those in sight are drawn
@@ -56,7 +56,9 @@ export const builder = () => {
     if (!all.has(key)) { all.set(key, kinds.length); kinds.push(art instanceof Uint32Array ? { flat: art, two } : { art, levels: inLight(art, light), holes: art.holes, two }); }
     return all.get(key);
   };
+  const same = (a, b) => a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
   const triangle = (a, b, c, ta, tb, tc, which) => {
+    if (same(a, b) || same(b, c) || same(a, c)) return; // (the tip of a cone, or the top of a ball)
     const x = (a[0] + b[0] + c[0]) / 3, y = (a[1] + b[1] + c[1]) / 3, key = Math.floor(x / CELL) * 4096 + Math.floor(y / CELL);
     if (!cells.has(key)) cells.set(key, { faces: [], kinds: [] });
     const cell = cells.get(key);
@@ -235,7 +237,8 @@ export const createView = () => {
         const c = map[((v / j >> n) & h - 1) * w + ((u / j >> n) & w - 1)];
         if (holes && !c) continue;
         if (over) { out[k] = glow.out[k] = c; continue; }
-        near[k] = j; out[k] = c; solidAt[k] = 0;
+        if (kind.thin) { if (k + y & 1) out[k] = c; continue; }
+        near[k] = j; out[k] = c; solidAt[k] = model;
       }
     }
   };
@@ -268,10 +271,11 @@ export const createView = () => {
   // Everything solid, as the camera sees it. cam: x, y, z, angle. foot = the horizon's row.
   // lights = pieces of scenery exactly in front of others, which shine in the dark wherever those can be seen.
   // pitch = how far it looks down. open = only ground, no walls or ceilings. reach = how far to look. models = shapes that move, drawn afresh every time, with a dark outline
+  // things = finished bodies (from "builder") that stand somewhere, with the same outline: { body, x, y, z, reach, lift, shadow }. (shadow: how wide the one on the ground is)
   let shining = null;
   let dive = 0, level = 1; // how far the camera looks down (cam.pitch), as a sine and a cosine
-  const draw = (world, cam, { w, h, foot, reach, models = [], fog, open = false, lights = [] }) => {
-    measure(w, h); plain = open;
+  const draw = (world, cam, { w, h, foot, reach, models = [], things = [], fog, open = false, lights = [] }) => {
+    measure(w, h); plain = open && !things.length;
     cy = foot; near.fill(0); out.fill(0); solidAt.fill(0);
     const cos = Math.cos(cam.angle), sin = Math.sin(cam.angle), edge = w / 2 / LENS, slope = Math.hypot(1, edge);
     cam.edge = edge * 1.01; dive = Math.sin(cam.pitch || 0); level = Math.cos(cam.pitch || 0);
@@ -283,6 +287,17 @@ export const createView = () => {
     }
     inSight.sort((a, b) => a.far - b.far); // (nearest first, so there's less to paint over)
     for (const c of inSight) for (let k = 0, n = 0; k < c.data.length; k += FACE, n++) face(c.data, k, world.kinds[c.which[n]], cos, sin, cam, 0);
+    // Things that stand around. (First all of their shadows, on whatever ground can be seen)
+    const close = things.map((o) => { const dx = o.x - cam.x, dy = o.y - cam.y; return { o, far: dx * cos + dy * sin, side: dy * cos - dx * sin }; }).filter(({ o, far, side }) => dive || (far > -o.reach && far < reach && Math.abs(side) - far * edge < o.reach * slope)).sort((a, b) => a.far - b.far);
+    for (const { o, far, side } of close) if (o.shadow && far > 20) {
+      const i = LENS / far, x = w / 2 + side * i, y = cy + (cam.z - o.z) * i, wide = o.shadow * i, tall = Math.max(1, wide * 0.3), most = 1 / Math.max(1, far - o.shadow - 9);
+      for (let b = Math.max(0, Math.ceil(y - tall)); b <= Math.min(h - 1, y + tall); b++) { const half = wide * Math.sqrt(1 - ((b - y) / tall) ** 2); for (let a = Math.max(0, Math.round(x - half)), k = b * w + a; a < Math.min(w, x + half); a++, k++) if (near[k] && near[k] < most) { const c = out[k]; out[k] = (255 << 24 | (c >>> 16 & 255) * 0.66 << 16 | (c >>> 8 & 255) * 0.62 << 8 | (c & 255) * 0.66) >>> 0; } }
+    }
+    for (const { o, far, side } of close) { // (see-through only when it's between you and your kart)
+      const from = { ...cam, x: cam.x - o.x, y: cam.y - o.y, z: cam.z - o.z - (o.lift || 0) }, thin = !dive && far - Math.min(o.reach, 40) < 66 && Math.abs(side) - o.reach < Math.max(far, 20) * 0.45;
+      for (const kind of o.body.kinds) kind.thin = thin;
+      for (const { data, which } of o.body.cells) for (let k = 0, n = 0; k < data.length; k += FACE, n++) face(data, k, o.body.kinds[which[n]], cos, sin, from, 1);
+    }
     // Shapes that move
     const spot = new Float32Array(FACE);
     for (const { mesh, color, move, at, reach: r, part } of models) { // (part: the bigger shape it's a part of)
@@ -296,7 +311,7 @@ export const createView = () => {
       }
     }
     // A dark line around the moving ones, wherever something much farther starts
-    if (models.length) for (let y = 1, k = w + 1; y < h - 1; y++, k += 2) for (let x = 1; x < w - 1; x++, k++) {
+    if (models.length || close.length) for (let y = 1, k = w + 1; y < h - 1; y++, k += 2) for (let x = 1; x < w - 1; x++, k++) {
       if (!solidAt[k]) continue;
       const less = near[k] * 0.93;
       if (near[k - 1] < less || near[k + 1] < less || near[k - w] < less || near[k + w] < less) out[k] = 0xff1c0c18;
